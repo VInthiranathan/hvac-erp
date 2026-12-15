@@ -7,13 +7,15 @@ namespace HvacErp.Application.Dtos;
 /// <param name="UrgentOpenRepairs">Open repairs flagged urgent.</param>
 /// <param name="WeekInstallations">Installations scheduled in the 7 days from <paramref name="WeekStart"/>.</param>
 /// <param name="RecentActivity">Latest quote / repair status changes, newest first.</param>
+/// <param name="ErpExportsFailed">Confirmed orders that did not reach the main ERP and need attention.</param>
 public record DashboardDto(
     DateTime WeekStart,
     QuotePipelineDto Quotes,
     List<StatusCountDto> OpenRepairsByStatus,
     int UrgentOpenRepairs,
     List<DashboardInstallationDto> WeekInstallations,
-    List<ActivityItemDto> RecentActivity);
+    List<ActivityItemDto> RecentActivity,
+    int ErpExportsFailed);
 
 /// <summary>Quote follow-up counts — each open status is the step the quote is waiting on.</summary>
 /// <param name="AwaitingSurvey">Draft quotes: the site survey is next.</param>

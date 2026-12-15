@@ -126,6 +126,20 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Theory]
+    [InlineData("GET", "/api/erp-exports")]
+    [InlineData("POST", "/api/erp-exports/retry")]
+    public async Task Erp_exports_are_reviewed_and_retried_by_the_tenants_admin_only(string method, string url)
+    {
+        foreach (var role in new[] { "Sales", "Warehouse" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientAs(role).SendAsync(Request(method, url))).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.ClientAs(null).SendAsync(Request(method, url))).StatusCode);
+        Assert.DoesNotContain((await factory.ClientAs("Admin").SendAsync(Request(method, url))).StatusCode, Denied);
+    }
+
+    [Theory]
     [InlineData("GET", "/api/platform/tenants")]
     [InlineData("POST", "/api/platform/tenants")]
     [InlineData("PUT", "/api/platform/tenants/1")]

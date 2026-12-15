@@ -12,8 +12,11 @@ namespace HvacErp.Application.Dtos;
 public static class QuoteMappingExtensions
 {
     /// <summary>Human-facing quote number: <c>Number/Version</c>, plus <c>.Revision</c> when revised (e.g. <c>12/3.2</c>).</summary>
-    public static string DisplayNumber(this Quote q) =>
-        q.Revision > 0 ? $"{q.Number}/{q.Version}.{q.Revision}" : $"{q.Number}/{q.Version}";
+    public static string DisplayNumber(this Quote q) => DisplayNumber(q.Number, q.Version, q.Revision);
+
+    /// <summary>The same number from its parts, for projections that do not load the quote.</summary>
+    public static string DisplayNumber(int number, int version, int revision) =>
+        revision > 0 ? $"{number}/{version}.{revision}" : $"{number}/{version}";
 
     /// <summary>Maps a quote (with Client loaded) to its list-row DTO.</summary>
     public static QuoteListItemDto ToListItemDto(this Quote q) => new(

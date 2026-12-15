@@ -1,9 +1,11 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Erp;
 using HvacErp.Application.Tests.Support;
 using HvacErp.Domain.Entities;
+using HvacErp.Domain.Enums;
 using HvacErp.Infrastructure.Erp;
 using HvacErp.Infrastructure.Persistence;
 using HvacErp.Infrastructure.Persistence.Seed;
@@ -96,8 +98,42 @@ public class ErpExportClaimsPostgresTests
         }
     }
 
+    [Fact]
+    public async Task The_admin_list_and_a_retry_of_failed_exports_run_on_postgres()
+    {
+        if (Server is null) return;
+
+        var database = await CreateDatabaseWithDueExportsAsync();
+        try
+        {
+            await using (var setup = Open(database))
+            {
+                await setup.Database.ExecuteSqlRawAsync(
+                    "UPDATE erp_order_exports SET status = 'Failed', attempts = 8, last_error = 'rejected' WHERE quote_id IN (SELECT id FROM quotes WHERE number <= 3)");
+            }
+
+            await using var db = Open(database);
+            var admin = new ErpExportService(db, new ErpExportClaims(db), new Resolver(new RecordingConnector(false)),
+                new FakeCurrentUser(role: UserRole.Admin), TimeProvider.System, NullLogger<ErpExportService>.Instance);
+
+            var failed = await admin.GetListAsync(ErpExportStatuses.Failed);
+            Assert.Equal((3, Orders - 3), (failed.Failed, failed.Pending));
+            Assert.Equal(["3/1", "2/1", "1/1"], failed.Items.Select(i => i.QuoteNumber));
+            Assert.All(failed.Items, i => Assert.Equal("Outbox client", i.ClientName));
+
+            var everyQuote = (await admin.GetListAsync(null)).Items.Select(i => i.QuoteId).ToList();
+            Assert.Equal(3, (await admin.RetryAsync(everyQuote)).Requeued);
+            Assert.Equal(0, (await admin.GetListAsync(null)).Failed);
+        }
+        finally
+        {
+            await DropAsync(database);
+        }
+    }
+
     private static ErpExportService Service(AppDbContext db, RecordingConnector connector) =>
-        new(db, new ErpExportClaims(db), new Resolver(connector), new FakeCurrentUser(), TimeProvider.System);
+        new(db, new ErpExportClaims(db), new Resolver(connector), new FakeCurrentUser(), TimeProvider.System,
+            NullLogger<ErpExportService>.Instance);
 
     /// <summary>A migrated database with <see cref="Orders"/> confirmed quotes of store 1, each export due.</summary>
     private static async Task<string> CreateDatabaseWithDueExportsAsync()

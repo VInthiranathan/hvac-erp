@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
+using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
 
 namespace HvacErp.Application.Services;
@@ -25,7 +26,9 @@ public class DashboardService(IAppDbContext context, TimeProvider clock) : IDash
             await GetOpenRepairsByStatusAsync(cancellationToken),
             await CountUrgentOpenRepairsAsync(cancellationToken),
             await GetWeekInstallationsAsync(from, to, cancellationToken),
-            await GetRecentActivityAsync(cancellationToken));
+            await GetRecentActivityAsync(cancellationToken),
+            // Orders that did not reach the ERP and need someone to look (zero while it is off).
+            await context.ErpOrderExports.CountAsync(e => e.Status == ErpExportStatuses.Failed, cancellationToken));
     }
 
     private static DateTime MondayOf(DateTime date) =>

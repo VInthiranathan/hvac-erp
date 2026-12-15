@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using HvacErp.Application.Common;
+using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
@@ -17,6 +19,52 @@ public sealed record ErpExportDto(
     DateTime CreatedAt,
     DateTime? SentAt,
     DateTime? NextAttemptAt);
+
+/// <summary>One export in the admin list.</summary>
+/// <param name="QuoteId">The quote sent (or to be sent).</param>
+/// <param name="QuoteNumber">Its number as shown everywhere, e.g. <c>12/1</c>.</param>
+/// <param name="ClientName">The quote's customer.</param>
+/// <param name="Status">One of <see cref="ErpExportStatuses"/>.</param>
+/// <param name="Attempts">Pushes tried since it was queued (or last put back in the queue).</param>
+/// <param name="ErpOrderNumber">The ERP's order number, once sent.</param>
+/// <param name="LastError">Why the last push did not go through.</param>
+/// <param name="CreatedAt">When it was queued.</param>
+/// <param name="SentAt">When the ERP accepted it.</param>
+/// <param name="NextAttemptAt">When the worker tries again (pending only).</param>
+public sealed record ErpExportListItemDto(
+    int QuoteId,
+    string QuoteNumber,
+    string ClientName,
+    string Status,
+    int Attempts,
+    string? ErpOrderNumber,
+    string? LastError,
+    DateTime CreatedAt,
+    DateTime? SentAt,
+    DateTime? NextAttemptAt);
+
+/// <summary>The exports of the caller's stores, for an Admin.</summary>
+/// <param name="Enabled">Whether an ERP connection is configured; when off nothing is sent or queued.</param>
+/// <param name="Failed">Exports that need attention, whatever <paramref name="Items"/> shows.</param>
+/// <param name="Pending">Exports waiting for the worker.</param>
+/// <param name="Sent">Exports the ERP accepted.</param>
+/// <param name="Items">The requested state's exports (or all), most recently queued first.</param>
+/// <param name="Truncated">True when more exports match than the list carries.</param>
+public sealed record ErpExportListDto(
+    bool Enabled,
+    int Failed,
+    int Pending,
+    int Sent,
+    List<ErpExportListItemDto> Items,
+    bool Truncated);
+
+/// <summary>Failed exports to put back in the queue, by quote.</summary>
+/// <param name="QuoteIds">At most <see cref="ErpExportService.ListLimit"/> quotes.</param>
+public sealed record RetryErpExportsRequest(List<int> QuoteIds);
+
+/// <summary>How many failed exports went back in the queue.</summary>
+/// <param name="Requeued">Exports the worker will send again from the first attempt.</param>
+public sealed record RetryErpExportsResultDto(int Requeued);
 
 /// <summary>Sends confirmed quotes to the main ERP through the outbox (<see cref="ErpOrderExport"/>).</summary>
 public interface IErpExportService
@@ -46,6 +94,19 @@ public interface IErpExportService
     /// it at the same time; returns how many were attempted.
     /// </summary>
     Task<int> ProcessDueAsync(int batchSize = 20, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The exports of the caller's stores in <paramref name="status"/> (every state when null), most
+    /// recently queued first, with the count per state. Admin only.
+    /// </summary>
+    Task<ErpExportListDto> GetListAsync(string? status, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts the failed exports of these quotes back in the queue, from the first attempt; the worker
+    /// sends them on its next run. Exports in another state, out of the caller's stores or being sent
+    /// right now are left as they are. Admin only.
+    /// </summary>
+    Task<RetryErpExportsResultDto> RetryAsync(IReadOnlyCollection<int> quoteIds, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Default <see cref="IErpExportService"/>.</summary>
@@ -54,10 +115,16 @@ public class ErpExportService(
     IErpExportClaims claims,
     IErpConnectorResolver connectors,
     ICurrentUser currentUser,
-    TimeProvider clock) : IErpExportService
+    TimeProvider clock,
+    ILogger<ErpExportService> logger) : IErpExportService
 {
     /// <summary>Attempts before an export with temporary failures is marked failed.</summary>
     public const int MaxAttempts = 8;
+
+    /// <summary>The most exports the admin list carries, and the most a retry takes at once.</summary>
+    public const int ListLimit = 200;
+
+    private const string ReviewOperation = "review the exports to the ERP";
 
     public bool Enabled => connectors.Current is not null;
 
@@ -141,6 +208,103 @@ public class ErpExportService(
         return attempted;
     }
 
+    public async Task<ErpExportListDto> GetListAsync(string? status, CancellationToken cancellationToken = default)
+    {
+        currentUser.EnsureInRole(ReviewOperation, UserRole.Admin);
+        if (status is not null && status is not (ErpExportStatuses.Pending or ErpExportStatuses.Sent or ErpExportStatuses.Failed))
+        {
+            throw new BusinessRuleException($"Unknown export status '{status}'.");
+        }
+
+        var counts = await context.ErpOrderExports.AsNoTracking()
+            .GroupBy(e => e.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
+
+        var query = context.ErpOrderExports.AsNoTracking();
+        if (status is not null)
+        {
+            query = query.Where(e => e.Status == status);
+        }
+
+        var rows = await query
+            .OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id)
+            .Take(ListLimit + 1)
+            .Select(e => new
+            {
+                e.QuoteId,
+                e.Quote.Number,
+                e.Quote.Version,
+                e.Quote.Revision,
+                ClientName = e.Quote.Client.FullName,
+                e.Status,
+                e.Attempts,
+                e.ErpOrderNumber,
+                e.LastError,
+                e.CreatedAt,
+                e.SentAt,
+                e.NextAttemptAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Take(ListLimit)
+            .Select(r => new ErpExportListItemDto(
+                r.QuoteId,
+                QuoteMappingExtensions.DisplayNumber(r.Number, r.Version, r.Revision),
+                r.ClientName,
+                r.Status,
+                r.Attempts,
+                r.ErpOrderNumber,
+                r.LastError,
+                r.CreatedAt,
+                r.SentAt,
+                r.NextAttemptAt))
+            .ToList();
+
+        return new ErpExportListDto(
+            connectors.Current is not null,
+            counts.GetValueOrDefault(ErpExportStatuses.Failed),
+            counts.GetValueOrDefault(ErpExportStatuses.Pending),
+            counts.GetValueOrDefault(ErpExportStatuses.Sent),
+            items,
+            rows.Count > ListLimit);
+    }
+
+    public async Task<RetryErpExportsResultDto> RetryAsync(IReadOnlyCollection<int> quoteIds, CancellationToken cancellationToken = default)
+    {
+        currentUser.EnsureInRole(ReviewOperation, UserRole.Admin);
+        if (quoteIds.Count > ListLimit)
+        {
+            throw new BusinessRuleException($"Retry at most {ListLimit} exports at once.");
+        }
+
+        // Through the store filter: only failed exports the caller can see are candidates.
+        var failed = await context.ErpOrderExports.AsNoTracking()
+            .Where(e => quoteIds.Contains(e.QuoteId) && e.Status == ErpExportStatuses.Failed)
+            .Select(e => e.QuoteId)
+            .ToListAsync(cancellationToken);
+
+        var requeued = 0;
+        foreach (var quoteId in failed)
+        {
+            // Claimed, so a manual send of the same quote cannot be overwritten halfway.
+            await using var claim = await claims.ForQuoteAsync(quoteId, cancellationToken);
+            if (claim is null || claim.Export.Status != ErpExportStatuses.Failed)
+            {
+                continue;
+            }
+
+            // The last error stays visible until the next attempt replaces it.
+            claim.Export.Status = ErpExportStatuses.Pending;
+            claim.Export.Attempts = 0;
+            claim.Export.NextAttemptAt = null;
+            await claim.CompleteAsync(cancellationToken);
+            requeued++;
+        }
+
+        return new RetryErpExportsResultDto(requeued);
+    }
+
     /// <summary>Back-off before attempt <paramref name="attempt"/> + 1: 1, 2, 4 … minutes, capped at an hour.</summary>
     public static TimeSpan BackOff(int attempt) => TimeSpan.FromMinutes(Math.Min(60, Math.Pow(2, Math.Max(0, attempt - 1))));
 
@@ -186,6 +350,12 @@ public class ErpExportService(
             export.Status = ErpExportStatuses.Failed;
             export.LastError = result.Error;
             export.NextAttemptAt = null;
+
+            // An error, so that error reporting (Sentry, when configured) raises it. Ids only: the
+            // ERP's message may quote customer data and is on the export for an Admin to read.
+            logger.LogError(
+                "ERP export {ExportId} of quote {QuoteId} failed after {Attempts} attempt(s) and needs attention",
+                export.Id, export.QuoteId, export.Attempts);
         }
     }
 

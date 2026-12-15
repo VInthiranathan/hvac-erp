@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
@@ -18,6 +19,7 @@ public class ErpExportServiceTests
     private readonly FakeConnector _connector = new();
     private readonly FakeResolver _resolver;
     private readonly ManualClock _clock = new(new DateTimeOffset(2026, 11, 9, 10, 0, 0, TimeSpan.Zero));
+    private readonly RecordingLogger<ErpExportService> _log = new();
     private readonly ErpExportService _erp;
     private readonly QuoteService _quotes;
     private readonly Client _client;
@@ -36,7 +38,7 @@ public class ErpExportServiceTests
 
         _resolver = new FakeResolver(_connector);
         var user = new FakeCurrentUser("sales@example.com");
-        _erp = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, user, _clock);
+        _erp = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, user, _clock, _log);
         _quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), user, _erp);
     }
 
@@ -195,10 +197,81 @@ public class ErpExportServiceTests
     public async Task Warehouse_users_cannot_send_to_the_erp()
     {
         var quoteId = await CreateQuoteAsync(confirm: true);
-        var asWarehouse = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock);
+        var asWarehouse = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock, _log);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => asWarehouse.SendNowAsync(quoteId));
     }
+
+    [Fact]
+    public async Task A_failure_is_logged_as_an_error_with_ids_but_not_the_erps_message()
+    {
+        var quoteId = await CreateQuoteAsync(confirm: true);
+        _connector.Results.Enqueue(ErpPushResult.Rejected("400 customer Mario Rossi has no VAT number"));
+
+        await _erp.ProcessDueAsync();
+
+        var (level, message) = Assert.Single(_log.Entries);
+        Assert.Equal(LogLevel.Error, level);
+        Assert.Contains($"quote {quoteId}", message);
+        Assert.DoesNotContain("Rossi", message);
+    }
+
+    [Fact]
+    public async Task The_admin_list_shows_every_state_and_a_retry_requeues_only_failed_exports()
+    {
+        var sent = await CreateQuoteAsync(confirm: true);
+        await _erp.ProcessDueAsync();
+        var failed = await CreateQuoteAsync(confirm: true);
+        _connector.Results.Enqueue(ErpPushResult.Rejected("400 bad customer"));
+        await _erp.ProcessDueAsync();
+        var waiting = await CreateQuoteAsync(confirm: true);
+        _connector.Results.Enqueue(ErpPushResult.TryLater("503"));
+        await _erp.ProcessDueAsync();
+        var admin = AsAdmin();
+
+        var all = await admin.GetListAsync(null);
+        Assert.Equal((true, 1, 1, 1, false), (all.Enabled, all.Failed, all.Pending, all.Sent, all.Truncated));
+        Assert.Equal([waiting, failed, sent], all.Items.Select(i => i.QuoteId)); // most recently queued first
+        Assert.All(all.Items, i => Assert.Equal(_client.FullName, i.ClientName));
+
+        var needsAttention = Assert.Single((await admin.GetListAsync(ErpExportStatuses.Failed)).Items);
+        Assert.Equal((failed, "400 bad customer", 1), (needsAttention.QuoteId, needsAttention.LastError, needsAttention.Attempts));
+        Assert.Equal(1, (await new DashboardService(_db, _clock).GetAsync(null)).ErpExportsFailed);
+
+        // Only the failed one goes back in the queue, from the first attempt and due at once.
+        Assert.Equal(1, (await admin.RetryAsync([sent, failed, waiting, 987654])).Requeued);
+        var requeued = await _db.ErpOrderExports.AsNoTracking().SingleAsync(e => e.QuoteId == failed);
+        Assert.Equal((ErpExportStatuses.Pending, 0, (DateTime?)null, "400 bad customer"),
+            (requeued.Status, requeued.Attempts, requeued.NextAttemptAt, requeued.LastError));
+
+        Assert.Equal(1, await _erp.ProcessDueAsync()); // the waiting one is still backing off
+        Assert.Equal(ErpExportStatuses.Sent, (await _erp.GetAsync(failed))!.Status);
+        Assert.Equal(0, (await admin.GetListAsync(null)).Failed);
+    }
+
+    [Fact]
+    public async Task The_list_refuses_an_unknown_state_and_a_retry_has_a_size_limit()
+    {
+        var admin = AsAdmin();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => admin.GetListAsync("Lost"));
+        await Assert.ThrowsAsync<BusinessRuleException>(
+            () => admin.RetryAsync(Enumerable.Range(1, ErpExportService.ListLimit + 1).ToList()));
+    }
+
+    [Theory]
+    [InlineData(UserRole.Sales)]
+    [InlineData(UserRole.Warehouse)]
+    public async Task Only_an_admin_reviews_and_retries_exports(UserRole role)
+    {
+        var service = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("x@example.com", "u4", role), _clock, _log);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetListAsync(null));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RetryAsync([1]));
+    }
+
+    private ErpExportService AsAdmin() =>
+        new(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("admin@example.com", "u3", UserRole.Admin), _clock, _log);
 
     [Fact]
     public void Back_off_doubles_from_a_minute_and_caps_at_an_hour()
