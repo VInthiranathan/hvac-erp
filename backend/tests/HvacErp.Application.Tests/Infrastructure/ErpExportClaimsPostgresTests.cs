@@ -1,0 +1,166 @@
+using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
+using HvacErp.Application.Common;
+using HvacErp.Application.Erp;
+using HvacErp.Application.Tests.Support;
+using HvacErp.Domain.Entities;
+using HvacErp.Infrastructure.Erp;
+using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Persistence.Seed;
+
+namespace HvacErp.Application.Tests.Infrastructure;
+
+// The only values interpolated into SQL in this file are the test's own constants.
+#pragma warning disable EF1002
+
+/// <summary>
+/// The ERP outbox with more than one sender, on a real Postgres (row locks do not exist in the
+/// in-memory provider): two API instances never push the same order, and a manual send never pushes
+/// one the worker is pushing. Runs only when <c>POSTGRES_TEST_CONNECTION</c> is set.
+/// </summary>
+public class ErpExportClaimsPostgresTests
+{
+    private const int Orders = 12;
+    private static readonly string? Server = Environment.GetEnvironmentVariable("POSTGRES_TEST_CONNECTION");
+
+    private static AppDbContext Open(string database, ITenantContext? tenant = null) =>
+        new(new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql($"{Server};Database={database}")
+            .UseSnakeCaseNamingConvention()
+            .Options, tenant ?? TestDb.DefaultTenant);
+
+    [Fact]
+    public async Task Two_instances_share_the_due_orders_and_never_push_one_twice()
+    {
+        if (Server is null) return;
+
+        var database = await CreateDatabaseWithDueExportsAsync();
+        var connector = new RecordingConnector(holdFirstPushForASecondOne: true);
+        try
+        {
+            // Two "instances": separate connections running the worker's batch at the same time.
+            var attempted = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ =>
+            {
+                await using var db = Open(database);
+                using var system = db.AsSystem();
+                return await Service(db, connector).ProcessDueAsync(batchSize: Orders);
+            }));
+
+            Assert.Equal(Orders, attempted.Sum());
+            Assert.All(attempted, count => Assert.True(count > 0)); // both instances took part
+            Assert.Equal(Orders, connector.Pushed.Count);
+            Assert.Equal(Orders, connector.Pushed.Distinct().Count());
+
+            await using var check = Open(database);
+            using var all = check.AsSystem();
+            Assert.Equal(Orders, await check.ErpOrderExports.CountAsync(e => e.Status == ErpExportStatuses.Sent && e.Attempts == 1));
+        }
+        finally
+        {
+            await DropAsync(database);
+        }
+    }
+
+    [Fact]
+    public async Task A_manual_send_does_not_push_an_order_the_worker_is_pushing()
+    {
+        if (Server is null) return;
+
+        var database = await CreateDatabaseWithDueExportsAsync();
+        var connector = new RecordingConnector(holdFirstPushForASecondOne: false);
+        try
+        {
+            int quoteId;
+            await using (var worker = Open(database))
+            using (worker.AsSystem())
+            {
+                await using var held = await new ErpExportClaims(worker).NextDueAsync(DateTime.UtcNow);
+                Assert.NotNull(held);
+                quoteId = held.Export.QuoteId;
+
+                await using var user = Open(database);
+                await Assert.ThrowsAsync<ConflictException>(() => Service(user, connector).SendNowAsync(quoteId));
+                Assert.Empty(connector.Pushed);
+                // Released below without completing: nothing changes.
+            }
+
+            await using var later = Open(database);
+            var sent = await Service(later, connector).SendNowAsync(quoteId);
+
+            Assert.Equal((ErpExportStatuses.Sent, 1), (sent.Status, sent.Attempts));
+            Assert.Equal([$"quote-{quoteId}"], connector.Pushed);
+        }
+        finally
+        {
+            await DropAsync(database);
+        }
+    }
+
+    private static ErpExportService Service(AppDbContext db, RecordingConnector connector) =>
+        new(db, new ErpExportClaims(db), new Resolver(connector), new FakeCurrentUser(), TimeProvider.System);
+
+    /// <summary>A migrated database with <see cref="Orders"/> confirmed quotes of store 1, each export due.</summary>
+    private static async Task<string> CreateDatabaseWithDueExportsAsync()
+    {
+        var database = $"hvac_erp_outbox_{Guid.NewGuid():N}";
+        await using var db = Open(database);
+        await db.Database.MigrateAsync();
+        await DevDataSeeder.SeedAsync(db);
+        await db.Database.ExecuteSqlRawAsync($"""
+            INSERT INTO clients (tenant_id, code, full_name) VALUES (1, 'C1', 'Outbox client');
+            INSERT INTO quotes (tenant_id, store_id, number, version, revision, client_id, department, created_at,
+                predisposed, vat, manual_discount, machines_price, installation_price, rounding, final_price, current_status)
+            SELECT 1, 1, n, 1, 0, c.id, 'Store', now(), false, 'Standard22', 0, 0, 0, 0, 0, 'Confirmed'
+            FROM clients c, generate_series(1, {Orders}) AS n;
+            INSERT INTO erp_order_exports (tenant_id, store_id, quote_id, connector, status, attempts, payload_json, created_at)
+            SELECT 1, 1, q.id, '{RecordingConnector.ConnectorName}', 'Pending', 0,
+                jsonb_build_object('externalReference', 'quote-' || q.id, 'quoteId', q.id), now() - interval '1 minute'
+            FROM quotes q;
+            """);
+        return database;
+    }
+
+    private static async Task DropAsync(string database)
+    {
+        await using var db = Open(database);
+        await db.Database.EnsureDeletedAsync();
+    }
+
+    /// <summary>
+    /// Records every push. Optionally holds the first push until a second one runs alongside it:
+    /// that only happens if the other sender moved on to another row rather than waiting for the
+    /// locked one (or pushing it too, which the distinct count catches).
+    /// </summary>
+    private sealed class RecordingConnector(bool holdFirstPushForASecondOne) : IErpConnector
+    {
+        public const string ConnectorName = "Recording";
+        private readonly TaskCompletionSource _secondPushStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _started;
+
+        public ConcurrentQueue<string> Pushed { get; } = new();
+        public string Name => ConnectorName;
+
+        public async Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default)
+        {
+            Pushed.Enqueue(order.ExternalReference);
+            if (holdFirstPushForASecondOne)
+            {
+                if (Interlocked.Increment(ref _started) >= 2)
+                {
+                    _secondPushStarted.TrySetResult();
+                }
+
+                // A timeout here is a temporary failure, which leaves the export unsent and fails the test.
+                await _secondPushStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            return ErpPushResult.Accepted($"ERP-{order.ExternalReference}");
+        }
+    }
+
+    private sealed class Resolver(IErpConnector connector) : IErpConnectorResolver
+    {
+        public IErpConnector? Current => connector;
+        public IErpConnector? ByName(string name) => name == connector.Name ? connector : null;
+    }
+}

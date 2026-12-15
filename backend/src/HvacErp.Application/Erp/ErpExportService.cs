@@ -37,16 +37,21 @@ public interface IErpExportService
     /// <summary>
     /// Sends a confirmed quote now (creating its export if needed, e.g. for a quote confirmed before
     /// the integration existed) and returns the outcome. A failed export is retried from scratch.
+    /// 409 while another sender (the worker, another instance, a second click) is pushing it.
     /// </summary>
     Task<ErpExportDto> SendNowAsync(int quoteId, CancellationToken cancellationToken = default);
 
-    /// <summary>Sends up to <paramref name="batchSize"/> due exports; returns how many were attempted.</summary>
+    /// <summary>
+    /// Sends up to <paramref name="batchSize"/> due exports, each claimed so that no other sender pushes
+    /// it at the same time; returns how many were attempted.
+    /// </summary>
     Task<int> ProcessDueAsync(int batchSize = 20, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Default <see cref="IErpExportService"/>.</summary>
 public class ErpExportService(
     IAppDbContext context,
+    IErpExportClaims claims,
     IErpConnectorResolver connectors,
     ICurrentUser currentUser,
     TimeProvider clock) : IErpExportService
@@ -90,43 +95,50 @@ public class ErpExportService(
             throw new BusinessRuleException("Only a confirmed quote can be sent to the ERP.");
         }
 
-        var export = await context.ErpOrderExports.FirstOrDefaultAsync(e => e.QuoteId == quoteId, cancellationToken);
-        if (export is null)
+        if (!await context.ErpOrderExports.AnyAsync(e => e.QuoteId == quoteId, cancellationToken))
         {
-            export = await BuildExportAsync(quoteId, connector.Name, confirmedAt: null, cancellationToken);
-            context.ErpOrderExports.Add(export);
+            await CreateExportAsync(quoteId, connector.Name, cancellationToken);
         }
-        else if (export.Status == ErpExportStatuses.Sent)
+
+        // Claimed, not just read: the worker (of this or another instance) may be pushing it now.
+        await using var claim = await claims.ForQuoteAsync(quoteId, cancellationToken)
+            ?? throw new ConflictException("This quote is being sent to the ERP right now. Check again in a moment.");
+        var export = claim.Export;
+        if (export.Status == ErpExportStatuses.Sent)
         {
             return ToDto(export);
         }
-        else if (export.Status == ErpExportStatuses.Failed)
+
+        if (export.Status == ErpExportStatuses.Failed)
         {
             export.Status = ErpExportStatuses.Pending;
             export.Attempts = 0;
         }
 
         await PushAsync(export, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
+        await claim.CompleteAsync(cancellationToken);
         return ToDto(export);
     }
 
     public async Task<int> ProcessDueAsync(int batchSize = 20, CancellationToken cancellationToken = default)
     {
-        var now = clock.GetUtcNow().UtcDateTime;
-        var due = await context.ErpOrderExports
-            .Where(e => e.Status == ErpExportStatuses.Pending && (e.NextAttemptAt == null || e.NextAttemptAt <= now))
-            .OrderBy(e => e.NextAttemptAt ?? e.CreatedAt)
-            .Take(batchSize)
-            .ToListAsync(cancellationToken);
-
-        foreach (var export in due)
+        // One export at a time: each is locked only for its own push, and a row another sender holds
+        // is skipped rather than waited for.
+        var attempted = 0;
+        while (attempted < batchSize)
         {
-            await PushAsync(export, cancellationToken);
-            await context.SaveChangesAsync(cancellationToken);
+            await using var claim = await claims.NextDueAsync(clock.GetUtcNow().UtcDateTime, cancellationToken);
+            if (claim is null)
+            {
+                break;
+            }
+
+            await PushAsync(claim.Export, cancellationToken);
+            await claim.CompleteAsync(cancellationToken);
+            attempted++;
         }
 
-        return due.Count;
+        return attempted;
     }
 
     /// <summary>Back-off before attempt <paramref name="attempt"/> + 1: 1, 2, 4 … minutes, capped at an hour.</summary>
@@ -174,6 +186,28 @@ public class ErpExportService(
             export.Status = ErpExportStatuses.Failed;
             export.LastError = result.Error;
             export.NextAttemptAt = null;
+        }
+    }
+
+    /// <summary>
+    /// Saves a new export for a quote that has none, before anything is pushed. Two sends racing to
+    /// create it meet at the unique index on the quote: the one that loses goes on with the winner's row.
+    /// </summary>
+    private async Task CreateExportAsync(int quoteId, string connectorName, CancellationToken cancellationToken)
+    {
+        var export = await BuildExportAsync(quoteId, connectorName, confirmedAt: null, cancellationToken);
+        context.ErpOrderExports.Add(export);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            context.ErpOrderExports.Entry(export).State = EntityState.Detached;
+            if (!await context.ErpOrderExports.AnyAsync(e => e.QuoteId == quoteId, cancellationToken))
+            {
+                throw;
+            }
         }
     }
 

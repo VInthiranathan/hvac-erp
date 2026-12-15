@@ -6,6 +6,7 @@ using HvacErp.Application.Services;
 using HvacErp.Application.Tests.Support;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
+using HvacErp.Infrastructure.Erp;
 using HvacErp.Infrastructure.Persistence;
 
 namespace HvacErp.Application.Tests.Tenancy;
@@ -173,7 +174,7 @@ public class TenantIsolationTests
         // Works in both stores, creating in store 1 — the quote is in store 2.
         var both = Open(FixedTenantContext.For(TenantA, [1, 2], activeStoreId: 1));
         both.DaySlots.Add(new DaySlot { Code = DaySlotCodes.Morning, Label = "Morning" });
-        var erp = new ErpExportService(both, new SingleConnector(), new FakeCurrentUser(), TimeProvider.System);
+        var erp = new ErpExportService(both, new ErpExportClaims(both), new SingleConnector(), new FakeCurrentUser(), TimeProvider.System);
         await Quotes(both, erp).ConfirmAsync(quote.Id);
 
         var installation = await new InstallationService(both, new FakeCurrentUser(), new RecordingCalendarNotifier())

@@ -124,7 +124,9 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   request, e.g. seeding). Status-event history tables are append-only.
 - **External calls go through ports and outboxes.** Anything sent to another system (ERP today)
   is written to an outbox table in the same transaction as the business change and sent by a worker
-  with retries; the business flow never waits on the remote system.
+  with retries; the business flow never waits on the remote system. A row is claimed before it is
+  sent (`FOR UPDATE SKIP LOCKED`, see `ErpExportClaims`), never just read, so every API instance can
+  run the worker; the remote side still deduplicates, since a crash mid-send repeats the send.
 - **A stored file is a path, never a URL.** Generated PDFs and attachments are private documents:
   the row keeps the object's path (`…Path` columns), and a browser reaches the file only through
   `IFileStorageService.CreateSignedUrlAsync` — a link that expires after `DocumentLinks.Lifetime`,

@@ -7,6 +7,7 @@ using HvacErp.Application.Services;
 using HvacErp.Application.Tests.Support;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
+using HvacErp.Infrastructure.Erp;
 using HvacErp.Infrastructure.Persistence;
 
 namespace HvacErp.Application.Tests.Erp;
@@ -35,7 +36,7 @@ public class ErpExportServiceTests
 
         _resolver = new FakeResolver(_connector);
         var user = new FakeCurrentUser("sales@example.com");
-        _erp = new ErpExportService(_db, _resolver, user, _clock);
+        _erp = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, user, _clock);
         _quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), user, _erp);
     }
 
@@ -194,7 +195,7 @@ public class ErpExportServiceTests
     public async Task Warehouse_users_cannot_send_to_the_erp()
     {
         var quoteId = await CreateQuoteAsync(confirm: true);
-        var asWarehouse = new ErpExportService(_db, _resolver, new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock);
+        var asWarehouse = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => asWarehouse.SendNowAsync(quoteId));
     }

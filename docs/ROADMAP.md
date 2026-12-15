@@ -204,10 +204,12 @@ and the connection is a deployment setting, not code.
 - [ ] End-to-end check on a deployment: a confirmed quote reaches the mock ERP on its own.
 - [ ] Real ERP adapter once the target ERP and its API are known (§22: which ERP, which objects —
   order vs. offer vs. delivery note — and who owns customer / article codes).
-- [ ] Before a second API instance: the worker reads due rows without a lock
-  (`ErpExportService.ProcessDueAsync`), so two instances push the same order twice and rely on the
-  ERP deduplicating by `externalReference`. Claim rows with `FOR UPDATE SKIP LOCKED` (§20 job
-  runner).
+- [x] Safe on several API instances: every push is claimed first (`IErpExportClaims`, one
+  transaction per export holding a `FOR UPDATE SKIP LOCKED` row lock for the push), so two workers
+  share the due rows and never push the same order, and *Send to ERP* answers 409 while the worker
+  is pushing that quote. A manual send saves a new export before pushing it. A process that dies
+  mid-push rolls back and the row is due again, so the ERP may still see an order twice —
+  `externalReference` stays its deduplication key. Postgres test with two concurrent senders.
 - [ ] Alert when an export ends `Failed` (§18), and an admin list of exports with bulk retry (§8).
 - [ ] Inbound: order status / invoice number back from the ERP (webhook or poll through the same
   port), shown on the quote; customer and article code mapping tables once ownership is decided.
@@ -936,8 +938,8 @@ Not features; they keep the features above cheap to build and safe to run.
 - [ ] **One background-job runner**: the ERP worker is a hand-rolled `BackgroundService`. §13–§19
   add about eight more jobs (expiry, follow-up digest, reminders, maintenance and leak-check
   generators, notification sender, reorder). A small scheduler over one `jobs` table, claiming
-  with `FOR UPDATE SKIP LOCKED`, last run and outcome visible to admins, safe on several
-  instances.
+  with `FOR UPDATE SKIP LOCKED` (as the ERP outbox already does, `ErpExportClaims`), last run and
+  outcome visible to admins, safe on several instances.
 - [ ] **Generated API client**: the SPA's `core/models/*.ts` are written by hand next to the C#
   DTOs. Generate the TypeScript types from the OpenAPI document in CI and fail on drift.
 - [ ] **End-to-end smoke suite** (Playwright, already in §8 and §9): sign in, create a quote
