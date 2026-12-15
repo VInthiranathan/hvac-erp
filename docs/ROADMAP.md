@@ -50,7 +50,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
 | Installed equipment, warranty, maintenance contracts | ❌ | §16 |
-| F-Gas compliance register | ❌ | §17 — records exist, the register does not |
+| F-Gas compliance register | ❌ | §17 — records exist, the register does not; Italian Banca Dati F-gas integration planned |
 | Notifications and document archive | ❌ | §18 |
 | Warehouse and purchasing | ❌ | §19 |
 | Platform and quality | ❌ | §20 |
@@ -71,7 +71,9 @@ here; the detail lives in git history, the [README](../README.md) and
 6. **§13 quote lifecycle** → **§14 one calendar** → **§15 technician app** — sell, plan,
    execute.
 7. **§16 equipment and maintenance** → **§17 F-Gas register** — the after-sales loop and
-   recurring revenue; §17 hangs its records on §16's units.
+   recurring revenue; §17 hangs its records on §16's units. The Italian Banca Dati F-gas
+   integration comes with §17: it needs §16's serials and circuit charges, and its prerequisites
+   (the portal's current XSD, the legal basis) can be gathered now.
 8. **§7 statistics** — worth more once §13 records lost reasons, payments and job completion.
 9. **§19 warehouse and purchasing**, then §10.
 
@@ -748,16 +750,92 @@ equivalent; the nav entry "F-Gas Records" has no page behind it; records can be 
 - **Cylinders**: `refrigerant_cylinders` (gas, serial, purchased kg) and a movement per record, so
   purchased − charged + recovered reconciles per gas and period.
 - **Register page**: filter by period, gas, technician, client, unit; totals in kg and CO₂e;
-  export (CSV / PDF) and a per-country export adapter for the national register, behind a port
-  like the ERP connector — the format is a deployment setting, not code in the domain.
+  export (CSV / PDF) and a per-country national-register adapter behind a port like the ERP
+  connector — the format is a deployment setting, not code in the domain. The first adapter is
+  Italy's (see *Italy — Banca Dati F-gas integration* below).
 - **Documents**: an F-Gas report per intervention for the customer (template type in the editor).
+
+**Italy — Banca Dati F-gas integration**
+
+Italian certified companies must communicate every intervention on equipment containing
+fluorinated gases to the national *Banca Dati gas fluorurati*, run by the Chambers of Commerce
+(portal `bancadati.fgas.it`, reporting area `interventi.fgas.it`), **within 30 days**:
+installation, first leak check, leak checks, maintenance and repair, decommissioning. Today a
+technician retypes each intervention on the portal; the goal is that the product prepares the
+communication from the records it already holds, the company uploads it in one step, and the
+product tracks what is communicated, what is due and what is late.
+
+*How the portal works today* (public sources, 2019–2025; re-check before building — see §22):
+- **No public API or web service.** Software integrates through **bulk XML import**
+  ("Inserimento Massivo"): a file valid against the portal's **XSD**, which can be downloaded
+  only from inside the portal. Validation is all-or-nothing: one error rejects the whole file.
+- After an import the portal offers a **summary XML** with the **unique code the Banca Dati
+  assigns to each piece of equipment**, meant to be read back into the installer's software.
+  Later interventions on the same equipment refer to it.
+- A newer XSD version adds **recycled refrigerant** (with the make and model of the recovery
+  equipment) and the **maximum charge of the circuit**, mandatory for installations; files made
+  with older schema versions stay accepted.
+- **Access is personal**: Registro F-gas credentials, SPID or CNS, after an enablement request
+  signed digitally by the company's legal representative or a delegate. A server cannot sign in
+  on the company's behalf — a person uploads the file.
+- A wrong communication is **cancelled ("storno") and re-sent**, not edited.
+- Legal basis: DPR 146/2018 (implementing Reg. (EU) 517/2014) still applies pending a national
+  decree implementing Reg. (EU) 2024/573; newer sanction rules are reported for 2026 but
+  unconfirmed.
+
+*Design*
+- **Port `INationalFGasRegister`** (country adapters, picked per tenant): build a submission file
+  for a selection or a period, and import the portal's receipt (codes per unit and per
+  intervention). The Italian adapter writes and reads the Banca Dati XML; a future adapter for a
+  country with an API would push through an outbox like the ERP connector, with the same records
+  and states.
+- **What it needs from the data model**, most of it planned in §16 and §17:
+  - *Operator* (the equipment's owner or holder): name, tax code / VAT number, address — from the
+    client, with the installation site (§16 `client_sites`).
+  - *Equipment*: type, brand, model, serial, refrigerant, **maximum circuit charge**, installed
+    charge, CO₂-equivalent — from the installed unit (§16), created at job completion (§15).
+  - *Intervention*: type, date, kg charged / added / recovered / recycled, leak-check result,
+    recovery equipment — from the F-Gas record (§17).
+  - *Who*: the **company certificate number** (per tenant) and the **technician's personal
+    certificate number** (per installer), with expiry (§17).
+  - *Back from the portal*: the **Banca Dati equipment code** on the installed unit, and the
+    communication status on each record.
+- **Communication state per record**: `ToCommunicate` → `InFile` (included in a generated file,
+  the file kept in the document archive, §18) → `Communicated` (receipt imported, codes stored)
+  → `Cancelled` (storno). A correction is a new record plus a storno of the old one — consistent
+  with the append-only register.
+- **Deadline tracking**: due date = intervention date + 30 days; a "to communicate" list per
+  tenant on the register page and the dashboard, a reminder before the deadline and an overdue
+  flag (§18). Generating the file is one click over everything due.
+- **Validation before upload**: the generated file is validated against the XSD in the product,
+  and a record missing a required field (serial, certificate number, maximum charge…) is listed
+  with what to fix, so the all-or-nothing upload does not fail on the portal.
+- **The XSD in the repository**: the schema in use is versioned in the repository (a public
+  document) and the adapter targets one version at a time; a schema update is a code change with
+  tests that validate sample submissions against it.
+- **Tenancy**: files, codes and states are per tenant; each tenant uploads with its own SPID / CNS
+  access. Roles: Sales / Admin generate files and import receipts.
 
 **Steps**
 - [ ] Refrigerants lookup, record types, technician and certificates; migration of existing rows.
 - [ ] Register page and exports; the nav entry gets its route.
 - [ ] Unit link (after §16), leak-check schedule and due job.
 - [ ] Cylinder ledger and reconciliation.
-- [ ] National-register export adapter once the market is known (§22).
+- [ ] **Italy — prerequisites** (needs a company with portal access): download the current XSD
+  and the user manual from the portal's bulk-import section, plus one real summary XML, and add
+  the XSD to the repository; confirm the legal basis and the field rules (§22).
+- [ ] **Italy — data**: company certificate number per tenant, technician certificate per
+  installer, maximum circuit charge and serial on installed units, Banca Dati equipment code on
+  installed units, communication state and due date on F-Gas records; migration + RLS + tests.
+- [ ] **Italy — submission file**: `INationalFGasRegister` and the Italian adapter generating the
+  XML for a selection or a period, validated against the XSD in the product, with a per-record
+  "what is missing" report; Application tests on sample data validated against the schema.
+- [ ] **Italy — receipts**: import of the portal's summary XML, storing equipment codes and
+  marking records communicated; storno flow for corrections.
+- [ ] **Italy — deadlines**: "to communicate" list and dashboard tile, reminders and overdue flag
+  through the notification outbox (§18).
+- [ ] Revisit if the Chambers of Commerce publish an API: switch the Italian adapter to automatic
+  submission through an outbox, keeping the same states.
 
 ## 18. Notifications and document archive
 
@@ -922,7 +1000,12 @@ Each needs a business decision, not just code.
   signature through a provider?
 - **Message channels and provider** (§18): e-mail only, or SMS / a messaging app too, and on whose
   account.
-- **Which market's F-Gas register** (§17) and which national export, if any.
+- ~~Which market's F-Gas register~~ — **decided: Italy**, the Banca Dati F-gas (§17). Still to
+  confirm before building it: the legal basis in force (DPR 146/2018 or a newer decree
+  implementing Reg. (EU) 2024/573) and its field rules; the current XSD version; who in each
+  company uploads (legal representative or a delegate with SPID / CNS); and whether the product
+  should also send the intervention report to the equipment's operator, which the Banca Dati
+  can do.
 - **Reprice policy for drafts** (§12): keep the prices a draft was quoted at, or follow the
   catalogue.
 - **Fields with no home yet**: a surveyor distinct from the agent (proposed: the survey
