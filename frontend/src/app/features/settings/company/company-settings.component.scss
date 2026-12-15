@@ -1,0 +1,12 @@
+.company {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.company__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

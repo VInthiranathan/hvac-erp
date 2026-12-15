@@ -9,7 +9,7 @@ using HvacErp.Infrastructure.Persistence;
 
 namespace HvacErp.Application.Tests.Tenancy;
 
-/// <summary>A tenant's Admin managing their own stores and members — and nobody else's.</summary>
+/// <summary>A tenant's Admin managing their own company, stores and members — and nobody else's.</summary>
 public class TenantAdministrationServiceTests
 {
     private static readonly Guid AdminId = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
@@ -40,6 +40,55 @@ public class TenantAdministrationServiceTests
 
     private TenantAdministrationService Service(AppDbContext db, UserRole role, Guid? userId = null) =>
         new(db, new FakeCurrentUser(id: (userId ?? AdminId).ToString(), role: role), _inviter);
+
+    [Fact]
+    public async Task The_admin_edits_their_own_companys_identity_but_not_its_status()
+    {
+        Assert.Equal(new CompanyDto(1, "Alfa", null, null), await _sut.GetCompanyAsync());
+
+        var updated = await _sut.UpdateCompanyAsync(new UpdateCompanyRequest("  Alfa Clima ", " Alfa Clima S.r.l. ", " IT01234567890 "));
+
+        Assert.Equal(new CompanyDto(1, "Alfa Clima", "Alfa Clima S.r.l.", "IT01234567890"), updated);
+        Assert.Equal(updated, await _sut.GetCompanyAsync());
+
+        var cleared = await _sut.UpdateCompanyAsync(new UpdateCompanyRequest("Alfa Clima", "  ", null));
+        Assert.Equal((null, null), (cleared.LegalName, cleared.VatNumber));
+
+        using var system = _db.AsSystem();
+        var tenants = await _db.Tenants.AsNoTracking().OrderBy(t => t.Id).ToListAsync();
+        Assert.Equal([("Alfa Clima", true), ("Beta", true)], tenants.Select(t => (t.Name, t.IsActive))); // the other company is untouched
+    }
+
+    [Fact]
+    public async Task A_company_name_is_required_unique_across_companies_and_fits_the_column()
+    {
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateCompanyAsync(new UpdateCompanyRequest("  ", null, null)));
+        await Assert.ThrowsAsync<ConflictException>(() => _sut.UpdateCompanyAsync(new UpdateCompanyRequest(" beta ", null, null)));
+        await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _sut.UpdateCompanyAsync(new UpdateCompanyRequest("Alfa", null, new string('9', Tenant.VatNumberMaxLength + 1))));
+
+        Assert.Equal("ALFA", (await _sut.UpdateCompanyAsync(new UpdateCompanyRequest("ALFA", null, null))).Name); // its own name in other case
+    }
+
+    [Fact]
+    public async Task Each_admin_reaches_only_their_own_company()
+    {
+        var betaAdmin = Service(TestDb.Create(FixedTenantContext.For(2, 3), _database), UserRole.Admin, Guid.NewGuid());
+
+        await betaAdmin.UpdateCompanyAsync(new UpdateCompanyRequest("Beta Service", null, "IT999"));
+
+        Assert.Equal(new CompanyDto(1, "Alfa", null, null), await _sut.GetCompanyAsync());
+        Assert.Equal(new CompanyDto(2, "Beta Service", null, "IT999"), await betaAdmin.GetCompanyAsync());
+    }
+
+    [Fact]
+    public async Task Someone_outside_every_company_has_no_company_to_edit()
+    {
+        var outsider = Service(TestDb.Create(FixedTenantContext.None, _database), UserRole.Admin, Guid.NewGuid());
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => outsider.GetCompanyAsync());
+        await Assert.ThrowsAsync<ForbiddenException>(() => outsider.UpdateCompanyAsync(new UpdateCompanyRequest("Gamma", null, null)));
+    }
 
     [Fact]
     public async Task Stores_are_listed_added_renamed_and_deactivated_within_the_tenant()
@@ -214,6 +263,8 @@ public class TenantAdministrationServiceTests
     {
         var sut = Service(_db, role);
 
+        await Assert.ThrowsAsync<ForbiddenException>(() => sut.GetCompanyAsync());
+        await Assert.ThrowsAsync<ForbiddenException>(() => sut.UpdateCompanyAsync(new UpdateCompanyRequest("Taken over", null, null)));
         await Assert.ThrowsAsync<ForbiddenException>(() => sut.GetMembersAsync());
         await Assert.ThrowsAsync<ForbiddenException>(() => sut.GetStoresAsync());
         await Assert.ThrowsAsync<ForbiddenException>(() => sut.CreateStoreAsync(new UpsertStoreRequest("X", null, null, null, null)));

@@ -9,9 +9,9 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
-        builder.Property(t => t.Name).HasMaxLength(150).IsRequired();
-        builder.Property(t => t.LegalName).HasMaxLength(200);
-        builder.Property(t => t.VatNumber).HasMaxLength(30);
+        builder.Property(t => t.Name).HasMaxLength(Tenant.NameMaxLength).IsRequired();
+        builder.Property(t => t.LegalName).HasMaxLength(Tenant.LegalNameMaxLength);
+        builder.Property(t => t.VatNumber).HasMaxLength(Tenant.VatNumberMaxLength);
     }
 }
 

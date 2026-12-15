@@ -2,9 +2,20 @@ using HvacErp.Application.Dtos;
 
 namespace HvacErp.Application.Interfaces;
 
-/// <summary>What a tenant's Admin manages about their own company: its stores and its members.</summary>
+/// <summary>
+/// What a tenant's Admin manages about their own company: its identity, its stores and its members.
+/// </summary>
 public interface ITenantAdministrationService
 {
+    /// <summary>The current tenant's name, legal name and VAT number.</summary>
+    Task<CompanyDto> GetCompanyAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Edits the current tenant's name, legal name and VAT number. 409 when another company has the
+    /// name. Suspension stays with the platform administrator.
+    /// </summary>
+    Task<CompanyDto> UpdateCompanyAsync(UpdateCompanyRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Every store of the current tenant, inactive ones included.</summary>
     Task<List<StoreDto>> GetStoresAsync(CancellationToken cancellationToken = default);
 

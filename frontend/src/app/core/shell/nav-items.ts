@@ -17,6 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.fgas', icon: 'eco' },
   { labelKey: 'nav.settings', icon: 'palette', route: '/settings/branding', platformAdminOnly: true, withoutTenant: true },
   { labelKey: 'nav.pdfTemplates', icon: 'picture_as_pdf', route: '/settings/pdf-templates', adminOnly: true },
+  { labelKey: 'nav.company', icon: 'business', route: '/settings/company', adminOnly: true },
   { labelKey: 'nav.stores', icon: 'storefront', route: '/settings/stores', adminOnly: true },
   { labelKey: 'nav.members', icon: 'group', route: '/settings/members', adminOnly: true },
   { labelKey: 'nav.companies', icon: 'domain', route: '/settings/tenants', platformAdminOnly: true, withoutTenant: true },

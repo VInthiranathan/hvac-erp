@@ -69,6 +69,7 @@
     "closeMenu": "Close menu",
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
+    "company": "Company",
     "stores": "Stores",
     "members": "Members",
     "companies": "Companies"
@@ -299,6 +300,13 @@
       "Admin": "Everything, including stores, members and company settings.",
       "Sales": "Clients, quotes, repairs and installations.",
       "Warehouse": "Sees everything without changing it; stock and procurement once they ship."
+    },
+    "company": {
+      "subtitle": "Your company's name and legal details.",
+      "nameHint": "Shown in the company switcher and on screen; no other company can use it.",
+      "nameRequired": "Enter the company name.",
+      "statusHint": "Suspending or resuming the company is up to the platform administrator.",
+      "updated": "Company details saved."
     },
     "stores": {
       "subtitle": "The shops and branches of {{company}}. Clients, quotes, repairs and installations belong to one store.",

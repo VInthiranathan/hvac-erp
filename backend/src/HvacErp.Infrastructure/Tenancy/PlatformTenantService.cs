@@ -42,7 +42,7 @@ public class PlatformTenantService(
         }
 
         var tenant = new Tenant();
-        await ApplyAsync(tenant, request.Name, request.LegalName, request.VatNumber, cancellationToken);
+        await CompanyIdentity.ApplyAsync(context, tenant, request.Name, request.LegalName, request.VatNumber, cancellationToken);
 
         // One unit of work on a real database: a company without its store, defaults or Admin is
         // of no use to anyone. (The in-memory provider used in tests has no transactions.)
@@ -94,7 +94,7 @@ public class PlatformTenantService(
             throw new BusinessRuleException("You are working in this company. Switch to another one before suspending it.");
         }
 
-        await ApplyAsync(tenant, request.Name, request.LegalName, request.VatNumber, cancellationToken);
+        await CompanyIdentity.ApplyAsync(context, tenant, request.Name, request.LegalName, request.VatNumber, cancellationToken);
         tenant.IsActive = request.IsActive;
         await context.SaveChangesAsync(cancellationToken);
 
@@ -103,24 +103,6 @@ public class PlatformTenantService(
             .Select(t => new TenantDto(
                 t.Id, t.Name, t.LegalName, t.VatNumber, t.IsActive, t.CreatedAt, t.Stores.Count, t.Memberships.Count))
             .SingleAsync(cancellationToken);
-    }
-
-    private async Task ApplyAsync(Tenant tenant, string? name, string? legalName, string? vatNumber, CancellationToken cancellationToken)
-    {
-        var trimmed = name?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            throw new BusinessRuleException("A company needs a name.");
-        }
-
-        if (await context.Tenants.AnyAsync(t => t.Id != tenant.Id && t.Name.ToLower() == trimmed.ToLower(), cancellationToken))
-        {
-            throw new ConflictException($"A company called '{trimmed}' already exists.");
-        }
-
-        tenant.Name = trimmed;
-        tenant.LegalName = string.IsNullOrWhiteSpace(legalName) ? null : legalName.Trim();
-        tenant.VatNumber = string.IsNullOrWhiteSpace(vatNumber) ? null : vatNumber.Trim();
     }
 
     /// <summary>

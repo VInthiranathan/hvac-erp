@@ -7,14 +7,27 @@ using HvacErp.Application.Interfaces;
 namespace HvacErp.Api.Controllers;
 
 /// <summary>
-/// A tenant's own administration (<c>/api/admin</c>): its stores and its members. Admin of the
-/// current tenant only; everything acts on that tenant and no other.
+/// A tenant's own administration (<c>/api/admin</c>): its identity, its stores and its members.
+/// Admin of the current tenant only; everything acts on that tenant and no other.
 /// </summary>
 [ApiController]
 [Authorize(Policy = Policies.AdminOnly)]
 [Route("api/admin")]
 public class TenantAdminController(ITenantAdministrationService administration, IConfiguration configuration) : ControllerBase
 {
+    /// <summary>The company's name, legal name and VAT number.</summary>
+    [HttpGet("company")]
+    public async Task<ActionResult<CompanyDto>> GetCompany(CancellationToken cancellationToken) =>
+        Ok(await administration.GetCompanyAsync(cancellationToken));
+
+    /// <summary>
+    /// Edits the company's name, legal name and VAT number. 409 when another company has the name;
+    /// suspending a company is the platform administrator's call.
+    /// </summary>
+    [HttpPut("company")]
+    public async Task<ActionResult<CompanyDto>> UpdateCompany(UpdateCompanyRequest request, CancellationToken cancellationToken) =>
+        Ok(await administration.UpdateCompanyAsync(request, cancellationToken));
+
     /// <summary>Every store of the tenant, inactive ones included.</summary>
     [HttpGet("stores")]
     public async Task<ActionResult<List<StoreDto>>> GetStores(CancellationToken cancellationToken) =>

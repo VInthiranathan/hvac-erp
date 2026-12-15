@@ -11,7 +11,8 @@ namespace HvacErp.Application.Services;
 /// <summary>
 /// Default <see cref="ITenantAdministrationService"/>. Everything here runs inside the caller's
 /// tenant: the context's filters and write guard make another tenant's stores and members
-/// unreachable, so no method takes a tenant id.
+/// unreachable, and the company methods act on the caller's own tenant row, so no method takes a
+/// tenant id.
 /// </summary>
 public class TenantAdministrationService(
     IAppDbContext context,
@@ -19,6 +20,35 @@ public class TenantAdministrationService(
     IIdentityInviter inviter) : ITenantAdministrationService
 {
     private const string Operation = "manage the company's stores and members";
+    private const string CompanyOperation = "edit the company's details";
+
+    /// <inheritdoc />
+    public async Task<CompanyDto> GetCompanyAsync(CancellationToken cancellationToken = default)
+    {
+        currentUser.EnsureInRole(CompanyOperation, UserRole.Admin);
+        var id = context.Tenant.RequireTenantId();
+        return await context.Tenants.AsNoTracking()
+            .Where(t => t.Id == id)
+            .Select(t => new CompanyDto(t.Id, t.Name, t.LegalName, t.VatNumber))
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException(nameof(Tenant), id);
+    }
+
+    /// <inheritdoc />
+    public async Task<CompanyDto> UpdateCompanyAsync(UpdateCompanyRequest request, CancellationToken cancellationToken = default)
+    {
+        currentUser.EnsureInRole(CompanyOperation, UserRole.Admin);
+
+        // `tenants` has no tenant filter (it is the list of tenants itself), so the row is picked by
+        // the request's own tenant id and never by an id from the caller.
+        var id = context.Tenant.RequireTenantId();
+        var tenant = await context.Tenants.FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Tenant), id);
+
+        await CompanyIdentity.ApplyAsync(context, tenant, request.Name, request.LegalName, request.VatNumber, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+        return new CompanyDto(tenant.Id, tenant.Name, tenant.LegalName, tenant.VatNumber);
+    }
 
     /// <inheritdoc />
     public async Task<List<StoreDto>> GetStoresAsync(CancellationToken cancellationToken = default)

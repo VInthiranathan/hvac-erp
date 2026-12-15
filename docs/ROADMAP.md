@@ -39,7 +39,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | Company-agnostic product, English defaults | ✅ | §3 — one leftover |
 | Incentive schemes as data | ✅ | §4 — admin screen in §12 |
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
-| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher and admin screens (stores, members, companies, set password) done; per-tenant settings open |
+| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher and admin screens (company, stores, members, companies, set password) done; per-tenant settings open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
@@ -275,7 +275,7 @@ users, roles and store access, per-store numbering and overrides.
 - [x] Isolation tests: through the services, through HTTP with real sign-in resolution, and on
   Postgres with the policies run as the Data API runs them; model-vs-migration coverage tests so a
   new table or reference cannot skip its tenant key, composite FK or policy.
-- [ ] **Administration** (with §12): platform admin creates / suspends tenants; tenant Admin edits
+- [x] **Administration** (with §12): platform admin creates / suspends tenants; tenant Admin edits
   company data, stores, members, roles and store access.
   - [x] API for a tenant's Admin, `/api/admin`: stores (add, edit, deactivate — never the last
     active one) and members (add by e-mail, role, stores, remove — never the last Admin). Someone
@@ -293,8 +293,10 @@ users, roles and store access, per-store numbering and overrides.
   - [x] Screen for the platform administrator: **Companies** (list, create with first store and
     first Admin, edit, suspend / resume — not the one being worked in). A platform administrator
     who belongs to no company lands there, with Branding, instead of on the no-access page.
-  - [ ] A tenant's Admin edits its own company data (legal name, VAT number); today only the
-    platform administrator can, from Companies.
+  - [x] A tenant's Admin edits its own company data: **Company** screen and
+    `GET`/`PUT /api/admin/company` (name, legal name, VAT number of the company being worked in).
+    The name rule — required, unique across companies — is shared with Companies; suspending stays
+    with the platform administrator. Writes to `tenants` through the Data API stay platform-only.
 - [x] **Tenant provisioning**: creating a tenant seeds what the pricing engine and the PDFs need
   (the coded service items, extra types, default incentive schemes, a PDF template per document).
   Its catalogue — products, price lists, installers — starts empty until the screens of §12 exist;

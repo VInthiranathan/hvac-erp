@@ -91,3 +91,19 @@ public record CreateTenantRequest(string Name, string? LegalName, string? VatNum
 
 /// <summary>Edits a tenant's identity, or suspends / resumes it.</summary>
 public record UpdateTenantRequest(string Name, string? LegalName, string? VatNumber, bool IsActive);
+
+/// <summary>The current tenant's identity, as its Admin sees and edits it.</summary>
+/// <param name="Id">Tenant id.</param>
+/// <param name="Name">Display name (shown in the company switcher).</param>
+/// <param name="LegalName">Registered company name, when recorded.</param>
+/// <param name="VatNumber">VAT number, when recorded.</param>
+public record CompanyDto(int Id, string Name, string? LegalName, string? VatNumber);
+
+/// <summary>
+/// Edits the current tenant's identity. Suspending a company is the platform administrator's
+/// decision and is not part of this request.
+/// </summary>
+/// <param name="Name">Display name; required and unique across companies.</param>
+/// <param name="LegalName">Registered company name; blank clears it.</param>
+/// <param name="VatNumber">VAT number; blank clears it.</param>
+public record UpdateCompanyRequest(string Name, string? LegalName, string? VatNumber);

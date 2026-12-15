@@ -17,6 +17,12 @@ export const SETTINGS_ROUTES: Routes = [
       import('./pdf-templates/pdf-templates.component').then((m) => m.PdfTemplatesComponent),
   },
   {
+    path: 'company',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./company/company-settings.component').then((m) => m.CompanySettingsComponent),
+  },
+  {
     path: 'stores',
     canActivate: [adminGuard],
     loadComponent: () => import('./stores/stores.component').then((m) => m.StoresComponent),

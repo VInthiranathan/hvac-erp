@@ -69,6 +69,7 @@
     "closeMenu": "Chiudi menu",
     "collapseMenu": "Comprimi menu",
     "expandMenu": "Espandi menu",
+    "company": "Azienda",
     "stores": "Negozi",
     "members": "Membri",
     "companies": "Aziende"
@@ -299,6 +300,13 @@
       "Admin": "Tutto, compresi negozi, membri e impostazioni dell'azienda.",
       "Sales": "Clienti, preventivi, riparazioni e installazioni.",
       "Warehouse": "Consulta tutto senza modificarlo; in futuro magazzino e approvvigionamento."
+    },
+    "company": {
+      "subtitle": "Nome e dati fiscali della tua azienda.",
+      "nameHint": "Appare nel selettore dell'azienda e a video; nessun'altra azienda può usarlo.",
+      "nameRequired": "Inserisci il nome dell'azienda.",
+      "statusHint": "Sospendere o riattivare l'azienda spetta all'amministratore della piattaforma.",
+      "updated": "Dati aziendali salvati."
     },
     "stores": {
       "subtitle": "I negozi e le filiali di {{company}}. Clienti, preventivi, riparazioni e installazioni appartengono a un negozio.",

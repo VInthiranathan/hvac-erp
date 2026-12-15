@@ -105,6 +105,8 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Theory]
+    [InlineData("GET", "/api/admin/company")]
+    [InlineData("PUT", "/api/admin/company")]
     [InlineData("GET", "/api/admin/stores")]
     [InlineData("POST", "/api/admin/stores")]
     [InlineData("PUT", "/api/admin/stores/1")]
@@ -112,7 +114,7 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     [InlineData("POST", "/api/admin/members")]
     [InlineData("PUT", "/api/admin/members/1")]
     [InlineData("DELETE", "/api/admin/members/1")]
-    public async Task Stores_and_members_are_administered_by_the_tenants_admin_only(string method, string url)
+    public async Task The_company_its_stores_and_members_are_administered_by_the_tenants_admin_only(string method, string url)
     {
         foreach (var role in new[] { "Sales", "Warehouse" })
         {

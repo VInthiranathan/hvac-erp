@@ -4,17 +4,32 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AddMemberRequest,
+  CompanyDetail,
   Member,
   StoreDetail,
+  UpdateCompanyRequest,
   UpdateMemberRequest,
   UpsertStoreRequest,
 } from '../models/admin.model';
 
-/** A company Admin's own administration: its stores and members. Everything acts on the current company. */
+/**
+ * A company Admin's own administration: its identity, stores and members. Everything acts on the
+ * current company.
+ */
 @Injectable({ providedIn: 'root' })
 export class TenantAdminService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/admin`;
+
+  /** The company's name, legal name and VAT number. */
+  getCompany(): Observable<CompanyDetail> {
+    return this.http.get<CompanyDetail>(`${this.baseUrl}/company`);
+  }
+
+  /** Edits the company's name, legal name and VAT number (409 when another company has the name). */
+  updateCompany(request: UpdateCompanyRequest): Observable<CompanyDetail> {
+    return this.http.put<CompanyDetail>(`${this.baseUrl}/company`, request);
+  }
 
   /** Every store, inactive ones included. */
   getStores(): Observable<StoreDetail[]> {

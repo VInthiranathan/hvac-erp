@@ -31,6 +31,9 @@ public class Tenant
     /// <summary>The tenant created by the migration for a deployment's existing data.</summary>
     public const int DefaultId = 1;
 
+    /// <summary>Column sizes, shared by the mapping and the edit rules.</summary>
+    public const int NameMaxLength = 150, LegalNameMaxLength = 200, VatNumberMaxLength = 30;
+
     public int Id { get; set; }
 
     /// <summary>Display name (shown in the tenant switcher).</summary>

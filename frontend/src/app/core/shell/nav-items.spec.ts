@@ -8,6 +8,7 @@ describe('visibleNavItems', () => {
     const sales = labels({ isAdmin: false, isPlatformAdmin: false });
     expect(sales).toContain('nav.quotes');
     expect(sales).not.toContain('nav.pdfTemplates');
+    expect(sales).not.toContain('nav.company');
     expect(sales).not.toContain('nav.stores');
     expect(sales).not.toContain('nav.members');
     expect(sales).not.toContain('nav.settings');
@@ -16,6 +17,7 @@ describe('visibleNavItems', () => {
   it("shows a tenant's Admin their own settings but not the branding shared by every tenant", () => {
     const admin = labels({ isAdmin: true, isPlatformAdmin: false });
     expect(admin).toContain('nav.pdfTemplates');
+    expect(admin).toContain('nav.company');
     expect(admin).toContain('nav.stores');
     expect(admin).toContain('nav.members');
     expect(admin).not.toContain('nav.settings');

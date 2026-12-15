@@ -1,5 +1,23 @@
 import { UserRole } from './branding.model';
 
+/** The current company's identity, as its Admin edits it (`/api/admin/company`). */
+export interface CompanyDetail {
+  id: number;
+  /** Shown in the company switcher; unique across companies. */
+  name: string;
+  legalName: string | null;
+  vatNumber: string | null;
+}
+
+export interface UpdateCompanyRequest {
+  name: string;
+  legalName: string | null;
+  vatNumber: string | null;
+}
+
+/** Column sizes of a company's identity, as the API enforces them. */
+export const COMPANY_FIELD_LIMITS = { name: 150, legalName: 200, vatNumber: 30 } as const;
+
 /** A store of the current company, as its Admin manages it (`/api/admin/stores`). */
 export interface StoreDetail {
   id: number;

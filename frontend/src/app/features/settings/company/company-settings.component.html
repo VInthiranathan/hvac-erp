@@ -1,0 +1,75 @@
+<div class="hvac-page">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'nav.company' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ 'admin.company.subtitle' | transloco }}</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="hvac-loading">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else if (loadFailed()) {
+    <p class="hvac-empty">{{ 'admin.loadError' | transloco }}</p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-card class="hvac-card company">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'admin.tenants.name' | transloco }}</mat-label>
+          <input matInput formControlName="name" [maxlength]="limits.name" autocomplete="off" />
+          @if (form.controls.name.hasError('required')) {
+            <mat-error>{{ 'admin.company.nameRequired' | transloco }}</mat-error>
+          } @else {
+            <mat-hint>{{ 'admin.company.nameHint' | transloco }}</mat-hint>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'admin.tenants.legalName' | transloco }}</mat-label>
+          <input
+            matInput
+            formControlName="legalName"
+            [maxlength]="limits.legalName"
+            autocomplete="off"
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'admin.tenants.vatNumber' | transloco }}</mat-label>
+          <input
+            matInput
+            formControlName="vatNumber"
+            [maxlength]="limits.vatNumber"
+            autocomplete="off"
+          />
+        </mat-form-field>
+
+        <p class="hvac-page__subtitle">{{ 'admin.company.statusHint' | transloco }}</p>
+
+        <div class="company__actions">
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="revert()"
+            [disabled]="saving() || form.pristine"
+          >
+            {{ 'settings.reset' | transloco }}
+          </button>
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="form.invalid || form.pristine || saving()"
+          >
+            @if (saving()) {
+              <mat-spinner diameter="20" />
+            } @else {
+              {{ 'common.save' | transloco }}
+            }
+          </button>
+        </div>
+      </mat-card>
+    </form>
+  }
+</div>

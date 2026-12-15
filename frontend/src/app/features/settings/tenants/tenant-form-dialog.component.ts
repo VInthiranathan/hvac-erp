@@ -10,7 +10,7 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Observable } from 'rxjs';
 import { PlatformTenantsService } from '../../../core/services/platform-tenants.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
-import { TenantSummary } from '../../../core/models/admin.model';
+import { COMPANY_FIELD_LIMITS, TenantSummary } from '../../../core/models/admin.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 
 export interface TenantFormDialogData {
@@ -49,6 +49,7 @@ export class TenantFormDialogComponent {
   /** Suspending the company being worked in would lock this session out of it. */
   protected readonly isCurrent = this.isEdit && this.data.tenant!.id === this.data.currentTenantId;
   protected submitting = signal(false);
+  protected readonly limits = COMPANY_FIELD_LIMITS;
 
   private readonly createOnly = this.isEdit ? [] : [Validators.required];
 
