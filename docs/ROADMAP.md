@@ -36,7 +36,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | In-app PDF template editor | ✅ | |
 | Free-hand floor-plan sketch | ✅ | |
 | Engineering hardening — tests, CI, authz, RLS, docs, observability, backplane, dashboard | ✅ | |
-| Company-agnostic product, English defaults | ✅ | §3 — one leftover |
+| Company-agnostic product, English defaults | ✅ | §3 |
 | Incentive schemes as data | ✅ | §4 — admin screen in §12 |
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher and admin screens (company, stores, members, companies, set password) done; per-tenant settings open |
@@ -129,7 +129,7 @@ Condensed, in delivery order.
 
 ---
 
-## 3. Company-agnostic product — done, one leftover
+## 3. Company-agnostic product — done
 
 - [x] Company data out of code: empty default PDF footer, neutral default title "HVAC ERP" and
   colour seeds, `@example.com` seed e-mails, storage bucket from configuration (default
@@ -151,7 +151,8 @@ Condensed, in delivery order.
 - [x] Generated PDFs were stored under Italian file names (`preventivo-…`, `riparazione-…`,
   `installazione-…`); now `quote-…`, `repair-…` / `revision-…`, `installation-…`. A file stored
   under an old name is replaced the next time its PDF is generated.
-- [ ] The README's calendar paragraph still quotes Italian slot labels.
+- [x] The README's calendar paragraph quoted Italian slot labels; it now names the slots as the
+  English UI shows them (Morning, Afternoon, Full day), and so do the two code comments that did.
 
 **Done when** a fresh deployment with only the default seeds shows no customer identity. Keep it
 that way: review every change for brand names, hosts and project ids.

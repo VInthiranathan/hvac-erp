@@ -814,7 +814,7 @@ public static class DemoDataSeeder
     /// A dense installation band from <see cref="CalendarFillRadiusDays"/> before "today" to the
     /// same span after, so both the week and the month calendar views are genuinely full: several
     /// crews busy on most working days, a healthy share of full-day bookings to exercise the
-    /// mattina/pomeriggio → giornata collapse, and the odd split day where one crew works both
+    /// Morning / Afternoon → Full day collapse, and the odd split day where one crew works both
     /// halves. Every row links to a random confirmed quote (a quote may back several).
     /// </summary>
     private static List<ScheduledInstallation> BuildCalendarFill(List<Quote> confirmed, List<Installer> installers)

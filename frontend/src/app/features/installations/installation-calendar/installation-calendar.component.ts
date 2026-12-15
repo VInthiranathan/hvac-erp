@@ -59,7 +59,7 @@ interface WeekCell {
   day: Date;
   dayKey: string;
   isToday: boolean;
-  /** True when this crew has a full-day booking here — mattina/pomeriggio collapse into one row. */
+  /** True when this crew has a full-day booking here — Morning and Afternoon collapse into one row. */
   collapsed: boolean;
   rows: SlotDrop[];
 }
