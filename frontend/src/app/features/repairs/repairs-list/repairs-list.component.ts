@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
@@ -11,6 +11,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 import { RepairsService } from '../../../core/services/repairs.service';
 import { RepairListItem } from '../../../core/models/repair.model';
 import { repairStatusColorClass } from '../repair-status';
+import { injectCompactLayout } from '../../../core/layout/compact-layout';
 
 @Component({
   selector: 'hvac-repairs-list',
@@ -33,7 +34,12 @@ export class RepairsListComponent {
   private repairsService = inject(RepairsService);
   private router = inject(Router);
 
-  protected readonly displayedColumns = ['type', 'client', 'brand', 'status', 'total', 'insertedAt'];
+  private readonly compact = injectCompactLayout();
+  protected readonly displayedColumns = computed(() =>
+    this.compact()
+      ? ['summary', 'statusAndTotal']
+      : ['type', 'client', 'brand', 'status', 'total', 'insertedAt'],
+  );
   protected loading = signal(true);
   protected repairs = signal<RepairListItem[]>([]);
 

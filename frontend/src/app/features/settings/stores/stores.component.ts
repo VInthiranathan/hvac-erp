@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { CurrentUserService } from '../../../core/services/current-user.service'
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { StoreDetail } from '../../../core/models/admin.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
+import { injectCompactLayout, joinDetails } from '../../../core/layout/compact-layout';
 import { StoreFormDialogComponent } from './store-form-dialog.component';
 
 /** The current company's stores, for its Admin. */
@@ -34,13 +35,21 @@ export class StoresComponent {
   private snackbar = inject(SnackbarService);
   private transloco = inject(TranslocoService);
 
-  protected readonly displayedColumns = ['name', 'city', 'contact', 'status'];
+  protected readonly compact = injectCompactLayout();
+  protected readonly displayedColumns = computed(() =>
+    this.compact() ? ['summary', 'status'] : ['name', 'city', 'contact', 'status'],
+  );
   protected loading = signal(true);
   protected stores = signal<StoreDetail[]>([]);
   protected readonly companyName = () => this.currentUser.currentTenant()?.name ?? '';
 
   constructor() {
     this.reload();
+  }
+
+  /** The compact row's second line: city and contact. */
+  details(store: StoreDetail): string {
+    return joinDetails(store.city, store.phone || store.email);
   }
 
   openCreateDialog(): void {

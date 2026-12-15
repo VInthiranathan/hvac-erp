@@ -235,6 +235,43 @@ body {
   }
 }
 
+// Compact rows: below `COMPACT_LIST_QUERY` (core/layout/compact-layout.ts) a list shows two
+// columns, a summary cell (primary line + muted details) and a trailing cell (status, amount,
+// phone), so the table fits the screen instead of scrolling the page sideways.
+.mat-mdc-cell.hvac-table__summary {
+  width: 100%;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+
+.hvac-table__primary {
+  display: block;
+  font-weight: 500;
+}
+
+.hvac-table__secondary {
+  display: block;
+  margin-top: 2px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.mat-mdc-header-cell.hvac-table__trailing,
+.mat-mdc-cell.hvac-table__trailing {
+  padding-block: 10px;
+  text-align: end;
+  white-space: nowrap;
+}
+
+// A tap-to-call / mail link inside a clickable row: a comfortable touch target.
+.hvac-table__link {
+  display: inline-block;
+  padding-block: 8px;
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+
 // Status pills. Theme-driven where a system role fits; the amber / grey / green / red
 // variants are deliberate fixed semantic accents (warning / paused / done / urgent).
 // Colours go through Material's chip tokens: a plain `background` on the host loses to

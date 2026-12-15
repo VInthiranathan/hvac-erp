@@ -379,7 +379,11 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 - [ ] `hvac-data-table` component and the clients list on it.
 - [ ] Quotes, repairs, installations on the new contract and component; indexes.
 - [ ] Column chooser, saved views, CSV / Excel export, bulk actions.
-- [ ] Mobile card layout and accessibility pass.
+- [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
+  code / number / date in small type) and a trailing cell (status, amount, or the client's
+  number as a tap-to-call link), so it fits a phone without scrolling sideways
+  (`core/layout/compact-layout.ts`). `hvac-data-table` takes this over when it lands.
+- [ ] Accessibility pass.
 - [ ] **Global search** in the toolbar (`Ctrl+K`): one endpoint over clients (name, code, phone,
   tax code), quotes (number), repairs (id, description) and, later, unit serials (§16). Today the
   client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.SearchAsync`) — a

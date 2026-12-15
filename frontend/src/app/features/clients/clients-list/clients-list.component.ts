@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,6 +12,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { ClientsService } from '../../../core/services/clients.service';
 import { Client } from '../../../core/models/client.model';
 import { ClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
+import { injectCompactLayout, joinDetails } from '../../../core/layout/compact-layout';
 
 @Component({
   selector: 'hvac-clients-list',
@@ -33,7 +34,10 @@ export class ClientsListComponent {
   private clientsService = inject(ClientsService);
   private dialog = inject(MatDialog);
 
-  protected readonly displayedColumns = ['code', 'fullName', 'city', 'contact', 'source'];
+  private readonly compact = injectCompactLayout();
+  protected readonly displayedColumns = computed(() =>
+    this.compact() ? ['summary', 'call'] : ['code', 'fullName', 'city', 'contact', 'source'],
+  );
   protected searchControl = new FormControl('');
   protected loading = signal(true);
   protected clients = signal<Client[]>([]);
@@ -44,6 +48,11 @@ export class ClientsListComponent {
     this.searchControl.valueChanges.pipe(debounceTime(300), distinctUntilChanged()).subscribe((term) => {
       this.runSearch(term ?? undefined);
     });
+  }
+
+  /** The compact row's second line: code and city. */
+  details(client: Client): string {
+    return joinDetails(client.code, client.city);
   }
 
   openCreateDialog(): void {

@@ -51,8 +51,27 @@
         <td mat-cell *matCellDef="let quote">{{ quote.createdAt | date: 'dd/MM/yyyy' }}</td>
       </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let quote; columns: displayedColumns" (click)="openDetail(quote)"></tr>
+      <!-- Compact layout (narrow screens): client with number and date, then status and price. -->
+      <ng-container matColumnDef="summary">
+        <th mat-header-cell *matHeaderCellDef>{{ 'quotes.client' | transloco }}</th>
+        <td mat-cell *matCellDef="let quote" class="hvac-table__summary">
+          <span class="hvac-table__primary">{{ quote.clientName }}</span>
+          <span class="hvac-table__secondary">{{ quoteLabel(quote) }} · {{ quote.createdAt | date: 'dd/MM/yyyy' }}</span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="statusAndPrice">
+        <th mat-header-cell *matHeaderCellDef class="hvac-table__trailing">{{ 'quotes.status' | transloco }}</th>
+        <td mat-cell *matCellDef="let quote" class="hvac-table__trailing">
+          <mat-chip [class]="'status-chip status-chip--' + status(quote)">
+            {{ ('quotes.statuses.' + status(quote)) | transloco }}
+          </mat-chip>
+          <span class="hvac-table__secondary">{{ quote.finalPrice | number: '1.2-2' }} €</span>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+      <tr mat-row *matRowDef="let quote; columns: displayedColumns()" (click)="openDetail(quote)"></tr>
     </table>
   }
 </div>

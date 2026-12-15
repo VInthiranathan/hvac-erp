@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
@@ -9,6 +9,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { TranslocoModule } from '@jsverse/transloco';
 import { QuotesService } from '../../../core/services/quotes.service';
 import { QuoteListItem } from '../../../core/models/quote.model';
+import { injectCompactLayout } from '../../../core/layout/compact-layout';
 
 type QuoteStatusKey = 'confirmed' | 'recalled' | 'surveyed' | 'draft';
 
@@ -32,7 +33,12 @@ export class QuotesListComponent {
   private quotesService = inject(QuotesService);
   private router = inject(Router);
 
-  protected readonly displayedColumns = ['number', 'client', 'department', 'status', 'finalPrice', 'createdAt'];
+  private readonly compact = injectCompactLayout();
+  protected readonly displayedColumns = computed(() =>
+    this.compact()
+      ? ['summary', 'statusAndPrice']
+      : ['number', 'client', 'department', 'status', 'finalPrice', 'createdAt'],
+  );
   protected loading = signal(true);
   protected quotes = signal<QuoteListItem[]>([]);
 

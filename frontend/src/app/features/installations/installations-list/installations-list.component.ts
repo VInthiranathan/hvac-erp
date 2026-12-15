@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
@@ -9,6 +9,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { TranslocoModule } from '@jsverse/transloco';
 import { InstallationsService } from '../../../core/services/installations.service';
 import { ScheduledInstallation } from '../../../core/models/installation.model';
+import { injectCompactLayout } from '../../../core/layout/compact-layout';
 
 @Component({
   selector: 'hvac-installations-list',
@@ -21,7 +22,10 @@ export class InstallationsListComponent {
   private installationsService = inject(InstallationsService);
   private router = inject(Router);
 
-  protected readonly displayedColumns = ['date', 'slot', 'client', 'crew', 'pdf'];
+  private readonly compact = injectCompactLayout();
+  protected readonly displayedColumns = computed(() =>
+    this.compact() ? ['summary', 'pdfState'] : ['date', 'slot', 'client', 'crew', 'pdf'],
+  );
   protected loading = signal(true);
   protected installations = signal<ScheduledInstallation[]>([]);
 

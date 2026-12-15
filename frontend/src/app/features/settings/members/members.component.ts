@@ -15,6 +15,7 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { Member, StoreDetail } from '../../../core/models/admin.model';
 import { Installer } from '../../../core/models/lookup.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
+import { injectCompactLayout } from '../../../core/layout/compact-layout';
 import {
   MemberDialogResult,
   MemberFormDialogComponent,
@@ -45,7 +46,10 @@ export class MembersComponent {
   private transloco = inject(TranslocoService);
   private router = inject(Router);
 
-  protected readonly displayedColumns = ['person', 'role', 'stores', 'installer', 'status'];
+  protected readonly compact = injectCompactLayout();
+  protected readonly displayedColumns = computed(() =>
+    this.compact() ? ['summary', 'status'] : ['person', 'role', 'stores', 'installer', 'status'],
+  );
   protected loading = signal(true);
   protected members = signal<Member[]>([]);
   private stores = signal<StoreDetail[]>([]);
