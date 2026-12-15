@@ -38,7 +38,9 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "collapseMenu": "Collapse menu",
-    "expandMenu": "Expand menu"
+    "expandMenu": "Expand menu",
+    "stores": "Stores",
+    "members": "Members"
   },
   "workspace": {
     "switch": "Switch company or store",
@@ -248,6 +250,67 @@
       "phone": "Phone",
       "mobile": "Mobile",
       "email": "Email"
+    }
+  },
+  "admin": {
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "disabled": "Disabled",
+    "saveError": "Could not save the changes.",
+    "loadError": "Could not load the list.",
+    "roles": {
+      "Admin": "Admin",
+      "Sales": "Sales",
+      "Warehouse": "Warehouse"
+    },
+    "roleHints": {
+      "Admin": "Everything, including stores, members and company settings.",
+      "Sales": "Clients, quotes, repairs and installations.",
+      "Warehouse": "Sees everything without changing it; stock and procurement once they ship."
+    },
+    "stores": {
+      "subtitle": "The shops and branches of {{company}}. Clients, quotes, repairs and installations belong to one store.",
+      "new": "New store",
+      "newTitle": "New store",
+      "editTitle": "Edit store",
+      "empty": "No stores yet.",
+      "name": "Name",
+      "address": "Address",
+      "city": "City",
+      "phone": "Phone",
+      "email": "E-mail",
+      "contact": "Contact",
+      "active": "Store in use",
+      "activeHint": "An inactive store keeps its records but cannot be chosen for new work or new members.",
+      "created": "Store created.",
+      "updated": "Store updated."
+    },
+    "members": {
+      "subtitle": "The people who can sign in to {{company}}, their role and the stores they work in.",
+      "new": "Add member",
+      "newTitle": "Add member",
+      "editTitle": "Edit member",
+      "empty": "No members yet.",
+      "person": "Person",
+      "you": "you",
+      "email": "E-mail",
+      "inviteHint": "Someone without an account receives an invitation e-mail to set their password.",
+      "role": "Role",
+      "allStores": "All stores",
+      "stores": "Stores",
+      "storesRequired": "Choose at least one store, or allow all stores.",
+      "installer": "Installer",
+      "noInstaller": "Not an installer",
+      "installerHint": "Links the member to an installer, for their own appointments.",
+      "add": "Add",
+      "added": "Member added.",
+      "updated": "Member updated.",
+      "remove": "Remove",
+      "removed": "Member removed.",
+      "removePrompt": "Remove {{email}} from the company? They will no longer be able to sign in to it.",
+      "removeYouPrompt": "Remove yourself ({{email}}) from the company? You will lose access immediately.",
+      "demoteYouWarning": "You are changing your own role: you will lose access to the admin screens."
     }
   },
   "clients": {

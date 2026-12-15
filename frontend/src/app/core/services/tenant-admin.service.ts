@@ -1,0 +1,53 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  AddMemberRequest,
+  Member,
+  StoreDetail,
+  UpdateMemberRequest,
+  UpsertStoreRequest,
+} from '../models/admin.model';
+
+/** A company Admin's own administration: its stores and members. Everything acts on the current company. */
+@Injectable({ providedIn: 'root' })
+export class TenantAdminService {
+  private http = inject(HttpClient);
+  private baseUrl = `${environment.apiUrl}/admin`;
+
+  /** Every store, inactive ones included. */
+  getStores(): Observable<StoreDetail[]> {
+    return this.http.get<StoreDetail[]>(`${this.baseUrl}/stores`);
+  }
+
+  /** Adds a store (409 when the name is taken). */
+  createStore(request: UpsertStoreRequest): Observable<StoreDetail> {
+    return this.http.post<StoreDetail>(`${this.baseUrl}/stores`, request);
+  }
+
+  /** Edits a store; the last active one cannot be deactivated (400). */
+  updateStore(id: number, request: UpsertStoreRequest): Observable<StoreDetail> {
+    return this.http.put<StoreDetail>(`${this.baseUrl}/stores/${id}`, request);
+  }
+
+  /** The company's members. */
+  getMembers(): Observable<Member[]> {
+    return this.http.get<Member[]>(`${this.baseUrl}/members`);
+  }
+
+  /** Adds someone by e-mail, inviting them when they have no account (409 when already a member). */
+  addMember(request: AddMemberRequest): Observable<Member> {
+    return this.http.post<Member>(`${this.baseUrl}/members`, request);
+  }
+
+  /** Changes a member's role and stores (400 when it would leave no Admin). */
+  updateMember(id: number, request: UpdateMemberRequest): Observable<Member> {
+    return this.http.put<Member>(`${this.baseUrl}/members/${id}`, request);
+  }
+
+  /** Removes a member from the company; their account stays (400 when it would leave no Admin). */
+  removeMember(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/members/${id}`);
+  }
+}

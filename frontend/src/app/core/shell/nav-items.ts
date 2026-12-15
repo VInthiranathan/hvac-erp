@@ -15,6 +15,8 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.fgas', icon: 'eco' },
   { labelKey: 'nav.settings', icon: 'palette', route: '/settings/branding', platformAdminOnly: true },
   { labelKey: 'nav.pdfTemplates', icon: 'picture_as_pdf', route: '/settings/pdf-templates', adminOnly: true },
+  { labelKey: 'nav.stores', icon: 'storefront', route: '/settings/stores', adminOnly: true },
+  { labelKey: 'nav.members', icon: 'group', route: '/settings/members', adminOnly: true },
 ];
 
 /** The entries a user may open: one rule for the side navigation and the dashboard shortcuts. */

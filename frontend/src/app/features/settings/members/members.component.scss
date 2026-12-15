@@ -1,0 +1,10 @@
+.members__person {
+  display: flex;
+  flex-direction: column;
+}
+
+.members__email,
+.members__you {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

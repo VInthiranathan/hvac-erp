@@ -38,7 +38,9 @@
     "openMenu": "Apri menu",
     "closeMenu": "Chiudi menu",
     "collapseMenu": "Comprimi menu",
-    "expandMenu": "Espandi menu"
+    "expandMenu": "Espandi menu",
+    "stores": "Negozi",
+    "members": "Membri"
   },
   "workspace": {
     "switch": "Cambia azienda o negozio",
@@ -248,6 +250,67 @@
       "phone": "Telefono",
       "mobile": "Cellulare",
       "email": "Email"
+    }
+  },
+  "admin": {
+    "status": "Stato",
+    "active": "Attivo",
+    "inactive": "Non attivo",
+    "disabled": "Disabilitato",
+    "saveError": "Impossibile salvare le modifiche.",
+    "loadError": "Impossibile caricare l'elenco.",
+    "roles": {
+      "Admin": "Amministratore",
+      "Sales": "Commerciale",
+      "Warehouse": "Magazzino"
+    },
+    "roleHints": {
+      "Admin": "Tutto, compresi negozi, membri e impostazioni dell'azienda.",
+      "Sales": "Clienti, preventivi, riparazioni e installazioni.",
+      "Warehouse": "Consulta tutto senza modificarlo; in futuro magazzino e approvvigionamento."
+    },
+    "stores": {
+      "subtitle": "I negozi e le filiali di {{company}}. Clienti, preventivi, riparazioni e installazioni appartengono a un negozio.",
+      "new": "Nuovo negozio",
+      "newTitle": "Nuovo negozio",
+      "editTitle": "Modifica negozio",
+      "empty": "Nessun negozio.",
+      "name": "Nome",
+      "address": "Indirizzo",
+      "city": "Città",
+      "phone": "Telefono",
+      "email": "E-mail",
+      "contact": "Contatto",
+      "active": "Negozio in uso",
+      "activeHint": "Un negozio non attivo conserva i suoi dati ma non può essere scelto per nuovi lavori o nuovi membri.",
+      "created": "Negozio creato.",
+      "updated": "Negozio aggiornato."
+    },
+    "members": {
+      "subtitle": "Le persone che possono accedere a {{company}}, il loro ruolo e i negozi in cui lavorano.",
+      "new": "Aggiungi membro",
+      "newTitle": "Aggiungi membro",
+      "editTitle": "Modifica membro",
+      "empty": "Nessun membro.",
+      "person": "Persona",
+      "you": "tu",
+      "email": "E-mail",
+      "inviteHint": "Chi non ha un account riceve un'e-mail di invito per impostare la password.",
+      "role": "Ruolo",
+      "allStores": "Tutti i negozi",
+      "stores": "Negozi",
+      "storesRequired": "Scegli almeno un negozio, oppure consenti tutti i negozi.",
+      "installer": "Installatore",
+      "noInstaller": "Non è un installatore",
+      "installerHint": "Collega il membro a un installatore, per i suoi appuntamenti.",
+      "add": "Aggiungi",
+      "added": "Membro aggiunto.",
+      "updated": "Membro aggiornato.",
+      "remove": "Rimuovi",
+      "removed": "Membro rimosso.",
+      "removePrompt": "Rimuovere {{email}} dall'azienda? Non potrà più accedervi.",
+      "removeYouPrompt": "Rimuovere te stesso ({{email}}) dall'azienda? Perderai subito l'accesso.",
+      "demoteYouWarning": "Stai cambiando il tuo ruolo: perderai l'accesso alle schermate di amministrazione."
     }
   },
   "clients": {

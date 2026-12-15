@@ -63,6 +63,20 @@ export class CurrentUserService {
     return this.inFlight;
   }
 
+  /**
+   * Loads the profile again, keeping the remembered tenant / store — after an admin change that
+   * affects what the switcher offers (a store added or renamed, the caller's own role or stores).
+   */
+  async refresh(): Promise<CurrentUser | null> {
+    try {
+      const user = await this.load();
+      this.userSignal.set(user);
+      return user;
+    } catch {
+      return this.userSignal();
+    }
+  }
+
   /** Forgets the cached profile and the remembered tenant / store (on sign-out). */
   clear(): void {
     this.userSignal.set(null);

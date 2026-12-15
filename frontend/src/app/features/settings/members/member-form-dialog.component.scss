@@ -1,0 +1,45 @@
+.member-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 420px;
+
+  @media (max-width: 599px) {
+    min-width: 0;
+  }
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.member-dialog__who {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.member-dialog__email {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.member-dialog__warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.member-dialog__error {
+  color: var(--mat-sys-error);
+}
+
+// Destructive action sits apart from Cancel / Save.
+.member-dialog__remove {
+  margin-right: auto;
+}

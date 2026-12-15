@@ -284,7 +284,10 @@ users, roles and store access, per-store numbering and overrides.
     first store, the defaults its quotes need and its first Admin, as one unit of work), edit,
     suspend / resume — never the tenant being worked in.
   - [ ] Set-password page for invitation and recovery links; "forgot password" on the login page.
-  - [ ] Screens: stores, members, tenants.
+  - [x] Screens for a tenant's Admin: **Stores** (add, edit, deactivate) and **Members** (add by
+    e-mail with role, stores and installer link; change; remove). Changing one's own access
+    reloads the profile and leaves the admin screens when it is gone.
+  - [ ] Screen for the platform administrator: tenants (list, create, edit, suspend).
 - [x] **Tenant provisioning**: creating a tenant seeds what the pricing engine and the PDFs need
   (the coded service items, extra types, default incentive schemes, a PDF template per document).
   Its catalogue — products, price lists, installers — starts empty until the screens of §12 exist;

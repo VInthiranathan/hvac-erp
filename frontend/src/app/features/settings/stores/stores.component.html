@@ -1,0 +1,61 @@
+<div class="hvac-page">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'nav.stores' | transloco }}</h1>
+      <p class="hvac-page__subtitle">
+        {{ 'admin.stores.subtitle' | transloco: { company: companyName() } }}
+      </p>
+    </div>
+    <div class="hvac-page__actions">
+      <button mat-flat-button color="primary" (click)="openCreateDialog()">
+        <mat-icon>add</mat-icon>
+        {{ 'admin.stores.new' | transloco }}
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="hvac-loading">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else if (stores().length === 0) {
+    <p class="hvac-empty">{{ 'admin.stores.empty' | transloco }}</p>
+  } @else {
+    <table mat-table [dataSource]="stores()" class="hvac-table">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>{{ 'admin.stores.name' | transloco }}</th>
+        <td mat-cell *matCellDef="let store">{{ store.name }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="city">
+        <th mat-header-cell *matHeaderCellDef>{{ 'admin.stores.city' | transloco }}</th>
+        <td mat-cell *matCellDef="let store">{{ store.city }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="contact">
+        <th mat-header-cell *matHeaderCellDef>{{ 'admin.stores.contact' | transloco }}</th>
+        <td mat-cell *matCellDef="let store">{{ store.phone || store.email }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>{{ 'admin.status' | transloco }}</th>
+        <td mat-cell *matCellDef="let store">
+          <mat-chip
+            class="status-chip"
+            [class.status-chip--ready]="store.isActive"
+            [class.status-chip--on-hold]="!store.isActive"
+          >
+            {{ (store.isActive ? 'admin.active' : 'admin.inactive') | transloco }}
+          </mat-chip>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr
+        mat-row
+        *matRowDef="let store; columns: displayedColumns"
+        (click)="openEditDialog(store)"
+      ></tr>
+    </table>
+  }
+</div>
