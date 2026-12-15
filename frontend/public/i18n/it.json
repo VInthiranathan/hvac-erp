@@ -40,7 +40,8 @@
     "collapseMenu": "Comprimi menu",
     "expandMenu": "Espandi menu",
     "stores": "Negozi",
-    "members": "Membri"
+    "members": "Membri",
+    "companies": "Aziende"
   },
   "workspace": {
     "switch": "Cambia azienda o negozio",
@@ -311,6 +312,33 @@
       "removePrompt": "Rimuovere {{email}} dall'azienda? Non potrà più accedervi.",
       "removeYouPrompt": "Rimuovere te stesso ({{email}}) dall'azienda? Perderai subito l'accesso.",
       "demoteYouWarning": "Stai cambiando il tuo ruolo: perderai l'accesso alle schermate di amministrazione."
+    },
+    "tenants": {
+      "subtitle": "Tutte le aziende che usano questa installazione: negozi, membri e stato.",
+      "outsideEveryCompany": "Non sei membro di alcuna azienda. Per lavorare in una, chiedi al suo Amministratore di aggiungerti, oppure crea un'azienda indicando la tua e-mail come Amministratore.",
+      "new": "Nuova azienda",
+      "newTitle": "Nuova azienda",
+      "editTitle": "Modifica azienda",
+      "empty": "Nessuna azienda.",
+      "name": "Nome",
+      "nameHint": "Come appare nel selettore e a video.",
+      "legalName": "Ragione sociale",
+      "vatNumber": "Partita IVA",
+      "firstStore": "Primo negozio",
+      "firstStoreHint": "Altri negozi può aggiungerli in seguito l'Amministratore dell'azienda.",
+      "adminEmail": "E-mail dell'Amministratore",
+      "adminEmailHint": "Diventa il primo Amministratore dell'azienda; se non ha un account riceve un invito via e-mail.",
+      "stores": "Negozi",
+      "members": "Membri",
+      "counts": "Negozi {{stores}} · Membri {{members}}",
+      "createdAt": "Creata il",
+      "active": "Azienda attiva",
+      "activeHint": "I membri di un'azienda sospesa non possono lavorarci; i dati restano.",
+      "currentHint": "Stai lavorando in questa azienda: passa a un'altra per sospenderla.",
+      "suspended": "Sospesa",
+      "create": "Crea",
+      "created": "Azienda creata.",
+      "updated": "Azienda aggiornata."
     }
   },
   "clients": {

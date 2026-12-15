@@ -40,7 +40,8 @@
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
     "stores": "Stores",
-    "members": "Members"
+    "members": "Members",
+    "companies": "Companies"
   },
   "workspace": {
     "switch": "Switch company or store",
@@ -311,6 +312,33 @@
       "removePrompt": "Remove {{email}} from the company? They will no longer be able to sign in to it.",
       "removeYouPrompt": "Remove yourself ({{email}}) from the company? You will lose access immediately.",
       "demoteYouWarning": "You are changing your own role: you will lose access to the admin screens."
+    },
+    "tenants": {
+      "subtitle": "Every company using this installation: its stores, its members and whether it is active.",
+      "outsideEveryCompany": "You are not a member of any company. To work in one, ask its Admin to add you, or create a company with your own e-mail as its Admin.",
+      "new": "New company",
+      "newTitle": "New company",
+      "editTitle": "Edit company",
+      "empty": "No companies yet.",
+      "name": "Name",
+      "nameHint": "As shown in the switcher and on screen.",
+      "legalName": "Legal name",
+      "vatNumber": "VAT number",
+      "firstStore": "First store",
+      "firstStoreHint": "More stores can be added later by the company's Admin.",
+      "adminEmail": "Admin e-mail",
+      "adminEmailHint": "Becomes the company's first Admin; invited by e-mail if they have no account.",
+      "stores": "Stores",
+      "members": "Members",
+      "counts": "Stores {{stores}} · Members {{members}}",
+      "createdAt": "Created",
+      "active": "Company active",
+      "activeHint": "A suspended company's members cannot work in it; its data is kept.",
+      "currentHint": "You are working in this company: switch to another one to suspend it.",
+      "suspended": "Suspended",
+      "create": "Create",
+      "created": "Company created.",
+      "updated": "Company updated."
     }
   },
   "clients": {

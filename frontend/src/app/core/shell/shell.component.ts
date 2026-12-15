@@ -91,6 +91,7 @@ export class ShellComponent implements AfterViewInit {
     visibleNavItems({
       isAdmin: this.currentUser.isAdmin(),
       isPlatformAdmin: this.currentUser.isPlatformAdmin(),
+      hasTenant: this.currentUser.hasAccess(),
     }),
   );
 

@@ -26,4 +26,9 @@ export const SETTINGS_ROUTES: Routes = [
     canActivate: [adminGuard],
     loadComponent: () => import('./members/members.component').then((m) => m.MembersComponent),
   },
+  {
+    path: 'tenants',
+    canActivate: [platformAdminGuard],
+    loadComponent: () => import('./tenants/tenants.component').then((m) => m.TenantsComponent),
+  },
 ];

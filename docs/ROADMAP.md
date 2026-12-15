@@ -287,7 +287,9 @@ users, roles and store access, per-store numbering and overrides.
   - [x] Screens for a tenant's Admin: **Stores** (add, edit, deactivate) and **Members** (add by
     e-mail with role, stores and installer link; change; remove). Changing one's own access
     reloads the profile and leaves the admin screens when it is gone.
-  - [ ] Screen for the platform administrator: tenants (list, create, edit, suspend).
+  - [x] Screen for the platform administrator: **Companies** (list, create with first store and
+    first Admin, edit, suspend / resume — not the one being worked in). A platform administrator
+    who belongs to no company lands there, with Branding, instead of on the no-access page.
 - [x] **Tenant provisioning**: creating a tenant seeds what the pricing engine and the PDFs need
   (the coded service items, extra types, default incentive schemes, a PDF template per document).
   Its catalogue — products, price lists, installers — starts empty until the screens of §12 exist;

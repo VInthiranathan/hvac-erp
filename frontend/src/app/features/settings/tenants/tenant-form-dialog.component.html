@@ -1,0 +1,57 @@
+<h2 mat-dialog-title>
+  {{ (isEdit ? 'admin.tenants.editTitle' : 'admin.tenants.newTitle') | transloco }}
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="form-grid">
+    <mat-form-field appearance="outline" class="span-2" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.tenants.name' | transloco }}</mat-label>
+      <input matInput formControlName="name" cdkFocusInitial />
+      <mat-hint>{{ 'admin.tenants.nameHint' | transloco }}</mat-hint>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'admin.tenants.legalName' | transloco }}</mat-label>
+      <input matInput formControlName="legalName" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'admin.tenants.vatNumber' | transloco }}</mat-label>
+      <input matInput formControlName="vatNumber" />
+    </mat-form-field>
+
+    @if (!isEdit) {
+      <mat-form-field appearance="outline" class="span-2" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.tenants.firstStore' | transloco }}</mat-label>
+        <input matInput formControlName="firstStoreName" />
+        <mat-hint>{{ 'admin.tenants.firstStoreHint' | transloco }}</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="span-2" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.tenants.adminEmail' | transloco }}</mat-label>
+        <input matInput type="email" formControlName="adminEmail" autocomplete="off" />
+        <mat-hint>{{ 'admin.tenants.adminEmailHint' | transloco }}</mat-hint>
+      </mat-form-field>
+    } @else {
+      <div class="span-2">
+        <mat-slide-toggle formControlName="isActive">
+          {{ 'admin.tenants.active' | transloco }}
+        </mat-slide-toggle>
+        <p class="hvac-page__subtitle">
+          {{ (isCurrent ? 'admin.tenants.currentHint' : 'admin.tenants.activeHint') | transloco }}
+        </p>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | transloco }}</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || submitting()">
+      @if (submitting()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ (isEdit ? 'common.save' : 'admin.tenants.create') | transloco }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -17,6 +17,7 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./core/shell/shell.component').then((m) => m.ShellComponent),
     canActivate: [authGuard, memberGuard],
+    canActivateChild: [memberGuard],
     children: [
       {
         path: '',

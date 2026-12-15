@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { CurrentUserService } from '../services/current-user.service';
+import { LANDING_WITHOUT_TENANT, ROUTES_WITHOUT_TENANT } from '../shell/nav-items';
 
 /** Restricts a route to the current tenant's Admins; sends everyone else back to the dashboard. Use after `authGuard`. */
 export const adminGuard: CanActivateFn = async () => {
@@ -22,13 +23,24 @@ export const platformAdminGuard: CanActivateFn = async () => {
 
 /**
  * Keeps a signed-in user who belongs to no tenant out of the app: every API call would be refused.
+ * A platform administrator outside every company still runs the installation, so they reach the
+ * screens that need no company (companies, branding) and land on the companies list.
  * A profile that failed to load is let through — the API stays the judge, and a network blip must
- * not lock anyone out. Use after `authGuard`.
+ * not lock anyone out. Use after `authGuard`, as both `canActivate` and `canActivateChild` so
+ * in-app navigation is checked too.
  */
-export const memberGuard: CanActivateFn = async () => {
+export const memberGuard: CanActivateFn & CanActivateChildFn = async (_route, state) => {
   const currentUser = inject(CurrentUserService);
   const router = inject(Router);
 
   await currentUser.ensureLoaded();
-  return currentUser.hasAccess() ? true : router.createUrlTree(['/no-access']);
+  if (currentUser.hasAccess()) {
+    return true;
+  }
+  if (currentUser.isPlatformAdmin()) {
+    const path = state.url.split(/[?#]/)[0];
+    const open = ROUTES_WITHOUT_TENANT.some((route) => path === route || path.startsWith(`${route}/`));
+    return open ? true : router.createUrlTree([LANDING_WITHOUT_TENANT]);
+  }
+  return router.createUrlTree(['/no-access']);
 };

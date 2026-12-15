@@ -352,6 +352,21 @@ body {
   }
 }
 
+// The same grid as a dialog's content: `.mat-mdc-dialog-content` sets `display: block`, which
+// outranks a bare `.form-grid`, so the dialog form needs the extra class here.
+.mat-mdc-dialog-content.form-grid {
+  display: grid;
+  min-width: 480px;
+
+  mat-form-field {
+    width: 100%;
+  }
+
+  @media (max-width: 599px) {
+    min-width: 0;
+  }
+}
+
 // Opt-in multi-line tooltip (calendar chips list their hidden appointments one per
 // line). The panel lives in the CDK overlay, so this has to be global.
 .cal__tip.mat-mdc-tooltip .mdc-tooltip__surface {

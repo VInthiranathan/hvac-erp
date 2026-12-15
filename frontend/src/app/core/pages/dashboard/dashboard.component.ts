@@ -61,6 +61,7 @@ export class DashboardComponent {
     visibleNavItems({
       isAdmin: this.currentUser.isAdmin(),
       isPlatformAdmin: this.currentUser.isPlatformAdmin(),
+      hasTenant: this.currentUser.hasAccess(),
     }).filter((item) => item.route && item.route !== '/'),
   );
 

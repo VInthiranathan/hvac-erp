@@ -1,7 +1,7 @@
 import { visibleNavItems } from './nav-items';
 
-const labels = (user: { isAdmin: boolean; isPlatformAdmin: boolean }) =>
-  visibleNavItems(user).map((item) => item.labelKey);
+const labels = (user: { isAdmin: boolean; isPlatformAdmin: boolean; hasTenant?: boolean }) =>
+  visibleNavItems({ hasTenant: true, ...user }).map((item) => item.labelKey);
 
 describe('visibleNavItems', () => {
   it('hides tenant settings from non-admins and shared settings from everyone but platform administrators', () => {
@@ -23,5 +23,17 @@ describe('visibleNavItems', () => {
 
   it('shows a platform administrator the shared branding', () => {
     expect(labels({ isAdmin: true, isPlatformAdmin: true })).toContain('nav.settings');
+  });
+
+  it('shows the companies list to platform administrators only', () => {
+    expect(labels({ isAdmin: true, isPlatformAdmin: false })).not.toContain('nav.companies');
+    expect(labels({ isAdmin: false, isPlatformAdmin: true })).toContain('nav.companies');
+  });
+
+  it('leaves a platform administrator outside every company only what needs no company', () => {
+    expect(labels({ isAdmin: false, isPlatformAdmin: true, hasTenant: false })).toEqual([
+      'nav.settings',
+      'nav.companies',
+    ]);
   });
 });
