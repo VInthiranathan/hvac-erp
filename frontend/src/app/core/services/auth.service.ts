@@ -3,11 +3,25 @@ import { Router } from '@angular/router';
 import { createClient, SupabaseClient, User, Session, AuthError } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 import { SnackbarService } from './snackbar.service';
+import { EmailLink, readEmailLink } from '../utils/email-link';
+
+/** Remembers, for this tab, that an e-mailed link signed someone in to choose a password. */
+const PASSWORD_LINK_KEY = 'hvac.passwordLink';
+
+/** Where invitation and recovery e-mails land (must be in Supabase Auth's allowed redirect URLs). */
+export const SET_PASSWORD_PATH = '/auth/set-password';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private router = inject(Router);
   private snackbar = inject(SnackbarService);
+
+  /**
+   * The outcome of the e-mailed link the app was opened with, if any. Read before the Supabase
+   * client is created: the client consumes the URL fragment on start-up, and on a refused link it
+   * keeps whatever session the browser already had — so "signed in" alone does not mean the link worked.
+   */
+  readonly emailLink: EmailLink | null = readEmailLink(window.location.href);
 
   private supabase: SupabaseClient;
   private initialized = false;
@@ -22,6 +36,13 @@ export class AuthService {
   isAuthenticated = computed(() => this.currentUserSignal() !== null);
 
   constructor() {
+    if (this.emailLink?.signedIn) {
+      // Survives a reload of the set-password page, whose URL no longer carries the tokens.
+      sessionStorage.setItem(PASSWORD_LINK_KEY, this.emailLink.type ?? 'link');
+    } else if (this.emailLink) {
+      sessionStorage.removeItem(PASSWORD_LINK_KEY);
+    }
+
     this.supabase = createClient(environment.supabase.url, environment.supabase.publishableKey, {
       auth: {
         persistSession: true,
@@ -84,8 +105,37 @@ export class AuthService {
       return;
     }
 
+    sessionStorage.removeItem(PASSWORD_LINK_KEY);
     this.currentUserSignal.set(null);
     this.currentSessionSignal.set(null);
+  }
+
+  /**
+   * The kind of e-mailed link (`invite`, `recovery`…) that signed the current session in for this
+   * tab and has not been used to set a password yet; null otherwise.
+   */
+  pendingPasswordLink(): string | null {
+    return sessionStorage.getItem(PASSWORD_LINK_KEY);
+  }
+
+  /** Sets the signed-in user's password (after an invitation or recovery link). */
+  async setPassword(password: string): Promise<{ error: AuthError | null }> {
+    const { error } = await this.supabase.auth.updateUser({ password });
+    if (!error) {
+      sessionStorage.removeItem(PASSWORD_LINK_KEY);
+    }
+    return { error };
+  }
+
+  /**
+   * E-mails a link to choose a new password, landing on the set-password page. Supabase answers
+   * the same whether or not the address has an account, so the caller learns nothing about it.
+   */
+  async sendPasswordReset(email: string): Promise<{ error: AuthError | null }> {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}${SET_PASSWORD_PATH}`,
+    });
+    return { error };
   }
 
   /** For other services that need to talk to Supabase directly (Storage uploads, etc.). */

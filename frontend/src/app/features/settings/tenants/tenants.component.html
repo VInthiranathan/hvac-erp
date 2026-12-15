@@ -62,7 +62,9 @@
             <span class="hvac-table__secondary">{{ details }}</span>
           }
           <span class="hvac-table__secondary">
-            {{ 'admin.tenants.counts' | transloco: { stores: tenant.stores, members: tenant.members } }}
+            {{
+              'admin.tenants.counts' | transloco: { stores: tenant.stores, members: tenant.members }
+            }}
           </span>
         </td>
       </ng-container>

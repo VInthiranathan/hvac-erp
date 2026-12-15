@@ -47,8 +47,7 @@ export class TenantFormDialogComponent {
 
   protected readonly isEdit = !!this.data.tenant;
   /** Suspending the company being worked in would lock this session out of it. */
-  protected readonly isCurrent =
-    this.isEdit && this.data.tenant!.id === this.data.currentTenantId;
+  protected readonly isCurrent = this.isEdit && this.data.tenant!.id === this.data.currentTenantId;
   protected submitting = signal(false);
 
   private readonly createOnly = this.isEdit ? [] : [Validators.required];

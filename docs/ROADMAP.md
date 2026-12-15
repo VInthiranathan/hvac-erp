@@ -39,13 +39,13 @@ here; the detail lives in git history, the [README](../README.md) and
 | Company-agnostic product, English defaults | ✅ | §3 — one leftover |
 | Incentive schemes as data | ✅ | §4 — admin screen in §12 |
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
-| Multi-tenant and multi-store | 🟡 | §6 — model, isolation and switcher done; admin screens and per-tenant settings open |
+| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher and admin screens (stores, members, companies, set password) done; per-tenant settings open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards done; rate limiting, audit, invitations open |
-| Administration: users, catalogue, reference data | ❌ | §12 — today: SQL |
+| Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
@@ -283,13 +283,18 @@ users, roles and store access, per-store numbering and overrides.
   - [x] API for the platform administrator, `/api/platform/tenants`: list, create (the tenant, its
     first store, the defaults its quotes need and its first Admin, as one unit of work), edit,
     suspend / resume — never the tenant being worked in.
-  - [ ] Set-password page for invitation and recovery links; "forgot password" on the login page.
+  - [x] Set-password page (`/auth/set-password`) for invitation and recovery links; "forgot
+    password" on the login page. The form appears only when this tab's session came from such a
+    link (a refused link keeps any earlier session, which is someone else's). Ops: the URL must be
+    in Supabase Auth's Redirect URLs.
   - [x] Screens for a tenant's Admin: **Stores** (add, edit, deactivate) and **Members** (add by
     e-mail with role, stores and installer link; change; remove). Changing one's own access
     reloads the profile and leaves the admin screens when it is gone.
   - [x] Screen for the platform administrator: **Companies** (list, create with first store and
     first Admin, edit, suspend / resume — not the one being worked in). A platform administrator
     who belongs to no company lands there, with Branding, instead of on the no-access page.
+  - [ ] A tenant's Admin edits its own company data (legal name, VAT number); today only the
+    platform administrator can, from Companies.
 - [x] **Tenant provisioning**: creating a tenant seeds what the pricing engine and the PDFs need
   (the coded service items, extra types, default incentive schemes, a PDF template per document).
   Its catalogue — products, price lists, installers — starts empty until the screens of §12 exist;
@@ -514,8 +519,8 @@ Found by reading the code against a live-deployment threat model. Each item name
   column): no auto-provisioning, `Bootstrap:AdminEmail`, a member-only default policy, `users.is_active`
   to disable a person, RLS policies that give nothing without a membership; tests for the
   unknown-identity path at every layer.
-- [ ] Invitations by e-mail (API done, §6), "forgot password" and the set-password page, optional
-  TOTP.
+- [x] Invitations by e-mail, "forgot password" and the set-password page (§6).
+- [ ] Optional TOTP.
 - [x] Private documents: rows store the object's path (migration `PrivateDocumentStorage`, which
   strips the public prefix from stored URLs); `GET …/pdf-url` and `GET …/attachments/{id}/url`
   issue a signed link per click; the SPA opens documents through them. Branding assets, public by

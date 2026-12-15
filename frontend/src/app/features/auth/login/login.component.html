@@ -1,15 +1,15 @@
-<div class="login">
-  <mat-card class="login__card" appearance="outlined">
-    <div class="login__brand">
+<div class="auth-page">
+  <mat-card class="auth-page__card" appearance="outlined">
+    <div class="auth-page__brand">
       @if (branding.logoUrl(); as logo) {
-        <img class="login__logo" [src]="logo" [alt]="branding.portalTitle()" />
+        <img class="auth-page__logo" [src]="logo" [alt]="branding.portalTitle()" />
       } @else {
-        <span class="login__brand-name">{{ branding.portalTitle() }}</span>
+        <span class="auth-page__brand-name">{{ branding.portalTitle() }}</span>
       }
     </div>
 
     <mat-card-content>
-      <p class="login__subtitle">{{ 'auth.signInSubtitle' | transloco }}</p>
+      <p class="auth-page__subtitle">{{ 'auth.signInSubtitle' | transloco }}</p>
 
       <form [formGroup]="form" (ngSubmit)="submit()">
         <mat-form-field appearance="outline">
@@ -30,6 +30,16 @@
           }
         </button>
       </form>
+
+      <div class="auth-page__links">
+        <a
+          class="auth-page__link"
+          routerLink="/auth/forgot-password"
+          [queryParams]="form.controls.email.valid ? { email: form.controls.email.value } : {}"
+        >
+          {{ 'auth.forgotPassword' | transloco }}
+        </a>
+      </div>
     </mat-card-content>
   </mat-card>
 </div>

@@ -15,7 +15,37 @@
     "signInSubtitle": "Sign in to your account",
     "email": "Email",
     "password": "Password",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "forgotPassword": "Forgot password?",
+    "backToSignIn": "Back to sign in",
+    "setPassword": {
+      "inviteTitle": "Welcome! Choose your password",
+      "title": "Choose a new password",
+      "forAccount": "For {{email}}",
+      "password": "New password",
+      "confirm": "Repeat the password",
+      "minLength": "At least {{min}} characters.",
+      "mismatch": "The two passwords differ.",
+      "save": "Save password",
+      "saved": "Password saved.",
+      "weak": "This password is too weak: make it longer, or mix letters, digits and symbols.",
+      "same": "Choose a password different from the current one.",
+      "error": "Could not save the password. Try again.",
+      "invalidTitle": "This link cannot be used",
+      "invalidLink": "The link is not valid, or it has already been used.",
+      "expiredLink": "The link has expired.",
+      "invalidHint": "Ask for a new link below. If you were invited, your company's Admin can also invite you again."
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "Enter your e-mail: we will send a link to choose a new password.",
+      "send": "Send link",
+      "requestLink": "Get a new link",
+      "sent": "If an account exists for {{email}}, a link to choose a new password is on its way.",
+      "sentHint": "The link works once. Check the spam folder if it does not arrive within a few minutes.",
+      "rateLimited": "Too many requests: wait a few minutes before asking for another link.",
+      "error": "Could not send the link. Try again."
+    }
   },
   "nav": {
     "dashboard": "Dashboard",

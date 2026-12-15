@@ -15,7 +15,37 @@
     "signInSubtitle": "Accedi al tuo account",
     "email": "Email",
     "password": "Password",
-    "signIn": "Accedi"
+    "signIn": "Accedi",
+    "forgotPassword": "Password dimenticata?",
+    "backToSignIn": "Torna all'accesso",
+    "setPassword": {
+      "inviteTitle": "Benvenuto! Scegli la tua password",
+      "title": "Scegli una nuova password",
+      "forAccount": "Per {{email}}",
+      "password": "Nuova password",
+      "confirm": "Ripeti la password",
+      "minLength": "Almeno {{min}} caratteri.",
+      "mismatch": "Le due password sono diverse.",
+      "save": "Salva password",
+      "saved": "Password salvata.",
+      "weak": "Password troppo debole: allungala, oppure combina lettere, numeri e simboli.",
+      "same": "Scegli una password diversa da quella attuale.",
+      "error": "Impossibile salvare la password. Riprova.",
+      "invalidTitle": "Questo link non è utilizzabile",
+      "invalidLink": "Il link non è valido, oppure è già stato usato.",
+      "expiredLink": "Il link è scaduto.",
+      "invalidHint": "Richiedi un nuovo link qui sotto. Se sei stato invitato, puoi anche chiedere all'Amministratore della tua azienda di invitarti di nuovo."
+    },
+    "forgot": {
+      "title": "Reimposta la password",
+      "subtitle": "Inserisci la tua e-mail: ti invieremo un link per scegliere una nuova password.",
+      "send": "Invia link",
+      "requestLink": "Richiedi un nuovo link",
+      "sent": "Se esiste un account per {{email}}, il link per scegliere una nuova password è in arrivo.",
+      "sentHint": "Il link funziona una sola volta. Controlla la cartella spam se non arriva entro qualche minuto.",
+      "rateLimited": "Troppe richieste: attendi qualche minuto prima di chiedere un altro link.",
+      "error": "Impossibile inviare il link. Riprova."
+    }
   },
   "nav": {
     "dashboard": "Bacheca",

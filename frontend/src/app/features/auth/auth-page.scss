@@ -1,4 +1,5 @@
-.login {
+// The card every auth page (sign-in, set password, forgot password) sits in.
+.auth-page {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -40,6 +41,45 @@
     margin: 0 0 20px;
     text-align: center;
     color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__title {
+    margin: 0 0 8px;
+    font: var(--mat-sys-title-large);
+    text-align: center;
+  }
+
+  &__message {
+    margin: 0 0 16px;
+    text-align: center;
+  }
+
+  &__links {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 16px;
+  }
+
+  &__link {
+    color: var(--mat-sys-primary);
+    font: var(--mat-sys-label-large);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__error {
+    color: var(--mat-sys-error);
+  }
+
+  &__state {
+    display: flex;
+    justify-content: center;
+    padding: 24px 0;
   }
 
   form {
