@@ -37,6 +37,7 @@ import {
   ServiceItem as ServiceItemLookup,
   VatOptionLookup,
 } from '../../../core/models/lookup.model';
+import { erpOrderStateChipClass, isFinalErpOrderState } from '../../../core/models/erp-export.model';
 import {
   DuctSystemType,
   DuctedUnit,
@@ -151,6 +152,9 @@ export class QuoteFormComponent {
   /** The quote's ERP export, once confirmed (null: none yet). */
   protected erpExport = signal<ErpExport | null>(null);
   protected sendingToErp = signal(false);
+  protected checkingErp = signal(false);
+  protected readonly erpStateChipClass = erpOrderStateChipClass;
+  protected readonly isFinalErpState = isFinalErpOrderState;
   /** Scheme id whose customer acceptance is being toggled. */
   protected togglingIncentive = signal<number | null>(null);
 
@@ -629,6 +633,28 @@ export class QuoteFormComponent {
       },
       error: (err: HttpErrorResponse) => {
         this.sendingToErp.set(false);
+        this.snackbar.error(err.error?.detail ?? this.transloco.translate('quotes.saveError'));
+      },
+    });
+  }
+
+  /** Asks the ERP where the order stands now; the worker also does it on a schedule. */
+  protected checkErpStatus(): void {
+    const id = this.quoteId();
+    if (!id || this.checkingErp()) return;
+    this.checkingErp.set(true);
+    this.quotesService.refreshErpStatus(id).subscribe({
+      next: (exp) => {
+        this.checkingErp.set(false);
+        this.erpExport.set(exp);
+        this.snackbar.success(
+          this.transloco.translate('quotes.erp.checked', {
+            state: this.transloco.translate(`quotes.erp.state.${exp.erpState}`),
+          }),
+        );
+      },
+      error: (err: HttpErrorResponse) => {
+        this.checkingErp.set(false);
         this.snackbar.error(err.error?.detail ?? this.transloco.translate('quotes.saveError'));
       },
     });

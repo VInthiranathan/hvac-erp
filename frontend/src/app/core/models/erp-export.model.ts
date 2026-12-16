@@ -1,6 +1,28 @@
 /** States of an order sent to the main ERP. */
 export type ErpExportStatus = 'Pending' | 'Sent' | 'Failed';
 
+/** Where a sent order stands in the ERP, in ERP-neutral terms (backend `ErpOrderStates`). */
+export type ErpOrderState = 'Open' | 'InProgress' | 'Fulfilled' | 'Invoiced' | 'Cancelled';
+
+/** Status-chip variant per ERP order state. */
+const ERP_ORDER_STATE_CHIP: Record<ErpOrderState, string> = {
+  Open: 'new',
+  InProgress: 'in-progress',
+  Fulfilled: 'ready',
+  Invoiced: 'closed',
+  Cancelled: 'on-hold',
+};
+
+/** Classes of the status chip for an ERP order state. */
+export function erpOrderStateChipClass(state: ErpOrderState): string {
+  return `status-chip status-chip--${ERP_ORDER_STATE_CHIP[state]}`;
+}
+
+/** True once the order is invoiced or cancelled: the ERP is no longer asked about it. */
+export function isFinalErpOrderState(state: ErpOrderState | null | undefined): boolean {
+  return state === 'Invoiced' || state === 'Cancelled';
+}
+
 /** One export in the admin list (`GET /api/erp-exports`). */
 export interface ErpExportListItem {
   quoteId: number;
@@ -15,6 +37,10 @@ export interface ErpExportListItem {
   sentAt: string | null;
   /** When the worker tries again (pending only); null means on its next run. */
   nextAttemptAt: string | null;
+  /** Where the order stands in the ERP, once read back. */
+  erpState: ErpOrderState | null;
+  /** The ERP's invoice number, once invoiced. */
+  invoiceNumber: string | null;
 }
 
 /** `GET /api/erp-exports` — mirrors the API's ErpExportListDto. */

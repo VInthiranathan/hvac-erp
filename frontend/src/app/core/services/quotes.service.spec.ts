@@ -66,11 +66,17 @@ describe('QuotesService', () => {
     let status: string | undefined;
     service.getErpExport(4).subscribe((e) => (status = e?.status));
     service.sendToErp(4).subscribe();
+    let invoice: string | null | undefined;
+    service.refreshErpStatus(4).subscribe((e) => (invoice = e.invoiceNumber));
 
     http.expectOne({ method: 'GET', url: `${base}/4/erp-export` }).flush({ quoteId: 4, status: 'Sent' });
     const send = http.expectOne({ method: 'POST', url: `${base}/4/erp-export` });
     send.flush({ quoteId: 4, status: 'Sent' });
+    http
+      .expectOne({ method: 'POST', url: `${base}/4/erp-export/status` })
+      .flush({ quoteId: 4, status: 'Sent', erpState: 'Invoiced', invoiceNumber: 'FT-1' });
 
     expect(status).toBe('Sent');
+    expect(invoice).toBe('FT-1');
   });
 });

@@ -581,7 +581,19 @@
       "send": "Invia all'ERP",
       "retry": "Riprova invio",
       "sent": "Inviato all'ERP come ordine {{number}}",
-      "notSent": "Non inviato: {{error}}"
+      "notSent": "Non inviato: {{error}}",
+      "state": {
+        "Open": "Aperto",
+        "InProgress": "In lavorazione",
+        "Fulfilled": "Evaso",
+        "Invoiced": "Fatturato",
+        "Cancelled": "Annullato"
+      },
+      "invoiceNumber": "Fattura {{number}}",
+      "stateChanged": "aggiornato il {{date}}",
+      "stateUnknown": "Stato nell'ERP non ancora letto",
+      "checkStatus": "Verifica stato ERP",
+      "checked": "Nell'ERP: {{state}}"
     }
   },
   "repairs": {

@@ -42,7 +42,8 @@
   overflow-wrap: anywhere;
 }
 
-.erp-exports__attempts {
+.erp-exports__attempts,
+.erp-exports__state {
   display: block;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8rem;

@@ -64,6 +64,11 @@ export class QuotesService {
     return this.http.post<ErpExport>(`${this.baseUrl}/${id}/erp-export`, {});
   }
 
+  /** Asks the ERP where the quote's order stands now (state, invoice number). */
+  refreshErpStatus(id: number): Observable<ErpExport> {
+    return this.http.post<ErpExport>(`${this.baseUrl}/${id}/erp-export/status`, {});
+  }
+
   /** Flips the customer's acceptance of an incentive that requires it (e.g. an invoice discount). */
   toggleIncentiveConfirmation(id: number, schemeId: number): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${id}/incentives/${schemeId}/confirmation`, {});

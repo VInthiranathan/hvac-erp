@@ -1,5 +1,6 @@
 import { AmountMode, IncentiveKind } from './lookup.model';
 import { FloorPlanSketch } from './floor-plan-sketch.model';
+import { ErpOrderState } from './erp-export.model';
 
 export type QuoteDepartment = 'Store' | 'Field';
 export type VatOption = 'Standard22' | 'Reduced10' | 'Exempt';
@@ -225,4 +226,12 @@ export interface ErpExport {
   createdAt: string;
   sentAt?: string | null;
   nextAttemptAt?: string | null;
+  /** Where the order stands in the ERP, once read back (sent exports only). */
+  erpState?: ErpOrderState | null;
+  /** The ERP's own wording for that state. */
+  erpStateLabel?: string | null;
+  /** The ERP's invoice number, once invoiced. */
+  invoiceNumber?: string | null;
+  /** When the state or invoice number last changed. */
+  erpStateChangedAt?: string | null;
 }

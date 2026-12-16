@@ -478,6 +478,42 @@
               @if (exp.status !== 'Sent' && exp.lastError) {
                 <span class="quote-form__erp-error">{{ exp.lastError }}</span>
               }
+              @if (exp.status === 'Sent') {
+                <!-- Where the order stands in the ERP, read back by the worker or on request. -->
+                <div class="quote-form__erp-state">
+                  @if (exp.erpState) {
+                    <mat-chip [class]="erpStateChipClass(exp.erpState)">{{
+                      'quotes.erp.state.' + exp.erpState | transloco
+                    }}</mat-chip>
+                    @if (exp.erpStateLabel) {
+                      <span class="quote-form__erp-muted">{{ exp.erpStateLabel }}</span>
+                    }
+                    @if (exp.invoiceNumber) {
+                      <span class="quote-form__erp-invoice">{{
+                        'quotes.erp.invoiceNumber' | transloco: { number: exp.invoiceNumber }
+                      }}</span>
+                    }
+                    @if (exp.erpStateChangedAt) {
+                      <span class="quote-form__erp-muted">{{
+                        'quotes.erp.stateChanged'
+                          | transloco: { date: (exp.erpStateChangedAt | date: 'dd/MM/yyyy HH:mm') }
+                      }}</span>
+                    }
+                  } @else {
+                    <span class="quote-form__erp-muted">{{ 'quotes.erp.stateUnknown' | transloco }}</span>
+                  }
+                  @if (!isFinalErpState(exp.erpState)) {
+                    <button mat-button type="button" [disabled]="checkingErp()" (click)="checkErpStatus()">
+                      @if (checkingErp()) {
+                        <mat-spinner diameter="18" />
+                      } @else {
+                        <mat-icon>sync</mat-icon>
+                      }
+                      {{ 'quotes.erp.checkStatus' | transloco }}
+                    </button>
+                  }
+                </div>
+              }
             } @else {
               <span class="quote-form__erp-none">{{ 'quotes.erp.none' | transloco }}</span>
             }

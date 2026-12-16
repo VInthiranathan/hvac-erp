@@ -314,3 +314,21 @@ mat-form-field {
 .quote-form__erp-error {
   color: var(--mat-sys-error);
 }
+
+// The order's state in the ERP: its own line under the export status.
+.quote-form__erp-state {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.quote-form__erp-muted {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.quote-form__erp-invoice {
+  font-weight: 500;
+}

@@ -581,7 +581,19 @@
       "send": "Send to ERP",
       "retry": "Retry sending",
       "sent": "Sent to the ERP as order {{number}}",
-      "notSent": "Not sent: {{error}}"
+      "notSent": "Not sent: {{error}}",
+      "state": {
+        "Open": "Open",
+        "InProgress": "In progress",
+        "Fulfilled": "Fulfilled",
+        "Invoiced": "Invoiced",
+        "Cancelled": "Cancelled"
+      },
+      "invoiceNumber": "Invoice {{number}}",
+      "stateChanged": "updated {{date}}",
+      "stateUnknown": "Status in the ERP not read yet",
+      "checkStatus": "Check ERP status",
+      "checked": "In the ERP: {{state}}"
     }
   },
   "repairs": {

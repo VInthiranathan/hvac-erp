@@ -111,6 +111,14 @@
         <td mat-cell *matCellDef="let item">
           @if (item.status === 'Sent') {
             {{ 'quotes.erp.orderNumber' | transloco: { number: item.erpOrderNumber } }}
+            @if (item.erpState) {
+              <span class="erp-exports__state">
+                {{ 'quotes.erp.state.' + item.erpState | transloco }}
+                @if (item.invoiceNumber) {
+                  · {{ 'quotes.erp.invoiceNumber' | transloco: { number: item.invoiceNumber } }}
+                }
+              </span>
+            }
           } @else if (item.lastError) {
             <span class="erp-exports__error" [matTooltip]="item.lastError">{{
               item.lastError
@@ -138,6 +146,12 @@
           @if (item.status === 'Sent') {
             <span class="hvac-table__secondary">
               {{ 'quotes.erp.orderNumber' | transloco: { number: item.erpOrderNumber } }}
+              @if (item.erpState) {
+                · {{ 'quotes.erp.state.' + item.erpState | transloco }}
+              }
+              @if (item.invoiceNumber) {
+                · {{ 'quotes.erp.invoiceNumber' | transloco: { number: item.invoiceNumber } }}
+              }
             </span>
           } @else if (item.lastError) {
             <span class="hvac-table__secondary erp-exports__error-compact">{{

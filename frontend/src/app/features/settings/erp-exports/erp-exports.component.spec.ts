@@ -19,6 +19,8 @@ const item = (quoteId: number, status: ErpExportListItem['status']): ErpExportLi
   createdAt: '2026-12-01T10:00:00Z',
   sentAt: status === 'Sent' ? '2026-12-01T10:01:00Z' : null,
   nextAttemptAt: null,
+  erpState: status === 'Sent' ? 'Invoiced' : null,
+  invoiceNumber: status === 'Sent' ? `FT-${quoteId}` : null,
 });
 
 const list = (items: ErpExportListItem[]): ErpExportList => ({

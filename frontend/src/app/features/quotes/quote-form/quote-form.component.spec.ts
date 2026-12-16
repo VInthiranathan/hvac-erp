@@ -37,6 +37,15 @@ function detail(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
   } as QuoteDetail;
 }
 
+const sentExport = {
+  quoteId: 5,
+  status: 'Sent' as const,
+  connector: 'Http',
+  attempts: 1,
+  erpOrderNumber: 'ERP-2026-000001',
+  createdAt: '',
+};
+
 describe('QuoteFormComponent', () => {
   let quotes: {
     getById: ReturnType<typeof vi.fn>;
@@ -44,6 +53,7 @@ describe('QuoteFormComponent', () => {
     update: ReturnType<typeof vi.fn>;
     getErpExport: ReturnType<typeof vi.fn>;
     sendToErp: ReturnType<typeof vi.fn>;
+    refreshErpStatus: ReturnType<typeof vi.fn>;
   };
 
   function setup(params: Record<string, string> = {}, loaded: QuoteDetail = detail()) {
@@ -53,6 +63,9 @@ describe('QuoteFormComponent', () => {
       update: vi.fn(() => of(detail())),
       getErpExport: vi.fn(() => of(null)),
       sendToErp: vi.fn(() => of({ quoteId: 5, status: 'Sent', connector: 'Http', attempts: 1, erpOrderNumber: 'ERP-2026-000001', createdAt: '' })),
+      refreshErpStatus: vi.fn(() =>
+        of({ ...sentExport, erpState: 'Invoiced', erpStateLabel: '40 Invoiced', invoiceNumber: 'FT-2026-000001' }),
+      ),
     };
     TestBed.configureTestingModule({
       imports: [QuoteFormComponent, TranslocoTestingModule.forRoot({ langs: { it: {} }, translocoConfig: { availableLangs: ['it'], defaultLang: 'it' } })],
@@ -201,6 +214,25 @@ describe('QuoteFormComponent', () => {
 
     expect(quotes.sendToErp).toHaveBeenCalledWith(5);
     expect(fixture.componentInstance['erpExport']()?.erpOrderNumber).toBe('ERP-2026-000001');
+  });
+
+  it('shows where a sent order stands in the ERP and checks it on request until it is final', () => {
+    setup({ id: '5' }, detail({ currentStatus: 'Confirmed', confirmed: true }));
+    quotes.getErpExport.mockReturnValue(of({ ...sentExport, erpState: 'InProgress', erpStateLabel: '20 In production' }));
+    const fixture = TestBed.createComponent(QuoteFormComponent);
+    fixture.detectChanges();
+
+    const state = () => fixture.nativeElement.querySelector('.quote-form__erp-state') as HTMLElement;
+    expect(state().textContent).toContain('quotes.erp.state.InProgress');
+    expect(state().textContent).toContain('20 In production');
+
+    (state().querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(quotes.refreshErpStatus).toHaveBeenCalledWith(5);
+    expect(fixture.componentInstance['erpExport']()?.invoiceNumber).toBe('FT-2026-000001');
+    expect(state().textContent).toContain('quotes.erp.state.Invoiced');
+    expect(state().querySelector('button')).toBeNull(); // invoiced: nothing more to ask
   });
 
   it('locks the form when editing a confirmed quote', () => {
