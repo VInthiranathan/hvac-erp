@@ -8,7 +8,7 @@ stores, kept apart by the database.
 The product carries no customer identity: a deployment's company name, colours, logo, PDF footer,
 storage bucket and hosts are configuration and data (see [Configuration](#configuration)), never code.
 
-**Documentation**: [roadmap and status](docs/ROADMAP.md) · [architecture and conventions](docs/ARCHITECTURE.md) ·
+**Documentation**: [roadmap and status](docs/ROADMAP.md) ([dashboard](docs/dashboard/index.html)) · [architecture and conventions](docs/ARCHITECTURE.md) ·
 [contributor guide](CLAUDE.md)
 
 ## Architecture

@@ -5,6 +5,13 @@ first unchecked box of the next item in §1's *Suggested order*. What was delive
 here; the detail lives in git history, the [README](../README.md) and
 [ARCHITECTURE.md](ARCHITECTURE.md), not duplicated back into this file.
 
+**Dashboard**: [`docs/dashboard/index.html`](dashboard/index.html) shows this file as progress bars,
+the suggested order with where to resume, and gaps (status table vs checkboxes, open §22 questions,
+items waiting on a deployment). It is generated: after editing this file run
+`node docs/dashboard/build.mjs`; CI fails while the page is stale. Keep the formats it reads — the
+§1 table, `## N. Title` headings, `- [ ]` / `- [x]` items, `§N` references and `~~struck~~` or
+**decided** questions in §22.
+
 **Ground rules**
 
 - Everything in the codebase — entities, services, endpoints, Angular symbols, seeds, defaults — is

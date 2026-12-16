@@ -8,6 +8,8 @@ developed; `main` is the default branch and deploys automatically.
 
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — status, plans and open questions. Resume from the first
   unchecked box; tick boxes and add notes there as work lands.
+- [`docs/dashboard/index.html`](docs/dashboard/index.html) — the roadmap as a progress and gaps
+  dashboard, generated from `ROADMAP.md`.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — the rules every change follows (dates, lookup
   tables, RLS on every table, role policies, migrations, no customer identity…).
 - [`README.md`](README.md) — what each feature does, configuration, deployment, tests.
@@ -50,5 +52,6 @@ npm run build              # production build (needs the HVAC_* variables)
   endpoint that loads the owning record first. No document URLs in DTOs, logs or the database.
 - A pricing change: Application tests plus the frontend preview (`quote-price-estimate.ts`) kept in
   step with `QuotePricingService`.
-- Update the README and `docs/ROADMAP.md` in the same change when behaviour or status changes.
+- Update the README and `docs/ROADMAP.md` in the same change when behaviour or status changes, then
+  regenerate the dashboard: `node docs/dashboard/build.mjs` (CI's `--check` fails on a stale page).
 - Migrations are not applied by CI; note in the commit when a deployment needs one.
