@@ -51,7 +51,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards, rate limiting, HSTS and forwarded headers done; audit, TOTP, F-Gas delete open |
+| Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards done; rate limiting, audit, invitations open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
