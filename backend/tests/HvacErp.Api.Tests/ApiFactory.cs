@@ -46,6 +46,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Supabase:Url", "https://test.supabase.co");
         builder.UseSetting("Supabase:ServiceRoleKey", "test-key");
         builder.UseSetting("ConnectionStrings:Postgres", "Host=unused");
+        // Every test signs in as the same user; RateLimitTests switch the limiter back on.
+        builder.UseSetting("Edge:RateLimit:Enabled", "false");
         foreach (var (key, value) in ExtraSettings)
         {
             builder.UseSetting(key, value);

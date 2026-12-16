@@ -51,7 +51,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards done; rate limiting, audit, invitations open |
+| Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards, rate limiting, HSTS and forwarded headers done; audit, TOTP, F-Gas delete open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -541,8 +541,8 @@ Found by reading the code against a live-deployment threat model. Each item name
   here, and a scheduled installation blocked the delete only as a generic foreign-key 400.
 - **F-Gas records can be deleted** (`DELETE /api/fgas-records/{id}`) although they are compliance
   evidence; §2 describes the API as append-only.
-- **No rate limiting, HSTS or forwarded-header handling** in `Program.cs`; the anonymous endpoints
-  (`/api/branding`, `/mock-erp`, `/health`) are the exposed surface.
+- ~~No rate limiting, HSTS or forwarded-header handling~~ — done, see *Edge* below; anonymous
+  requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - **No audit trail beyond status events**: who changed a price, a client's data or a role is not
   recorded; there is no way to export or erase one customer's personal data on request.
 - **Quote numbers race**: `QuoteNumberingService` takes `MAX(number) + 1` in application code. Two
@@ -598,8 +598,12 @@ Found by reading the code against a live-deployment threat model. Each item name
   *Cancelled*.
 - [x] Deleting a quote, repair or installation deletes its PDF and attachment files.
 - [ ] Still open: F-Gas delete (goes with the void entry of §17).
-- [ ] Rate limiter, HSTS, forwarded headers, mock-ERP production guard. Needs the deployment's
-  proxy topology: a limiter keyed on the wrong client address throttles everyone at once.
+- [x] Rate limiter, HSTS, forwarded headers, mock-ERP production guard (`Edge` section,
+  `HvacErp.Api/Edge`). The proxy topology is a setting, `Edge:ForwardedHops`: unset, forwarded
+  headers are ignored and anonymous requests are not limited, so a limiter keyed on the proxy's
+  address can never throttle everyone at once. Signed-in callers are limited per user (600 / min),
+  anonymous ones per client address (120 / min); `/health` never. HSTS outside Development. The
+  mock ERP answers 404 in Production unless `MockErp:AllowInProduction` is also set.
 - [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
 - [ ] Quote number sequence per store; concurrency test in the Postgres suite.
 - [ ] Dependency and secret scanning in CI (`dotnet list package --vulnerable`, `npm audit`,
@@ -1045,7 +1049,11 @@ Not code — settings each deployment should have. See the README's *Deployment*
   bucket **private** in the dashboard. Until step 4 the old public links keep working, so there is
   no outage window, and no protection either.
 - [ ] Supabase Auth **leaked password protection** on (Dashboard → Auth → Password security).
-- [ ] `MockErp__Enabled` unset in production.
+- [ ] `MockErp__Enabled` unset in production (the mock is now refused there anyway unless
+  `MockErp__AllowInProduction=true`, which only §5's end-to-end check should set, and only for it).
+- [ ] `Edge__ForwardedHops=1` on Render (one proxy, which terminates TLS): turns on the anonymous
+  rate limit, real client addresses and HSTS on `https` requests. Until it is set the API logs a
+  warning at startup.
 - [ ] `Secrets__EncryptionKey` set (32+ random characters, e.g. `openssl rand -base64 32`) before
   any company saves an ERP API key, and kept: changing it makes every stored key unreadable.
   `Erp__AllowInsecureHttp` and `Erp__AllowPrivateNetworks` never set.

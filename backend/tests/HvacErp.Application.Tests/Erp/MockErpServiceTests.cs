@@ -10,8 +10,28 @@ public class MockErpServiceTests
 {
     private readonly ManualClock _clock = new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
 
-    private MockErpService Mock(int advanceMinutes) =>
-        new(TestDb.Create(), new StaticOptions(new MockErpOptions { Enabled = true, ApiKey = "k", AdvanceMinutes = advanceMinutes }), _clock);
+    private MockErpService Mock(int advanceMinutes = 0, string environment = "Development", bool allowInProduction = false) =>
+        new(TestDb.Create(),
+            new StaticOptions(new MockErpOptions { Enabled = true, ApiKey = "k", AdvanceMinutes = advanceMinutes, AllowInProduction = allowInProduction }),
+            _clock,
+            new Environment(environment));
+
+    [Theory]
+    [InlineData("Development", false, true)]
+    [InlineData("Staging", false, true)]
+    [InlineData("Production", false, false)]
+    [InlineData("Production", true, true)]
+    public void The_mock_is_refused_in_production_unless_explicitly_allowed(string environment, bool allow, bool enabled) =>
+        Assert.Equal(enabled, Mock(environment: environment, allowInProduction: allow).Enabled);
+
+    private sealed class Environment(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "HvacErp.Api";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
 
     private static ErpOrder Order(string reference) => new(
         ErpOrder.CurrentSchemaVersion, reference, "12/1", 12, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), null,
