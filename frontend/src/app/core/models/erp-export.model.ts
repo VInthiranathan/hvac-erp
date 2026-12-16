@@ -55,3 +55,37 @@ export interface ErpExportList {
   /** More exports match than the list carries. */
   truncated: boolean;
 }
+
+/** The field limits the API enforces on a company's ERP connection. */
+export const ERP_CONNECTION_LIMITS = { baseUrl: 500, apiKeyHeader: 100, apiKey: 500 } as const;
+
+/**
+ * `GET /api/admin/erp-connection` — mirrors the API's ErpConnectionDto. The API key itself never
+ * comes back: `hasApiKey` says one is stored, `apiKeyUnreadable` that the server can no longer
+ * decrypt it (the encryption key changed), `canStoreApiKey` that the server can store one at all.
+ */
+export interface ErpConnection {
+  /** False while the company has no connection: the other values are the defaults. */
+  configured: boolean;
+  enabled: boolean;
+  provider: string;
+  baseUrl: string | null;
+  apiKeyHeader: string;
+  hasApiKey: boolean;
+  apiKeyUnreadable: boolean;
+  canStoreApiKey: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+/**
+ * `PUT /api/admin/erp-connection`. A blank `apiKey` keeps the stored one; `removeApiKey` drops it.
+ * A blank `apiKeyHeader` means `X-Api-Key`.
+ */
+export interface UpdateErpConnectionRequest {
+  enabled: boolean;
+  baseUrl: string;
+  apiKeyHeader: string | null;
+  apiKey: string | null;
+  removeApiKey: boolean;
+}

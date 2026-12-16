@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,6 +32,7 @@ export type ErpExportFilter = ErpExportStatus | 'All';
   selector: 'hvac-erp-exports',
   imports: [
     DatePipe,
+    RouterLink,
     MatTableModule,
     MatIconModule,
     MatButtonModule,

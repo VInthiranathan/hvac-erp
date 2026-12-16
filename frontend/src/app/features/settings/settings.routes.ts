@@ -4,9 +4,18 @@ import { adminGuard, platformAdminGuard } from '../../core/guards/admin.guard';
 export const SETTINGS_ROUTES: Routes = [
   { path: '', redirectTo: 'branding', pathMatch: 'full' },
   {
+    // The current company's own look, which its members see once signed in.
     path: 'branding',
-    // The branding is shared by every tenant until it becomes a per-tenant setting.
+    canActivate: [adminGuard],
+    data: { scope: 'company' },
+    loadComponent: () =>
+      import('./branding-settings/branding-settings.component').then((m) => m.BrandingSettingsComponent),
+  },
+  {
+    // The deployment's look: the login page's, and every company's without its own.
+    path: 'portal-branding',
     canActivate: [platformAdminGuard],
+    data: { scope: 'deployment' },
     loadComponent: () =>
       import('./branding-settings/branding-settings.component').then((m) => m.BrandingSettingsComponent),
   },
@@ -31,6 +40,12 @@ export const SETTINGS_ROUTES: Routes = [
     path: 'members',
     canActivate: [adminGuard],
     loadComponent: () => import('./members/members.component').then((m) => m.MembersComponent),
+  },
+  {
+    path: 'erp-connection',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./erp-connection/erp-connection.component').then((m) => m.ErpConnectionComponent),
   },
   {
     path: 'erp-exports',

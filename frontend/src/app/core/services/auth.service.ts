@@ -25,6 +25,7 @@ export class AuthService {
 
   private supabase: SupabaseClient;
   private initialized = false;
+  private readonly ready: Promise<void>;
 
   private currentUserSignal = signal<User | null>(null);
   private currentSessionSignal = signal<Session | null>(null);
@@ -52,7 +53,12 @@ export class AuthService {
       },
     });
 
-    this.initializeAuthState();
+    this.ready = this.initializeAuthState();
+  }
+
+  /** Resolves once the stored session (if any) has been read, so `currentUser()` is settled. */
+  whenReady(): Promise<void> {
+    return this.ready;
   }
 
   /** The API upserts the AppUser profile (role, installer link) on first authenticated request. */

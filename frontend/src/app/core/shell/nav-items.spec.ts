@@ -12,21 +12,25 @@ describe('visibleNavItems', () => {
     expect(sales).not.toContain('nav.erpExports');
     expect(sales).not.toContain('nav.stores');
     expect(sales).not.toContain('nav.members');
-    expect(sales).not.toContain('nav.settings');
+    expect(sales).not.toContain('nav.branding');
+    expect(sales).not.toContain('nav.erpConnection');
+    expect(sales).not.toContain('nav.portalBranding');
   });
 
-  it("shows a tenant's Admin their own settings but not the branding shared by every tenant", () => {
+  it("shows a tenant's Admin their own settings, look included, but not the deployment's look", () => {
     const admin = labels({ isAdmin: true, isPlatformAdmin: false });
     expect(admin).toContain('nav.pdfTemplates');
     expect(admin).toContain('nav.company');
     expect(admin).toContain('nav.erpExports');
     expect(admin).toContain('nav.stores');
     expect(admin).toContain('nav.members');
-    expect(admin).not.toContain('nav.settings');
+    expect(admin).toContain('nav.branding');
+    expect(admin).toContain('nav.erpConnection');
+    expect(admin).not.toContain('nav.portalBranding');
   });
 
-  it('shows a platform administrator the shared branding', () => {
-    expect(labels({ isAdmin: true, isPlatformAdmin: true })).toContain('nav.settings');
+  it("shows a platform administrator the deployment's look", () => {
+    expect(labels({ isAdmin: true, isPlatformAdmin: true })).toContain('nav.portalBranding');
   });
 
   it('shows the companies list to platform administrators only', () => {
@@ -36,7 +40,7 @@ describe('visibleNavItems', () => {
 
   it('leaves a platform administrator outside every company only what needs no company', () => {
     expect(labels({ isAdmin: false, isPlatformAdmin: true, hasTenant: false })).toEqual([
-      'nav.settings',
+      'nav.portalBranding',
       'nav.companies',
     ]);
   });

@@ -25,7 +25,8 @@
     @if (!l.enabled) {
       <p class="erp-exports__notice">
         <mat-icon>cloud_off</mat-icon>
-        {{ 'erpExports.disabled' | transloco }}
+        <span>{{ 'erpExports.disabled' | transloco }}</span>
+        <a mat-button routerLink="/settings/erp-connection">{{ 'erpExports.setUp' | transloco }}</a>
       </p>
     }
   }

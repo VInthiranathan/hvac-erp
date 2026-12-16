@@ -9,6 +9,25 @@ export interface PortalBranding {
   faviconUrl?: string | null;
   loginBackgroundUrl?: string | null;
   updatedAt: string;
+  /** True from `GET /api/branding/current` when the signed-in user's company has its own look. */
+  company?: boolean;
+}
+
+/**
+ * Mirrors the backend `CompanyBrandingDto` (`GET /api/admin/branding`): the current company's own
+ * look. `customized` is false while the company uses the deployment's look; the values are then
+ * the starting point a first save would store (the deployment's colours, the company's name).
+ */
+export interface CompanyBranding {
+  customized: boolean;
+  primarySeed: string;
+  tertiarySeed: string;
+  neutralSeed: string;
+  portalTitle: string;
+  logoUrl: string | null;
+  logoDarkUrl: string | null;
+  faviconUrl: string | null;
+  updatedAt: string | null;
 }
 
 /** `PUT /api/branding` — seeds + title only; assets are set through their own upload endpoint. */
@@ -20,6 +39,9 @@ export interface UpdatePortalBrandingRequest {
 }
 
 export type BrandingAssetKind = 'logo' | 'logo-dark' | 'favicon' | 'login-background';
+
+/** The images a company can set: the login page, which nobody has signed in to yet, is the deployment's. */
+export type CompanyAssetKind = Exclude<BrandingAssetKind, 'login-background'>;
 
 export interface BrandingAsset {
   url: string;

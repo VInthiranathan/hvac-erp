@@ -16,11 +16,20 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.installations', icon: 'event', route: '/installations' },
   { labelKey: 'nav.fgas', icon: 'eco' },
   { labelKey: 'nav.erpExports', icon: 'cloud_sync', route: '/settings/erp-exports', adminOnly: true },
-  { labelKey: 'nav.settings', icon: 'palette', route: '/settings/branding', platformAdminOnly: true, withoutTenant: true },
+  { labelKey: 'nav.erpConnection', icon: 'settings_ethernet', route: '/settings/erp-connection', adminOnly: true },
+  { labelKey: 'nav.branding', icon: 'palette', route: '/settings/branding', adminOnly: true },
   { labelKey: 'nav.pdfTemplates', icon: 'picture_as_pdf', route: '/settings/pdf-templates', adminOnly: true },
   { labelKey: 'nav.company', icon: 'business', route: '/settings/company', adminOnly: true },
   { labelKey: 'nav.stores', icon: 'storefront', route: '/settings/stores', adminOnly: true },
   { labelKey: 'nav.members', icon: 'group', route: '/settings/members', adminOnly: true },
+  // The deployment's look: the login page's, and every company's without its own.
+  {
+    labelKey: 'nav.portalBranding',
+    icon: 'format_paint',
+    route: '/settings/portal-branding',
+    platformAdminOnly: true,
+    withoutTenant: true,
+  },
   { labelKey: 'nav.companies', icon: 'domain', route: '/settings/tenants', platformAdminOnly: true, withoutTenant: true },
 ];
 

@@ -1,0 +1,47 @@
+.erp-connection {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+}
+
+.erp-connection__hint {
+  margin: -8px 0 0;
+  font-size: 0.8rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.erp-connection__note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 720px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    flex: none;
+  }
+}
+
+.erp-connection__note--alert {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.erp-connection__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.erp-connection__spacer {
+  flex: 1 1 auto;
+}
+
+.erp-connection__delete {
+  color: var(--mat-sys-error);
+}

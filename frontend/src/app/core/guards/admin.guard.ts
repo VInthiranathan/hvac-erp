@@ -12,7 +12,7 @@ export const adminGuard: CanActivateFn = async () => {
   return currentUser.isAdmin() ? true : router.createUrlTree(['/']);
 };
 
-/** Restricts a route to platform administrators (settings shared by every tenant). Use after `authGuard`. */
+/** Restricts a route to platform administrators (settings of the whole deployment). Use after `authGuard`. */
 export const platformAdminGuard: CanActivateFn = async () => {
   const currentUser = inject(CurrentUserService);
   const router = inject(Router);
@@ -24,7 +24,7 @@ export const platformAdminGuard: CanActivateFn = async () => {
 /**
  * Keeps a signed-in user who belongs to no tenant out of the app: every API call would be refused.
  * A platform administrator outside every company still runs the installation, so they reach the
- * screens that need no company (companies, branding) and land on the companies list.
+ * screens that need no company (companies, the deployment's look) and land on the companies list.
  * A profile that failed to load is let through — the API stays the judge, and a network blip must
  * not lock anyone out. Use after `authGuard`, as both `canActivate` and `canActivateChild` so
  * in-app navigation is checked too.

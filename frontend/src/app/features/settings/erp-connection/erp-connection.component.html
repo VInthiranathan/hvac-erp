@@ -1,0 +1,165 @@
+<div class="hvac-page">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'nav.erpConnection' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ 'erpConnection.subtitle' | transloco }}</p>
+    </div>
+    <div class="hvac-page__actions">
+      <a mat-stroked-button routerLink="/settings/erp-exports">
+        <mat-icon>cloud_sync</mat-icon>
+        {{ 'nav.erpExports' | transloco }}
+      </a>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="hvac-loading">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else if (loadFailed()) {
+    <p class="hvac-empty">{{ 'erpConnection.loadError' | transloco }}</p>
+  } @else if (stored(); as s) {
+    @if (!s.configured) {
+      <p class="erp-connection__note">
+        <mat-icon>info</mat-icon>
+        <span>{{ 'erpConnection.notConfigured' | transloco }}</span>
+      </p>
+    } @else if (!s.enabled) {
+      <p class="erp-connection__note">
+        <mat-icon>pause_circle</mat-icon>
+        <span>{{ 'erpConnection.paused' | transloco }}</span>
+      </p>
+    }
+    @if (s.apiKeyUnreadable) {
+      <p class="erp-connection__note erp-connection__note--alert" role="alert">
+        <mat-icon>key_off</mat-icon>
+        <span>{{ 'erpConnection.keyUnreadableNote' | transloco }}</span>
+      </p>
+    }
+    @if (!s.canStoreApiKey) {
+      <p class="erp-connection__note erp-connection__note--alert">
+        <mat-icon>lock</mat-icon>
+        <span>{{ 'erpConnection.cannotStoreNote' | transloco }}</span>
+      </p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-card class="hvac-card erp-connection">
+        <mat-slide-toggle formControlName="enabled">
+          {{ 'erpConnection.enabled' | transloco }}
+        </mat-slide-toggle>
+        <p class="erp-connection__hint">{{ 'erpConnection.enabledHint' | transloco }}</p>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'erpConnection.baseUrl' | transloco }}</mat-label>
+          <input
+            matInput
+            formControlName="baseUrl"
+            type="url"
+            inputmode="url"
+            placeholder="https://erp.example.com/api"
+            [maxlength]="limits.baseUrl"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          @if (form.controls.baseUrl.hasError('required')) {
+            <mat-error>{{ 'erpConnection.baseUrlRequired' | transloco }}</mat-error>
+          } @else if (form.controls.baseUrl.hasError('pattern')) {
+            <mat-error>{{ 'erpConnection.baseUrlInvalid' | transloco }}</mat-error>
+          } @else {
+            <mat-hint>{{ 'erpConnection.baseUrlHint' | transloco }}</mat-hint>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'erpConnection.apiKeyHeader' | transloco }}</mat-label>
+          <input
+            matInput
+            formControlName="apiKeyHeader"
+            placeholder="X-Api-Key"
+            [maxlength]="limits.apiKeyHeader"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <mat-hint>{{ 'erpConnection.apiKeyHeaderHint' | transloco }}</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'erpConnection.apiKey' | transloco }}</mat-label>
+          <input
+            matInput
+            formControlName="apiKey"
+            [type]="showKey() ? 'text' : 'password'"
+            [maxlength]="limits.apiKey"
+            autocomplete="new-password"
+            spellcheck="false"
+          />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="showKey.set(!showKey())"
+            [disabled]="form.controls.apiKey.disabled"
+            [attr.aria-label]="
+              (showKey() ? 'erpConnection.hideKey' : 'erpConnection.showKey') | transloco
+            "
+          >
+            <mat-icon>{{ showKey() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-hint>{{ keyHintKey() | transloco }}</mat-hint>
+        </mat-form-field>
+
+        @if (s.hasApiKey) {
+          <mat-checkbox formControlName="removeApiKey">
+            {{ 'erpConnection.removeKey' | transloco }}
+          </mat-checkbox>
+        }
+
+        @if (s.configured && s.updatedAt) {
+          <p class="erp-connection__hint">
+            {{
+              'erpConnection.updated'
+                | transloco
+                  : { date: (s.updatedAt | date: 'dd/MM/yyyy HH:mm'), name: s.updatedBy ?? '—' }
+            }}
+          </p>
+        }
+
+        <div class="erp-connection__actions">
+          @if (s.configured) {
+            <button
+              mat-button
+              type="button"
+              class="erp-connection__delete"
+              (click)="remove()"
+              [disabled]="saving()"
+            >
+              {{ 'erpConnection.delete' | transloco }}
+            </button>
+          }
+          <span class="erp-connection__spacer"></span>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="revert()"
+            [disabled]="saving() || form.pristine"
+          >
+            {{ 'settings.reset' | transloco }}
+          </button>
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="form.invalid || saving() || (s.configured && form.pristine)"
+          >
+            @if (saving()) {
+              <mat-spinner diameter="20" />
+            } @else {
+              {{ 'common.save' | transloco }}
+            }
+          </button>
+        </div>
+      </mat-card>
+    </form>
+  }
+</div>
