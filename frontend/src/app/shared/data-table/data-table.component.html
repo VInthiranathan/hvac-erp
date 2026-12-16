@@ -102,9 +102,13 @@
             {{ summary.header | transloco }}
           </th>
           <td mat-cell *matCellDef="let row" class="hvac-table__summary">
-            <span class="hvac-table__primary">{{ summary.primary(row) }}</span>
-            @if (summary.secondary?.(row); as secondary) {
-              <span class="hvac-table__secondary">{{ secondary }}</span>
+            @if (summaryCell(); as cell) {
+              <ng-container *ngTemplateOutlet="cell.template; context: { $implicit: row }" />
+            } @else {
+              <span class="hvac-table__primary">{{ summary.primary?.(row) }}</span>
+              @if (summary.secondary?.(row); as secondary) {
+                <span class="hvac-table__secondary">{{ secondary }}</span>
+              }
             }
           </td>
         </ng-container>

@@ -22,6 +22,7 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { Client } from '../../../core/models/client.model';
 import { Installer, LookupItem } from '../../../core/models/lookup.model';
 import { QuoteListItem } from '../../../core/models/quote.model';
+import { MAX_PAGE_SIZE } from '../../../core/models/paging.model';
 import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { DaySlot, ScheduledInstallation, UpsertScheduledInstallationRequest } from '../../../core/models/installation.model';
 import { FloorPlanSketchComponent } from '../../../shared/floor-plan-sketch/floor-plan-sketch.component';
@@ -122,9 +123,9 @@ export class InstallationFormComponent {
     this.clientControl.setValue(client);
     this.quoteIdControl.setValue(null);
     this.quoteOptions.set([]);
-    this.quotesService.getList(client.id).subscribe((quotes) => {
-      this.quoteOptions.set(quotes.filter((q) => q.currentStatus === 'Confirmed'));
-    });
+    this.quotesService
+      .list({ clientId: client.id, status: 'Confirmed', size: MAX_PAGE_SIZE })
+      .subscribe((page) => this.quoteOptions.set(page.items));
   }
 
   protected quoteLabel(quote: QuoteListItem): string {

@@ -1,4 +1,4 @@
-import { toLocalDateTimeIso } from './date.util';
+import { fromLocalDateIso, toLocalDateIso, toLocalDateTimeIso } from './date.util';
 
 describe('toLocalDateTimeIso', () => {
   it('serializes the local calendar date at midnight, with no offset', () => {
@@ -13,5 +13,17 @@ describe('toLocalDateTimeIso', () => {
 
   it('zero-pads month and day', () => {
     expect(toLocalDateTimeIso(new Date(2027, 8, 4))).toBe('2027-09-04T00:00:00');
+  });
+});
+
+describe('toLocalDateIso / fromLocalDateIso', () => {
+  it('round-trips a local calendar day without a UTC shift', () => {
+    expect(toLocalDateIso(new Date(2026, 0, 1, 0, 30))).toBe('2026-01-01');
+    expect(fromLocalDateIso('2026-12-31')).toEqual(new Date(2026, 11, 31));
+  });
+
+  it('reads nothing from an absent or malformed day', () => {
+    expect(fromLocalDateIso(null)).toBeNull();
+    expect(fromLocalDateIso('31/12/2026')).toBeNull();
   });
 });

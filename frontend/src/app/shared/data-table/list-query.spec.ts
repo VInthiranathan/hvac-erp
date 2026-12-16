@@ -20,6 +20,18 @@ const config: ListQueryConfig<typeof filters> = {
 
 const parse = (params: Params) => parseListState(convertToParamMap(params), config);
 
+const dayFilters = {
+  from: 'date',
+  to: 'date',
+  hasReport: 'bool',
+  status: ['Open', 'Closed'],
+} as const;
+const dayConfig: ListQueryConfig<typeof dayFilters> = {
+  sort: 'date:desc',
+  sortable: ['date'],
+  filters: dayFilters,
+};
+
 describe('parseSort', () => {
   it('reads a field with an optional direction', () => {
     expect(parseSort('code', ['code'])).toEqual({ field: 'code', direction: 'asc' });
@@ -80,6 +92,35 @@ describe('parseListState', () => {
     expect(() => parseListState(convertToParamMap({}), { ...config, sort: 'taxCode' })).toThrow(
       /not one of the sortable/,
     );
+  });
+});
+
+describe('date and true/false filters', () => {
+  const read = (params: Params) => parseListState(convertToParamMap(params), dayConfig).filters;
+
+  it('reads real calendar days and true or false', () => {
+    expect(read({ from: '2026-12-01', to: ' 2027-02-28 ', hasReport: 'false' })).toEqual({
+      from: '2026-12-01',
+      to: '2027-02-28',
+      hasReport: false,
+    });
+    expect(read({ hasReport: 'true' })).toEqual({ hasReport: true });
+  });
+
+  it('drops days that do not exist and anything that is not true or false', () => {
+    expect(read({ from: '2026-02-30', to: '01/12/2026', hasReport: 'yes' })).toEqual({});
+  });
+
+  it('reads a value set filter only when the value is one of the set', () => {
+    expect(read({ status: 'Closed' })).toEqual({ status: 'Closed' });
+    expect(read({ status: 'closed' })).toEqual({});
+  });
+
+  it('writes false to the URL and to the request, not only true', () => {
+    const state = parseListState(convertToParamMap({ hasReport: 'false' }), dayConfig);
+
+    expect(listQueryParams(state, dayConfig)).toMatchObject({ hasReport: 'false', from: null });
+    expect(toPageRequest(state)).toMatchObject({ hasReport: false });
   });
 });
 
@@ -227,6 +268,19 @@ describe('injectListQuery', () => {
 
     query.setFilter('sourceId', 'twelve');
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets several filters in one navigation, leaving the others', () => {
+    const { query } = setup({ city: 'Milano', page: '2' });
+
+    query.setFilters({ sourceId: '5', city: undefined });
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(lastNavigation()[1]['queryParams']).toMatchObject({
+      page: null,
+      sourceId: 5,
+      city: null,
+    });
   });
 
   it('refuses a filter the list does not declare', () => {

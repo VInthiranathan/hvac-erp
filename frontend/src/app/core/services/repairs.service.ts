@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -7,10 +7,12 @@ import {
   ChangeRepairStatusRequest,
   RepairDetail,
   RepairListItem,
+  RepairListQuery,
   RepairPdfResponse,
   RepairScheduleEntry,
   UpsertRepairRequest,
 } from '../models/repair.model';
+import { PagedResult, pageParams } from '../models/paging.model';
 import { DocumentUrl } from '../utils/open-document';
 
 @Injectable({ providedIn: 'root' })
@@ -18,10 +20,9 @@ export class RepairsService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/repairs`;
 
-  /** Repairs newest first, optionally for one client. */
-  getList(clientId?: number): Observable<RepairListItem[]> {
-    const params = clientId ? new HttpParams().set('clientId', clientId) : undefined;
-    return this.http.get<RepairListItem[]>(this.baseUrl, { params });
+  /** One page of repairs and revisions, searched, filtered and sorted on the server. */
+  list(query: RepairListQuery = {}): Observable<PagedResult<RepairListItem>> {
+    return this.http.get<PagedResult<RepairListItem>>(this.baseUrl, { params: pageParams(query) });
   }
 
   /** Gets the full repair. */
@@ -45,7 +46,10 @@ export class RepairsService {
   }
 
   /** Books an appointment, optionally assigned to an installer. */
-  addScheduleEntry(id: number, request: AddRepairScheduleEntryRequest): Observable<RepairScheduleEntry> {
+  addScheduleEntry(
+    id: number,
+    request: AddRepairScheduleEntryRequest,
+  ): Observable<RepairScheduleEntry> {
     return this.http.post<RepairScheduleEntry>(`${this.baseUrl}/${id}/schedule`, request);
   }
 

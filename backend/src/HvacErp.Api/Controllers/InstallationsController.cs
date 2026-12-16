@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using HvacErp.Api.Authorization;
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
 
@@ -12,11 +14,27 @@ namespace HvacErp.Api.Controllers;
 [Route("api/installations")]
 public class InstallationsController(IInstallationService installations, IInstallationPdfService pdf) : ControllerBase
 {
-    /// <summary>Lists scheduled installations, optionally within an inclusive <paramref name="from"/>–<paramref name="to"/> date window.</summary>
+    /// <summary>
+    /// One page of scheduled installations: <c>page</c> (from 1), <c>size</c> (1–100, default 25),
+    /// <c>sort</c> (<c>date</c> or <c>client</c>, optionally <c>:asc</c> / <c>:desc</c>; default latest date
+    /// first), <c>search</c> (client name or code, case-insensitive, or the quote number), and the filters
+    /// <c>from</c> / <c>to</c> (days, inclusive) and <c>hasReportPdf</c>. Returns the rows with the total
+    /// matching across every page; 400 for a page or size out of range or a sort the list does not offer.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<List<ScheduledInstallationDto>>> GetList(
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken) =>
-        Ok(await installations.GetListAsync(from, to, cancellationToken));
+    public async Task<ActionResult<PagedResult<InstallationListItemDto>>> List(
+        [FromQuery] InstallationListQuery query, CancellationToken cancellationToken) =>
+        Ok(await installations.ListAsync(query, cancellationToken));
+
+    /// <summary>
+    /// The calendar's installations from <paramref name="from"/> to <paramref name="to"/> inclusive, by date,
+    /// with everything the calendar shows and edits. Both are required; 400 when the window is reversed or
+    /// longer than 93 days.
+    /// </summary>
+    [HttpGet("calendar")]
+    public async Task<ActionResult<List<ScheduledInstallationDto>>> GetCalendar(
+        [FromQuery, BindRequired] DateTime from, [FromQuery, BindRequired] DateTime to, CancellationToken cancellationToken) =>
+        Ok(await installations.GetCalendarAsync(from, to, cancellationToken));
 
     /// <summary>Gets one scheduled installation.</summary>
     [HttpGet("{id:int}")]

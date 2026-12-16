@@ -10,6 +10,8 @@ public class ScheduledInstallationConfiguration : IEntityTypeConfiguration<Sched
     public void Configure(EntityTypeBuilder<ScheduledInstallation> builder)
     {
         builder.Property(s => s.Slot).HasMaxLength(30).IsRequired();
+        // The installation list's default order (by date, within the company) and the calendar's window.
+        builder.HasIndex(s => new { s.TenantId, s.Date, s.Id });
         builder.Property(s => s.Notes).HasMaxLength(2000);
         builder.Property(s => s.UpdatedBy).HasMaxLength(256);
         builder.Property(s => s.FloorPlanSketchJson).HasColumnType("jsonb");

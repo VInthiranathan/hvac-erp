@@ -5,7 +5,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { BehaviorSubject } from 'rxjs';
 import { vi } from 'vitest';
 import { PagedResult } from '../../core/models/paging.model';
-import { DataTableCellDirective } from './data-table-cell.directive';
+import { DataTableCellDirective, DataTableSummaryCellDirective } from './data-table-cell.directive';
 import { DataTableComponent, SEARCH_DEBOUNCE_MS } from './data-table.component';
 import { DataTableColumn, DataTableSummary } from './data-table.model';
 import { ListState } from './list-query';
@@ -60,7 +60,7 @@ function makeList() {
 }
 
 @Component({
-  imports: [DataTableComponent, DataTableCellDirective],
+  imports: [DataTableComponent, DataTableCellDirective, DataTableSummaryCellDirective],
   template: `
     <hvac-data-table
       label="test.label"
@@ -76,6 +76,11 @@ function makeList() {
       <ng-template hvacCell="phone" let-row>
         <a class="test-phone" [href]="'tel:' + row.phone">{{ row.phone }}</a>
       </ng-template>
+      @if (customSummary) {
+        <ng-template hvacSummaryCell let-row>
+          <span class="hvac-table__primary">{{ row.name }} <b class="test-flag">!</b></span>
+        </ng-template>
+      }
     </hvac-data-table>
   `,
 })
@@ -85,6 +90,7 @@ class HostComponent {
   query = makeQuery();
   list = makeList();
   opened: Row[] = [];
+  customSummary = false;
 }
 
 const rows = (count: number, from = 1): Row[] =>
@@ -173,6 +179,18 @@ describe('DataTableComponent', () => {
         .querySelector<HTMLAnchorElement>('td.hvac-table__trailing a.test-phone')
         ?.getAttribute('href'),
     ).toBe('tel:02 555');
+  });
+
+  it('renders a summary template in place of the two lines when one is given', () => {
+    setup();
+    host.customSummary = true;
+    show(rows(1));
+    breakpoint.next({ matches: true, breakpoints: {} });
+    fixture.detectChanges();
+
+    expect(text('.hvac-table__primary')).toEqual(['Client 1 !']);
+    expect(el().querySelector('.hvac-table__summary .test-flag')).not.toBeNull();
+    expect(el().querySelector('.hvac-table__secondary')).toBeNull();
   });
 
   it('opens a row on click and on Enter', () => {

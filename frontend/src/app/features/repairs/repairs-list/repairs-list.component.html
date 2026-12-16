@@ -9,81 +9,104 @@
     </div>
   </header>
 
-  @if (loading()) {
-    <div class="hvac-loading">
-      <mat-spinner diameter="32" />
-    </div>
-  } @else if (repairs().length === 0) {
-    <p class="hvac-empty">{{ 'repairs.empty' | transloco }}</p>
-  } @else {
-    <table mat-table [dataSource]="repairs()" class="hvac-table">
-      <ng-container matColumnDef="type">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.type' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair">
-          {{ ('repairs.types.' + repair.type) | transloco }}
-          @if (repair.urgent) {
-            <mat-icon class="repairs__urgent-icon" [matTooltip]="'repairs.urgent' | transloco" inline="true">priority_high</mat-icon>
-          }
-        </td>
-      </ng-container>
+  <hvac-data-table
+    label="repairs.title"
+    searchLabel="repairs.search"
+    emptyText="repairs.empty"
+    [columns]="columns"
+    [summary]="summary"
+    [query]="query"
+    [list]="repairs"
+    (rowClick)="openDetail($event)"
+  >
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'repairs.status' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.status ?? null"
+        (selectionChange)="query.setFilter('status', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (status of statuses; track status) {
+          <mat-option [value]="status">{{ 'repairs.statuses.' + status | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
 
-      <ng-container matColumnDef="client">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.client' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair">{{ repair.clientName }}</td>
-      </ng-container>
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'repairs.type' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.type ?? null"
+        (selectionChange)="query.setFilter('type', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (type of types; track type) {
+          <mat-option [value]="type">{{ 'repairs.types.' + type | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
 
-      <ng-container matColumnDef="brand">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.brand' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair">{{ repair.brand || '-' }}</td>
-      </ng-container>
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'repairs.priority' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.urgent ?? null"
+        (selectionChange)="query.setFilter('urgent', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        <mat-option [value]="true">{{ 'repairs.urgent' | transloco }}</mat-option>
+        <mat-option [value]="false">{{ 'repairs.notUrgent' | transloco }}</mat-option>
+      </mat-select>
+    </mat-form-field>
 
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.status' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair">
-          <mat-chip [class]="'status-chip ' + statusClass(repair)">
-            {{ ('repairs.statuses.' + repair.status) | transloco }}
-          </mat-chip>
-        </td>
-      </ng-container>
+    <ng-template hvacCell="type" let-repair>
+      {{ 'repairs.types.' + repair.type | transloco }}
+      @if (repair.urgent) {
+        <mat-icon
+          class="repairs__urgent-icon"
+          [matTooltip]="'repairs.urgent' | transloco"
+          [attr.aria-label]="'repairs.urgent' | transloco"
+          inline="true"
+          >priority_high</mat-icon
+        >
+      }
+    </ng-template>
 
-      <ng-container matColumnDef="total">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.total' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair">{{ repair.total | number: '1.2-2' }} €</td>
-      </ng-container>
+    <ng-template hvacCell="status" let-repair>
+      <mat-chip [class]="'status-chip ' + statusClass(repair.status)">
+        {{ 'repairs.statuses.' + repair.status | transloco }}
+      </mat-chip>
+    </ng-template>
 
-      <ng-container matColumnDef="insertedAt">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.insertedAt' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair">{{ repair.insertedAt | date: 'dd/MM/yyyy' }}</td>
-      </ng-container>
+    <ng-template hvacCell="total" let-repair>{{ repair.total | number: '1.2-2' }} €</ng-template>
 
-      <!-- Compact layout (narrow screens): client with type, brand and date, then status and total. -->
-      <ng-container matColumnDef="summary">
-        <th mat-header-cell *matHeaderCellDef>{{ 'repairs.client' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair" class="hvac-table__summary">
-          <span class="hvac-table__primary">
-            {{ repair.clientName }}
-            @if (repair.urgent) {
-              <mat-icon class="repairs__urgent-icon" [matTooltip]="'repairs.urgent' | transloco" inline="true">priority_high</mat-icon>
-            }
-          </span>
-          <span class="hvac-table__secondary">
-            {{ ('repairs.types.' + repair.type) | transloco }}{{ repair.brand ? ' · ' + repair.brand : '' }} · {{ repair.insertedAt | date: 'dd/MM/yyyy' }}
-          </span>
-        </td>
-      </ng-container>
+    <ng-template hvacCell="insertedAt" let-repair>
+      {{ repair.insertedAt | date: 'dd/MM/yyyy' }}
+    </ng-template>
 
-      <ng-container matColumnDef="statusAndTotal">
-        <th mat-header-cell *matHeaderCellDef class="hvac-table__trailing">{{ 'repairs.status' | transloco }}</th>
-        <td mat-cell *matCellDef="let repair" class="hvac-table__trailing">
-          <mat-chip [class]="'status-chip ' + statusClass(repair)">
-            {{ ('repairs.statuses.' + repair.status) | transloco }}
-          </mat-chip>
-          <span class="hvac-table__secondary">{{ repair.total | number: '1.2-2' }} €</span>
-        </td>
-      </ng-container>
+    <ng-template hvacCell="statusAndTotal" let-repair>
+      <mat-chip [class]="'status-chip ' + statusClass(repair.status)">
+        {{ 'repairs.statuses.' + repair.status | transloco }}
+      </mat-chip>
+      <span class="hvac-table__secondary">{{ repair.total | number: '1.2-2' }} €</span>
+    </ng-template>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
-      <tr mat-row *matRowDef="let repair; columns: displayedColumns()" (click)="openDetail(repair)"></tr>
-    </table>
-  }
+    <ng-template hvacSummaryCell let-repair>
+      <span class="hvac-table__primary">
+        {{ repair.clientName }}
+        @if (repair.urgent) {
+          <mat-icon
+            class="repairs__urgent-icon"
+            [matTooltip]="'repairs.urgent' | transloco"
+            [attr.aria-label]="'repairs.urgent' | transloco"
+            inline="true"
+            >priority_high</mat-icon
+          >
+        }
+      </span>
+      <span class="hvac-table__secondary">
+        {{ 'repairs.types.' + repair.type | transloco
+        }}{{ repair.brand ? ' · ' + repair.brand : '' }} ·
+        {{ repair.insertedAt | date: 'dd/MM/yyyy' }}
+      </span>
+    </ng-template>
+  </hvac-data-table>
 </div>

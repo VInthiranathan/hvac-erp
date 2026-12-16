@@ -1,4 +1,5 @@
 import { FloorPlanSketch } from './floor-plan-sketch.model';
+import { PageQuery } from './paging.model';
 
 export type RepairType = 'Repair' | 'Revision';
 
@@ -15,6 +16,18 @@ export type RepairStatus =
   | 'Closed'
   | 'AssistanceRequested'
   | 'AssistanceContacted';
+
+/**
+ * A page of repairs: `search` matches the number, the client's name or code, the brand or the
+ * description; sortable by `insertedAt` (the default, newest first), `type`, `client`, `brand`,
+ * `status` and `total`.
+ */
+export interface RepairListQuery extends PageQuery {
+  clientId?: number;
+  status?: RepairStatus;
+  type?: RepairType;
+  urgent?: boolean;
+}
 
 export interface RepairListItem {
   id: number;

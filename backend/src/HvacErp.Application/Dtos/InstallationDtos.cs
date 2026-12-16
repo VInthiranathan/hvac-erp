@@ -1,6 +1,37 @@
 using System.Text.Json;
+using HvacErp.Application.Common;
 
 namespace HvacErp.Application.Dtos;
+
+/// <summary>
+/// A page of scheduled installations. <see cref="PageRequest.Search"/> matches the client's name or code,
+/// or the quote number when the term is a number; sortable by <c>date</c> (default, latest first) and
+/// <c>client</c>.
+/// </summary>
+public class InstallationListQuery : PageRequest
+{
+    /// <summary>Only installations on or after this day.</summary>
+    public DateOnly? From { get; set; }
+
+    /// <summary>Only installations on or before this day.</summary>
+    public DateOnly? To { get; set; }
+
+    /// <summary>Only installations whose work-order PDF exists (true) or does not yet (false).</summary>
+    public bool? HasReportPdf { get; set; }
+}
+
+/// <summary>A scheduled installation as a row of the list: who, when, which crew, whether the work order exists.</summary>
+public record InstallationListItemDto(
+    int Id,
+    int StoreId,
+    int QuoteId,
+    string QuoteNumber,
+    string ClientName,
+    string? City,
+    DateTime Date,
+    string Slot,
+    bool HasReportPdf,
+    List<InstallerSummaryDto> Installers);
 
 /// <summary>Installer id + name on a scheduled installation.</summary>
 public record InstallerSummaryDto(int Id, string Name);

@@ -15,3 +15,13 @@ export class DataTableCellDirective {
   readonly key = input.required<string>({ alias: 'hvacCell' });
   readonly template = inject<TemplateRef<DataTableCellContext>>(TemplateRef);
 }
+
+/**
+ * Renders the stacked summary cell of narrow screens when plain `primary` / `secondary` text is not
+ * enough (an icon, a translated label, a formatted date):
+ * `<ng-template hvacSummaryCell let-row>`, with `hvac-table__primary` / `hvac-table__secondary` lines.
+ */
+@Directive({ selector: 'ng-template[hvacSummaryCell]' })
+export class DataTableSummaryCellDirective {
+  readonly template = inject<TemplateRef<DataTableCellContext>>(TemplateRef);
+}

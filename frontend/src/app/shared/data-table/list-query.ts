@@ -9,16 +9,29 @@ export interface ListSort {
   direction: 'asc' | 'desc';
 }
 
-/** How a filter reads from the URL: a positive whole number (an id) or trimmed text. */
-export type FilterKind = 'int' | 'text';
+/**
+ * How a filter reads from the URL: a positive whole number (an id), trimmed text, a calendar day
+ * (`yyyy-MM-dd`), `true` / `false`, or one of a fixed set of values (a status, a type).
+ */
+export type FilterKind = 'int' | 'text' | 'date' | 'bool' | readonly string[];
 
 /** A list's filters, by name. */
 export type FilterKinds = Record<string, FilterKind>;
 
 /** The values of a list's filters; a filter not set is absent. */
 export type FilterValues<F extends FilterKinds> = {
-  [K in keyof F]?: F[K] extends 'int' ? number : string;
+  [K in keyof F]?: F[K] extends 'int'
+    ? number
+    : F[K] extends 'bool'
+      ? boolean
+      : F[K] extends readonly (infer V extends string)[]
+        ? V
+        : string;
 };
+
+/** A value given to a filter: its own type, or the text a control or the URL holds. */
+export type FilterInput<F extends FilterKinds, K extends keyof F> =
+  FilterValues<F>[K] | string | null | undefined;
 
 /** What a list screen declares about its URL state. */
 export interface ListQueryConfig<F extends FilterKinds> {
@@ -58,16 +71,18 @@ export interface ListQueryControls {
   setSearch(search: string): void;
 }
 
+/** New values for some of a list's filters; empty clears one. */
+export type FilterUpdate<F extends FilterKinds> = { [K in keyof F & string]?: FilterInput<F, K> };
+
 /** A list's state, kept in the route's query parameters so a view can be linked, reloaded and gone back to. */
 export interface ListQuery<F extends FilterKinds> extends ListQueryControls {
   readonly state: Signal<ListState<F>>;
   /** The API request for the current state. */
   readonly request: Signal<PageQuery & FilterValues<F>>;
   /** Sets one filter (empty clears it) and goes back to the first page. */
-  setFilter<K extends keyof F & string>(
-    key: K,
-    value: FilterValues<F>[K] | string | null | undefined,
-  ): void;
+  setFilter<K extends keyof F & string>(key: K, value: FilterInput<F, K>): void;
+  /** Sets several filters in one step (one history entry, one request); the others stay. */
+  setFilters(values: FilterUpdate<F>): void;
 }
 
 /** The page sizes a list offers unless it says otherwise. */
@@ -105,12 +120,42 @@ function parsePositiveInt(value: string | null): number | null {
   return number >= 1 && Number.isSafeInteger(number) ? number : null;
 }
 
+/** A real calendar day written `yyyy-MM-dd`, or null. */
+function parseDay(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return null;
+  }
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? value
+    : null;
+}
+
 function parseFilter(
   kind: FilterKind,
-  value: string | number | null | undefined,
-): number | string | undefined {
+  value: string | number | boolean | null | undefined,
+): number | string | boolean | undefined {
   if (value === null || value === undefined) {
     return undefined;
+  }
+  if (kind === 'bool') {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    const text = String(value).trim();
+    return text === 'true' ? true : text === 'false' ? false : undefined;
+  }
+  if (typeof value === 'boolean') {
+    return undefined;
+  }
+  if (Array.isArray(kind)) {
+    const text = String(value).trim();
+    return kind.includes(text) ? text : undefined;
+  }
+  if (kind === 'date') {
+    return parseDay(String(value).trim()) ?? undefined;
   }
   if (kind === 'int') {
     return typeof value === 'number'
@@ -140,7 +185,7 @@ export function parseListState<F extends FilterKinds>(
 ): ListState<F> {
   const fallback = defaults(config);
   const size = parsePositiveInt(params.get('size'));
-  const filters: Record<string, number | string> = {};
+  const filters: Record<string, number | string | boolean> = {};
   for (const [key, kind] of Object.entries(config.filters ?? {})) {
     const value = parseFilter(kind, params.get(key));
     if (value !== undefined) {
@@ -173,9 +218,10 @@ export function listQueryParams<F extends FilterKinds>(
     sort: isDefaultSort ? null : formatSort(state.sort),
     search: state.search !== '' ? state.search : null,
   };
-  const filters = state.filters as Record<string, number | string | undefined>;
+  const filters = state.filters as Record<string, number | string | boolean | undefined>;
   for (const key of Object.keys(config.filters ?? {})) {
-    params[key] = filters[key] ?? null;
+    const value = filters[key];
+    params[key] = value === undefined ? null : typeof value === 'boolean' ? String(value) : value;
   }
   return params;
 }
@@ -222,6 +268,25 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
     });
   };
 
+  const setFilters = (values: FilterUpdate<F>) => {
+    const filters: Record<string, number | string | boolean | undefined> = { ...state().filters };
+    for (const [key, value] of Object.entries(values)) {
+      const kind = config.filters?.[key];
+      if (!kind) {
+        throw new Error(`'${key}' is not a filter of this list.`);
+      }
+      const parsed = parseFilter(kind, value as string | number | boolean | null | undefined);
+      if (parsed === undefined) {
+        delete filters[key];
+      } else {
+        filters[key] = parsed;
+      }
+    }
+    if (!sameJson(filters, state().filters)) {
+      navigate({ ...state(), filters: filters as FilterValues<F>, page: 1 });
+    }
+  };
+
   return {
     state,
     request,
@@ -240,18 +305,8 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
       }
     },
     setFilter(key, value) {
-      const kind = config.filters?.[key];
-      if (!kind) {
-        throw new Error(`'${key}' is not a filter of this list.`);
-      }
-      const filters: Record<string, number | string | undefined> = { ...state().filters };
-      filters[key] = parseFilter(kind, value);
-      if (filters[key] === undefined) {
-        delete filters[key];
-      }
-      if (!sameJson(filters, state().filters)) {
-        navigate({ ...state(), filters: filters as FilterValues<F>, page: 1 });
-      }
+      setFilters({ [key]: value } as FilterUpdate<F>);
     },
+    setFilters,
   };
 }

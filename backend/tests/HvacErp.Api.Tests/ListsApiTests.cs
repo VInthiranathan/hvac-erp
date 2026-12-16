@@ -1,0 +1,113 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
+using HvacErp.Application.Common;
+using HvacErp.Application.Dtos;
+using HvacErp.Domain.Entities;
+using HvacErp.Domain.Enums;
+using HvacErp.Infrastructure.Persistence;
+
+namespace HvacErp.Api.Tests;
+
+/// <summary>
+/// The quote, repair and installation lists' paging contract over HTTP (query binding, filters, the
+/// 400s), and the installation calendar's bounded window. Seeded in a company of their own.
+/// </summary>
+public class ListsApiTests : IClassFixture<ApiFactory>
+{
+    private const int TenantId = 61;
+    private const int StoreId = 71;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter() } };
+    private static DateTime On(int day) => new(2026, 12, day, 0, 0, 0, DateTimeKind.Utc);
+
+    private readonly ApiFactory _factory;
+
+    public ListsApiTests(ApiFactory factory)
+    {
+        _factory = factory;
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        using var system = db.AsSystem();
+        if (db.Tenants.Any(t => t.Id == TenantId))
+        {
+            return;
+        }
+
+        db.Tenants.Add(new Tenant { Id = TenantId, Name = "Lists" });
+        db.Stores.Add(new Store { Id = StoreId, TenantId = TenantId, Name = "Main" });
+        var client = new Client { TenantId = TenantId, Code = "L1", FullName = "Lista Srl", City = "Bergamo" };
+        db.Clients.Add(client);
+        Quote AddQuote(int number, string status) => db.Quotes.Add(new Quote
+        {
+            TenantId = TenantId, StoreId = StoreId, Client = client, Number = number, Version = 1,
+            CurrentStatus = status, CreatedAt = On(number),
+        }).Entity;
+        AddQuote(1, QuoteStatusCodes.Draft);
+        var second = AddQuote(2, QuoteStatusCodes.Confirmed);
+        var third = AddQuote(3, QuoteStatusCodes.Confirmed);
+        db.Repairs.AddRange(
+            new Repair { TenantId = TenantId, StoreId = StoreId, Client = client, Description = "Leak", Type = RepairType.Repair, Urgent = true },
+            new Repair { TenantId = TenantId, StoreId = StoreId, Client = client, Description = "Yearly check", Type = RepairType.Revision });
+        db.ScheduledInstallations.AddRange(
+            new ScheduledInstallation { TenantId = TenantId, StoreId = StoreId, Quote = second, Date = On(4), ReportPdfPath = "installations/2.pdf" },
+            new ScheduledInstallation { TenantId = TenantId, StoreId = StoreId, Quote = third, Date = On(20) });
+        db.SaveChanges();
+    }
+
+    private HttpClient Caller() => _factory.ClientAs("Warehouse", TenantId, StoreId.ToString());
+
+    [Fact]
+    public async Task Quotes_page_with_their_filters_and_sort()
+    {
+        var page = await Caller().GetFromJsonAsync<PagedResult<QuoteListItemDto>>("/api/quotes?status=Confirmed&sort=number:desc&size=1");
+
+        Assert.Equal((2, 1, 1), (page!.Total, page.Page, page.Size));
+        Assert.Equal(("Lista Srl", 3), (page.Items[0].ClientName, page.Items[0].Number));
+        var newest = await Caller().GetFromJsonAsync<PagedResult<QuoteListItemDto>>("/api/quotes?search=lista");
+        Assert.Equal([3, 2, 1], newest!.Items.Select(q => q.Number));
+    }
+
+    [Fact]
+    public async Task Repairs_page_with_their_filters()
+    {
+        var revisions = await Caller().GetFromJsonAsync<PagedResult<RepairListItemDto>>("/api/repairs?type=Revision", Json);
+        var urgent = await Caller().GetFromJsonAsync<PagedResult<RepairListItemDto>>("/api/repairs?urgent=true&sort=client", Json);
+
+        Assert.Equal(["Yearly check"], revisions!.Items.Select(r => r.Description));
+        Assert.Equal(["Leak"], urgent!.Items.Select(r => r.Description));
+    }
+
+    [Fact]
+    public async Task Installations_page_by_days_and_work_order_and_the_calendar_loads_its_window()
+    {
+        var december = await Caller().GetFromJsonAsync<PagedResult<InstallationListItemDto>>("/api/installations?from=2026-12-01&to=2026-12-10");
+        var missingReport = await Caller().GetFromJsonAsync<PagedResult<InstallationListItemDto>>("/api/installations?hasReportPdf=false");
+        var calendar = await Caller().GetFromJsonAsync<List<ScheduledInstallationDto>>(
+            "/api/installations/calendar?from=2026-12-01T00:00:00&to=2026-12-31T00:00:00");
+
+        Assert.Equal(["2/1"], december!.Items.Select(i => i.QuoteNumber));
+        Assert.True(december.Items[0].HasReportPdf);
+        Assert.Equal(["3/1"], missingReport!.Items.Select(i => i.QuoteNumber));
+        Assert.Equal(["2/1", "3/1"], calendar!.Select(i => i.QuoteNumber));
+    }
+
+    [Theory]
+    [InlineData("/api/quotes?sort=vat", "Sortable fields: client, createdAt, department, finalPrice, number, status.")]
+    [InlineData("/api/repairs?sort=description", "Sortable fields: brand, client, insertedAt, status, total, type.")]
+    [InlineData("/api/repairs?type=Sideways", "'Sideways' is not valid")]
+    [InlineData("/api/installations?sort=slot", "Sortable fields: client, date.")]
+    [InlineData("/api/installations?size=0", "Page size must be between 1 and 100.")]
+    [InlineData("/api/installations?from=yesterday", "'yesterday' is not valid")]
+    [InlineData("/api/installations/calendar?from=2026-12-01T00:00:00", "'to'")]
+    [InlineData("/api/installations/calendar?from=2026-01-01T00:00:00&to=2026-06-01T00:00:00", "at most 93 days")]
+    public async Task A_request_outside_the_contract_is_a_400_saying_why(string url, string reason)
+    {
+        var response = await Caller().GetAsync(url);
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.BadRequest, body);
+        Assert.Contains(reason, body);
+    }
+}

@@ -1,12 +1,23 @@
 import { AmountMode, IncentiveKind } from './lookup.model';
 import { FloorPlanSketch } from './floor-plan-sketch.model';
 import { ErpOrderState } from './erp-export.model';
+import { PageQuery } from './paging.model';
 
 export type QuoteDepartment = 'Store' | 'Field';
 export type VatOption = 'Standard22' | 'Reduced10' | 'Exempt';
 export type ProductRole = 'ExternalUnit' | 'InternalUnit';
 export type DuctSystemType = 'Standard' | 'Airzone';
 export type QuoteStatus = 'Draft' | 'SurveyDone' | 'Recalled' | 'Confirmed';
+
+/**
+ * A page of quotes: `search` matches the number or the client's name or code; sortable by `createdAt`
+ * (the default, newest first), `number`, `client`, `department`, `status` and `finalPrice`.
+ */
+export interface QuoteListQuery extends PageQuery {
+  clientId?: number;
+  status?: QuoteStatus;
+  department?: QuoteDepartment;
+}
 
 export interface QuoteListItem {
   id: number;
@@ -32,7 +43,6 @@ export interface QuoteProduct {
   price: number;
   discountedPrice: number;
 }
-
 
 /**
  * A quote-level incentive. `amount` is the entered amount, or for an invoice discount the

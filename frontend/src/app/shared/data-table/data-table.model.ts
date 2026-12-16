@@ -17,14 +17,17 @@ export interface DataTableColumn<T> {
   layout?: 'wide' | 'compact';
 }
 
-/** The stacked cell a list shows on narrow screens instead of its full columns. */
+/**
+ * The stacked cell a list shows on narrow screens instead of its full columns: two lines of text, or
+ * an `<ng-template hvacSummaryCell let-row>` given to the table, which replaces them.
+ */
 export interface DataTableSummary<T> {
   /** Transloco key of the header. */
   header: string;
   /** The API sort field of the header, usually the one of the primary line. */
   sort?: string;
   /** The first, bold line (a name, a number). */
-  primary: (row: T) => string | null | undefined;
+  primary?: (row: T) => string | null | undefined;
   /** The muted second line (code, city, date…); see `joinDetails`. */
   secondary?: (row: T) => string | null | undefined;
 }

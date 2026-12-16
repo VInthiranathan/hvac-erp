@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  contentChild,
   contentChildren,
   effect,
   input,
@@ -24,7 +25,11 @@ import { MatTableModule } from '@angular/material/table';
 import { TranslocoModule } from '@jsverse/transloco';
 import { debounceTime, map } from 'rxjs';
 import { injectCompactLayout } from '../../core/layout/compact-layout';
-import { DataTableCellContext, DataTableCellDirective } from './data-table-cell.directive';
+import {
+  DataTableCellContext,
+  DataTableCellDirective,
+  DataTableSummaryCellDirective,
+} from './data-table-cell.directive';
 import { DataTableColumn, DataTableSummary } from './data-table.model';
 import { DataTablePaginatorIntl } from './data-table-paginator-intl';
 import { ListQueryControls } from './list-query';
@@ -40,7 +45,8 @@ export const SEARCH_DEBOUNCE_MS = 300;
  * The list grid every list screen uses: server-side paging, sorting and search driven by a
  * {@link ListQueryControls} (kept in the URL), rows from a {@link PagedList}, compact rows on narrow
  * screens, and loading, empty and error states. Filters go in as content marked `hvacTableFilters`;
- * custom cells as `<ng-template hvacCell="key" let-row>`.
+ * custom cells as `<ng-template hvacCell="key" let-row>`, a custom summary cell as
+ * `<ng-template hvacSummaryCell let-row>`.
  */
 @Component({
   selector: 'hvac-data-table',
@@ -91,6 +97,7 @@ export class DataTableComponent<T> {
   protected readonly summaryColumn = SUMMARY_COLUMN;
 
   private readonly cells = contentChildren(DataTableCellDirective);
+  protected readonly summaryCell = contentChild(DataTableSummaryCellDirective);
   protected readonly cellTemplates = computed(() => {
     const templates = new Map<string, TemplateRef<DataTableCellContext>>();
     for (const cell of this.cells()) {

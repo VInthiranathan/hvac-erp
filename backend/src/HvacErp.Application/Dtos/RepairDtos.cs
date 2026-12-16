@@ -1,7 +1,28 @@
 using System.Text.Json;
+using HvacErp.Application.Common;
 using HvacErp.Domain.Enums;
 
 namespace HvacErp.Application.Dtos;
+
+/// <summary>
+/// A page of repairs and revisions. <see cref="PageRequest.Search"/> matches the client's name or code, the
+/// brand or the description, or the repair id when the term is a number; sortable by <c>insertedAt</c>
+/// (default, newest first), <c>type</c>, <c>client</c>, <c>brand</c>, <c>status</c> and <c>total</c>.
+/// </summary>
+public class RepairListQuery : PageRequest
+{
+    /// <summary>Only this client's repairs.</summary>
+    public int? ClientId { get; set; }
+
+    /// <summary>Only repairs in this status (a <see cref="RepairStatusCodes"/> code).</summary>
+    public string? Status { get; set; }
+
+    /// <summary>Only repairs or only revisions.</summary>
+    public RepairType? Type { get; set; }
+
+    /// <summary>Only urgent repairs (true) or only the others (false).</summary>
+    public bool? Urgent { get; set; }
+}
 
 /// <summary>A repair row in the list view.</summary>
 public record RepairListItemDto(

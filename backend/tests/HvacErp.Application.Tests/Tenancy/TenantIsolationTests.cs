@@ -68,8 +68,8 @@ public class TenantIsolationTests
 
         Assert.Equal(["Anna Alfa"], (await new ClientService(_a1).ListAsync(new())).Items.Select(c => c.FullName));
         Assert.Equal(["Bruno Beta"], (await new ClientService(_b).ListAsync(new())).Items.Select(c => c.FullName));
-        Assert.Equal([quoteA.Id], (await Quotes(_a1).GetListAsync()).Select(q => q.Id));
-        Assert.Equal([quoteB.Id], (await Quotes(_b).GetListAsync()).Select(q => q.Id));
+        Assert.Equal([quoteA.Id], (await Quotes(_a1).ListAsync(new())).Items.Select(q => q.Id));
+        Assert.Equal([quoteB.Id], (await Quotes(_b).ListAsync(new())).Items.Select(q => q.Id));
         Assert.Equal([_productA.Id], (await new LookupService(_a1).GetProductsAsync()).Select(p => p.Id));
     }
 
@@ -114,14 +114,14 @@ public class TenantIsolationTests
         var inStore1 = await Quotes(_a1).CreateAsync(QuoteRequest(_clientA, _productA));
         var inStore2 = await Quotes(_a2).CreateAsync(QuoteRequest(_clientA, _productA));
 
-        Assert.Equal([inStore1.Id], (await Quotes(_a1).GetListAsync()).Select(q => q.Id));
-        Assert.Equal([inStore2.Id], (await Quotes(_a2).GetListAsync()).Select(q => q.Id));
+        Assert.Equal([inStore1.Id], (await Quotes(_a1).ListAsync(new())).Items.Select(q => q.Id));
+        Assert.Equal([inStore2.Id], (await Quotes(_a2).ListAsync(new())).Items.Select(q => q.Id));
         await Assert.ThrowsAsync<NotFoundException>(() => Quotes(_a2).GetByIdAsync(inStore1.Id));
         Assert.Single((await new ClientService(_a2).ListAsync(new())).Items);
 
         // Someone who works in both stores sees both.
         var both = Open(FixedTenantContext.For(TenantA, [1, 2]));
-        Assert.Equal(2, (await Quotes(both).GetListAsync()).Count);
+        Assert.Equal(2, (await Quotes(both).ListAsync(new())).Total);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class TenantIsolationTests
 
         var chosen = Open(FixedTenantContext.For(TenantA, [1, 2], activeStoreId: 2));
         var quote = await Quotes(chosen).CreateAsync(QuoteRequest(_clientA, _productA));
-        Assert.Equal([quote.Id], (await Quotes(_a2).GetListAsync()).Select(q => q.Id));
+        Assert.Equal([quote.Id], (await Quotes(_a2).ListAsync(new())).Items.Select(q => q.Id));
     }
 
     [Fact]
