@@ -9,8 +9,9 @@ using HvacErp.Infrastructure.Persistence;
 namespace HvacErp.Infrastructure.Erp;
 
 /// <summary>
-/// Sends due ERP exports every <c>Erp:PollSeconds</c>. Idle (one cheap check) while the integration
-/// is off; failures are recorded on the export rows, never crash the API.
+/// Sends due ERP exports every <c>Erp:PollSeconds</c>, then reads back the status of sent orders
+/// that are due for it (every <c>Erp:StatusPollMinutes</c> per order). Idle (one cheap check) while
+/// the integration is off; failures are recorded on the export rows, never crash the API.
 /// </summary>
 public sealed class ErpExportWorker(
     IServiceScopeFactory scopes,
@@ -34,6 +35,15 @@ public sealed class ErpExportWorker(
                     if (sent > 0)
                     {
                         logger.LogInformation("Processed {Count} ERP order export(s)", sent);
+                    }
+
+                    var settings = options.CurrentValue;
+                    if (settings.StatusPollMinutes > 0)
+                    {
+                        await exports.RefreshStatusesAsync(
+                            TimeSpan.FromMinutes(settings.StatusPollMinutes),
+                            TimeSpan.FromDays(Math.Max(1, settings.StatusPollDays)),
+                            cancellationToken: stoppingToken);
                     }
                 }
             }

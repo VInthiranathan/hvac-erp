@@ -11,6 +11,32 @@ public interface IErpConnector
 
     /// <summary>Sends one order. Must be safe to repeat for the same <see cref="ErpOrder.ExternalReference"/>.</summary>
     Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads where an order the ERP accepted stands, by the order number it returned: its state in
+    /// <see cref="HvacErp.Domain.Entities.ErpOrderStates"/> terms and, once invoiced, the invoice number.
+    /// Read-only on the ERP side.
+    /// </summary>
+    Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Where an order stands in the ERP.</summary>
+/// <param name="State">One of <see cref="HvacErp.Domain.Entities.ErpOrderStates"/>.</param>
+/// <param name="Label">The ERP's own wording for the state, if it has one worth showing.</param>
+/// <param name="InvoiceNumber">The ERP's invoice number, once invoiced.</param>
+public sealed record ErpOrderStatus(string State, string? Label, string? InvoiceNumber);
+
+/// <summary>Outcome of a status read: the status, or why it could not be read.</summary>
+public sealed record ErpStatusResult(ErpOrderStatus? Status, string? Error)
+{
+    /// <summary>True when <see cref="Status"/> was read.</summary>
+    public bool Success => Status is not null;
+
+    /// <summary>The ERP answered with the order's status.</summary>
+    public static ErpStatusResult Found(ErpOrderStatus status) => new(status, null);
+
+    /// <summary>The status could not be read (ERP unreachable, order unknown, unexpected answer).</summary>
+    public static ErpStatusResult Unavailable(string error) => new(null, error);
 }
 
 /// <summary>

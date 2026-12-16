@@ -88,6 +88,16 @@ public class QuotesController(
         Ok(await erp.SendNowAsync(id, cancellationToken));
 
     /// <summary>
+    /// Asks the ERP where the quote's order stands now (state, invoice number; the worker also does
+    /// it on a schedule) and returns the export. 400 when the order is not in the ERP or the ERP does
+    /// not answer, 409 while the export is being sent or read.
+    /// </summary>
+    [HttpPost("{id:int}/erp-export/status")]
+    [Authorize(Policy = Policies.SalesOrAdmin)]
+    public async Task<ActionResult<ErpExportDto>> RefreshErpStatus(int id, CancellationToken cancellationToken) =>
+        Ok(await erp.RefreshStatusAsync(id, cancellationToken));
+
+    /// <summary>
     /// Flips the customer's acceptance of an incentive that needs it (e.g. an invoice discount);
     /// allowed even on a confirmed quote. 404 when the quote does not carry the scheme, 400 when the
     /// scheme needs no confirmation.

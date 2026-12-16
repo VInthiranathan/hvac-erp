@@ -21,6 +21,14 @@ public class ErpOrderExportConfiguration : IEntityTypeConfiguration<ErpOrderExpo
         builder.Property(e => e.LastError).HasMaxLength(2000);
         builder.Property(e => e.PayloadJson).HasColumnType("jsonb").IsRequired();
         builder.ToTable(t => t.HasCheckConstraint("ck_erp_order_exports_status", "status IN ('Pending', 'Sent', 'Failed')"));
+        // The status poll: sent orders, least recently checked first.
+        builder.HasIndex(e => new { e.Status, e.ErpCheckedAt });
+        builder.Property(e => e.ErpState).HasMaxLength(20);
+        builder.Property(e => e.ErpStateLabel).HasMaxLength(100);
+        builder.Property(e => e.InvoiceNumber).HasMaxLength(50);
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_erp_order_exports_erp_state",
+            $"erp_state IS NULL OR erp_state IN ({string.Join(", ", ErpOrderStates.All.Select(s => $"'{s}'"))})"));
 
         builder.HasOne(e => e.Quote)
             .WithMany()
@@ -39,5 +47,7 @@ public class MockErpOrderConfiguration : IEntityTypeConfiguration<MockErpOrder>
         builder.Property(o => o.ExternalReference).HasMaxLength(100).IsRequired();
         builder.Property(o => o.CustomerName).HasMaxLength(200).IsRequired();
         builder.Property(o => o.PayloadJson).HasColumnType("jsonb").IsRequired();
+        builder.Property(o => o.Status).HasMaxLength(20).IsRequired();
+        builder.Property(o => o.InvoiceNumber).HasMaxLength(30);
     }
 }

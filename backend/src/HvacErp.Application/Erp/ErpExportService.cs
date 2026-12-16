@@ -8,7 +8,20 @@ using HvacErp.Domain.Enums;
 
 namespace HvacErp.Application.Erp;
 
-/// <summary>Status of a quote's ERP export.</summary>
+/// <summary>Status of a quote's ERP export and, once sent, of its order in the ERP.</summary>
+/// <param name="QuoteId">The quote.</param>
+/// <param name="Status">One of <see cref="ErpExportStatuses"/>.</param>
+/// <param name="Connector">The connector it goes through.</param>
+/// <param name="Attempts">Pushes tried.</param>
+/// <param name="ErpOrderNumber">The ERP's order number, once sent.</param>
+/// <param name="LastError">Why the last push did not go through.</param>
+/// <param name="CreatedAt">When it was queued.</param>
+/// <param name="SentAt">When the ERP accepted it.</param>
+/// <param name="NextAttemptAt">When the worker tries again (pending only).</param>
+/// <param name="ErpState">Where the order stands in the ERP (<see cref="ErpOrderStates"/>), once read back.</param>
+/// <param name="ErpStateLabel">The ERP's own wording for that state.</param>
+/// <param name="InvoiceNumber">The ERP's invoice number, once invoiced.</param>
+/// <param name="ErpStateChangedAt">When the state or invoice number last changed.</param>
 public sealed record ErpExportDto(
     int QuoteId,
     string Status,
@@ -18,7 +31,11 @@ public sealed record ErpExportDto(
     string? LastError,
     DateTime CreatedAt,
     DateTime? SentAt,
-    DateTime? NextAttemptAt);
+    DateTime? NextAttemptAt,
+    string? ErpState,
+    string? ErpStateLabel,
+    string? InvoiceNumber,
+    DateTime? ErpStateChangedAt);
 
 /// <summary>One export in the admin list.</summary>
 /// <param name="QuoteId">The quote sent (or to be sent).</param>
@@ -31,6 +48,8 @@ public sealed record ErpExportDto(
 /// <param name="CreatedAt">When it was queued.</param>
 /// <param name="SentAt">When the ERP accepted it.</param>
 /// <param name="NextAttemptAt">When the worker tries again (pending only).</param>
+/// <param name="ErpState">Where the order stands in the ERP (<see cref="ErpOrderStates"/>), once read back.</param>
+/// <param name="InvoiceNumber">The ERP's invoice number, once invoiced.</param>
 public sealed record ErpExportListItemDto(
     int QuoteId,
     string QuoteNumber,
@@ -41,7 +60,9 @@ public sealed record ErpExportListItemDto(
     string? LastError,
     DateTime CreatedAt,
     DateTime? SentAt,
-    DateTime? NextAttemptAt);
+    DateTime? NextAttemptAt,
+    string? ErpState,
+    string? InvoiceNumber);
 
 /// <summary>The exports of the caller's stores, for an Admin.</summary>
 /// <param name="Enabled">Whether an ERP connection is configured; when off nothing is sent or queued.</param>
@@ -96,6 +117,21 @@ public interface IErpExportService
     Task<int> ProcessDueAsync(int batchSize = 20, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads back where up to <paramref name="batchSize"/> sent orders stand in the ERP (state,
+    /// invoice number): orders sent within <paramref name="window"/>, not invoiced or cancelled yet,
+    /// never read or last read at least <paramref name="every"/> ago, the longest waiting first. Each
+    /// is claimed like a push. Stops at the first read that fails (the ERP is likely down; the rest
+    /// waits for the next run). Returns how many orders were asked about.
+    /// </summary>
+    Task<int> RefreshStatusesAsync(TimeSpan every, TimeSpan window, int batchSize = 20, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads where the quote's order stands in the ERP now and returns the export. 400 when the
+    /// order is not in the ERP or the ERP does not answer, 409 while another sender holds the export.
+    /// </summary>
+    Task<ErpExportDto> RefreshStatusAsync(int quoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The exports of the caller's stores in <paramref name="status"/> (every state when null), most
     /// recently queued first, with the count per state. Admin only.
     /// </summary>
@@ -125,6 +161,9 @@ public class ErpExportService(
     public const int ListLimit = 200;
 
     private const string ReviewOperation = "review the exports to the ERP";
+    private const string NotInErpMessage = "This quote's order is not in the ERP yet.";
+    private const int ErpStateLabelMaxLength = 100;
+    private const int InvoiceNumberMaxLength = 50;
 
     public bool Enabled => connectors.Current is not null;
 
@@ -208,6 +247,56 @@ public class ErpExportService(
         return attempted;
     }
 
+    public async Task<int> RefreshStatusesAsync(
+        TimeSpan every, TimeSpan window, int batchSize = 20, CancellationToken cancellationToken = default)
+    {
+        var asked = 0;
+        while (asked < batchSize)
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            await using var claim = await claims.NextStatusDueAsync(now - every, now - window, cancellationToken);
+            if (claim is null)
+            {
+                break;
+            }
+
+            var result = await ReadStatusAsync(claim.Export, cancellationToken);
+            await claim.CompleteAsync(cancellationToken);
+            asked++;
+            if (!result.Success)
+            {
+                break;
+            }
+        }
+
+        return asked;
+    }
+
+    public async Task<ErpExportDto> RefreshStatusAsync(int quoteId, CancellationToken cancellationToken = default)
+    {
+        currentUser.EnsureInRole("ask the ERP about an order", UserRole.Sales, UserRole.Admin);
+
+        await using var claim = await claims.ForQuoteAsync(quoteId, cancellationToken);
+        if (claim is null)
+        {
+            throw await context.ErpOrderExports.AnyAsync(e => e.QuoteId == quoteId, cancellationToken)
+                ? new ConflictException("The ERP is being contacted about this quote right now. Check again in a moment.")
+                : new BusinessRuleException(NotInErpMessage);
+        }
+
+        var export = claim.Export;
+        if (export.Status != ErpExportStatuses.Sent || export.ErpOrderNumber is null)
+        {
+            throw new BusinessRuleException(NotInErpMessage);
+        }
+
+        var result = await ReadStatusAsync(export, cancellationToken);
+        await claim.CompleteAsync(cancellationToken);
+        return result.Success
+            ? ToDto(export)
+            : throw new BusinessRuleException($"The ERP did not say where the order stands: {result.Error}");
+    }
+
     public async Task<ErpExportListDto> GetListAsync(string? status, CancellationToken cancellationToken = default)
     {
         currentUser.EnsureInRole(ReviewOperation, UserRole.Admin);
@@ -244,6 +333,8 @@ public class ErpExportService(
                 e.CreatedAt,
                 e.SentAt,
                 e.NextAttemptAt,
+                e.ErpState,
+                e.InvoiceNumber,
             })
             .ToListAsync(cancellationToken);
 
@@ -258,7 +349,9 @@ public class ErpExportService(
                 r.LastError,
                 r.CreatedAt,
                 r.SentAt,
-                r.NextAttemptAt))
+                r.NextAttemptAt,
+                r.ErpState,
+                r.InvoiceNumber))
             .ToList();
 
         return new ErpExportListDto(
@@ -360,6 +453,67 @@ public class ErpExportService(
     }
 
     /// <summary>
+    /// Asks the ERP where the export's order stands and records the answer; a failed read only moves
+    /// <see cref="ErpOrderExport.ErpCheckedAt"/>, so the order waits for the next round.
+    /// </summary>
+    private async Task<ErpStatusResult> ReadStatusAsync(ErpOrderExport export, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        export.ErpCheckedAt = now;
+
+        var connector = connectors.ByName(export.Connector);
+        ErpStatusResult result;
+        if (connector is null)
+        {
+            result = ErpStatusResult.Unavailable($"Connector '{export.Connector}' is not configured.");
+        }
+        else
+        {
+            try
+            {
+                result = await connector.GetOrderStatusAsync(export.ErpOrderNumber!, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = ErpStatusResult.Unavailable(ex.Message);
+            }
+        }
+
+        if (result.Status is { } status && !ErpOrderStates.All.Contains(status.State))
+        {
+            result = ErpStatusResult.Unavailable($"Unknown order state '{status.State}'.");
+        }
+
+        if (result.Status is not { } read)
+        {
+            // Ids only, as for failed pushes; the reason shows when someone checks the quote by hand.
+            logger.LogWarning(
+                "Could not read the ERP status of export {ExportId} of quote {QuoteId}", export.Id, export.QuoteId);
+            return result;
+        }
+
+        var label = Truncate(read.Label, ErpStateLabelMaxLength);
+        var invoiceNumber = Truncate(read.InvoiceNumber, InvoiceNumberMaxLength);
+        if (read.State != export.ErpState || label != export.ErpStateLabel || invoiceNumber != export.InvoiceNumber)
+        {
+            export.ErpState = read.State;
+            export.ErpStateLabel = label;
+            export.InvoiceNumber = invoiceNumber;
+            export.ErpStateChangedAt = now;
+            logger.LogInformation(
+                "ERP order of quote {QuoteId} is now {ErpState}", export.QuoteId, read.State);
+        }
+
+        return result;
+    }
+
+    private static string? Truncate(string? value, int length)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length <= length ? trimmed : trimmed[..length];
+    }
+
+    /// <summary>
     /// Saves a new export for a quote that has none, before anything is pushed. Two sends racing to
     /// create it meet at the unique index on the quote: the one that loses goes on with the winner's row.
     /// </summary>
@@ -407,5 +561,6 @@ public class ErpExportService(
     }
 
     private static ErpExportDto ToDto(ErpOrderExport e) => new(
-        e.QuoteId, e.Status, e.Connector, e.Attempts, e.ErpOrderNumber, e.LastError, e.CreatedAt, e.SentAt, e.NextAttemptAt);
+        e.QuoteId, e.Status, e.Connector, e.Attempts, e.ErpOrderNumber, e.LastError, e.CreatedAt, e.SentAt, e.NextAttemptAt,
+        e.ErpState, e.ErpStateLabel, e.InvoiceNumber, e.ErpStateChangedAt);
 }

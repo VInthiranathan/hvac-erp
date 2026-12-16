@@ -36,6 +36,52 @@ public class ErpOrderExport : IStoreOwned
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? SentAt { get; set; }
+
+    /// <summary>
+    /// Where the order stands in the ERP, one of <see cref="ErpOrderStates"/>, as last read back from
+    /// it; null until the first read after the order was sent.
+    /// </summary>
+    public string? ErpState { get; set; }
+
+    /// <summary>The ERP's own wording for <see cref="ErpState"/> (e.g. its status code), shown as is.</summary>
+    public string? ErpStateLabel { get; set; }
+
+    /// <summary>The ERP's invoice number, once it has invoiced the order.</summary>
+    public string? InvoiceNumber { get; set; }
+
+    /// <summary>When the state or invoice number last changed, as seen by this application.</summary>
+    public DateTime? ErpStateChangedAt { get; set; }
+
+    /// <summary>When the ERP was last asked about the order (answered or not); paces the status poll.</summary>
+    public DateTime? ErpCheckedAt { get; set; }
+}
+
+/// <summary>
+/// Where an order stands in the ERP, in the ERP-neutral terms connectors translate to. Every ERP has
+/// its own states; a connector maps them onto these and keeps the ERP's wording as a label.
+/// </summary>
+public static class ErpOrderStates
+{
+    /// <summary>Registered, not yet worked on.</summary>
+    public const string Open = "Open";
+
+    /// <summary>Being worked on (materials ordered, installation planned…).</summary>
+    public const string InProgress = "InProgress";
+
+    /// <summary>Fulfilled (delivered / installed), not invoiced yet.</summary>
+    public const string Fulfilled = "Fulfilled";
+
+    /// <summary>Invoiced; the invoice number is known. Final.</summary>
+    public const string Invoiced = "Invoiced";
+
+    /// <summary>Cancelled in the ERP. Final.</summary>
+    public const string Cancelled = "Cancelled";
+
+    /// <summary>Every state, in their usual order.</summary>
+    public static readonly IReadOnlyList<string> All = [Open, InProgress, Fulfilled, Invoiced, Cancelled];
+
+    /// <summary>True for a state the order does not leave, so it is no longer read back.</summary>
+    public static bool IsFinal(string? state) => state is Invoiced or Cancelled;
 }
 
 /// <summary>States of an <see cref="ErpOrderExport"/>.</summary>

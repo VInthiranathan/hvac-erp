@@ -270,6 +270,110 @@ public class ErpExportServiceTests
         await Assert.ThrowsAsync<ForbiddenException>(() => service.RetryAsync([1]));
     }
 
+    private static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan Window = TimeSpan.FromDays(180);
+
+    private static ErpStatusResult Found(string state, string? label = null, string? invoice = null) =>
+        ErpStatusResult.Found(new ErpOrderStatus(state, label, invoice));
+
+    [Fact]
+    public async Task A_sent_order_is_read_back_on_schedule_until_it_is_invoiced()
+    {
+        var quoteId = await CreateQuoteAsync(confirm: true);
+        Assert.Equal(0, await _erp.RefreshStatusesAsync(Every, Window)); // queued, not in the ERP yet
+        await _erp.ProcessDueAsync();
+
+        // Read at once after the push, then not again until a poll interval has passed.
+        Assert.Equal(1, await _erp.RefreshStatusesAsync(Every, Window));
+        var opened = (await _erp.GetAsync(quoteId))!;
+        Assert.Equal((ErpOrderStates.Open, "10 Registered", (string?)null), (opened.ErpState, opened.ErpStateLabel, opened.InvoiceNumber));
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, opened.ErpStateChangedAt);
+        Assert.Equal(0, await _erp.RefreshStatusesAsync(Every, Window));
+
+        _clock.Advance(Every);
+        Assert.Equal(1, await _erp.RefreshStatusesAsync(Every, Window)); // still open: nothing changes
+        Assert.Equal(opened.ErpStateChangedAt, (await _erp.GetAsync(quoteId))!.ErpStateChangedAt);
+
+        _clock.Advance(Every);
+        _connector.Statuses.Enqueue(Found(ErpOrderStates.Invoiced, "  40 Invoiced ", "FT-2026-000001"));
+        await _erp.RefreshStatusesAsync(Every, Window);
+        var invoiced = (await _erp.GetAsync(quoteId))!;
+        Assert.Equal((ErpOrderStates.Invoiced, "40 Invoiced", "FT-2026-000001"), (invoiced.ErpState, invoiced.ErpStateLabel, invoiced.InvoiceNumber));
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, invoiced.ErpStateChangedAt);
+        Assert.Equal(["ERP-1", "ERP-1", "ERP-1"], _connector.StatusReads);
+
+        // Final: never asked again. The admin list shows it too.
+        _clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(0, await _erp.RefreshStatusesAsync(Every, Window));
+        var row = Assert.Single((await AsAdmin().GetListAsync(null)).Items);
+        Assert.Equal((ErpOrderStates.Invoiced, "FT-2026-000001"), (row.ErpState, row.InvoiceNumber));
+    }
+
+    [Fact]
+    public async Task A_failed_read_ends_the_round_keeps_the_known_state_and_logs_ids_only()
+    {
+        var first = await CreateQuoteAsync(confirm: true);
+        var second = await CreateQuoteAsync(confirm: true);
+        await _erp.ProcessDueAsync();
+        _log.Entries.Clear();
+        _connector.Statuses.Enqueue(ErpStatusResult.Unavailable("ERP answered 500 for customer Mario Rossi"));
+
+        Assert.Equal(1, await _erp.RefreshStatusesAsync(Every, Window));
+        var failed = await _db.ErpOrderExports.AsNoTracking().SingleAsync(e => e.QuoteId == first);
+        Assert.Equal(((string?)null, _clock.GetUtcNow().UtcDateTime), (failed.ErpState, failed.ErpCheckedAt));
+        var (level, message) = Assert.Single(_log.Entries);
+        Assert.Equal(LogLevel.Warning, level);
+        Assert.Contains($"quote {first}", message);
+        Assert.DoesNotContain("Rossi", message);
+
+        // The next round goes on with the other order; the failed one waits for the next interval.
+        _connector.Statuses.Enqueue(Found(ErpOrderStates.InProgress));
+        Assert.Equal(1, await _erp.RefreshStatusesAsync(Every, Window));
+        Assert.Equal(ErpOrderStates.InProgress, (await _erp.GetAsync(second))!.ErpState);
+
+        // A state the connector should not have produced counts as a failed read, not a bad row.
+        _clock.Advance(Every);
+        _connector.Statuses.Enqueue(Found("Shipped"));
+        await _erp.RefreshStatusesAsync(Every, Window);
+        Assert.Null((await _erp.GetAsync(first))!.ErpState);
+    }
+
+    [Fact]
+    public async Task Orders_sent_longer_ago_than_the_window_are_no_longer_read()
+    {
+        await CreateQuoteAsync(confirm: true);
+        await _erp.ProcessDueAsync();
+
+        _clock.Advance(Window + TimeSpan.FromMinutes(1));
+
+        Assert.Equal(0, await _erp.RefreshStatusesAsync(Every, Window));
+        Assert.Empty(_connector.StatusReads);
+    }
+
+    [Fact]
+    public async Task Checking_a_quote_by_hand_reads_the_erp_now()
+    {
+        var draft = await CreateQuoteAsync(confirm: false);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _erp.RefreshStatusAsync(draft)); // no export
+        var quoteId = await CreateQuoteAsync(confirm: true);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _erp.RefreshStatusAsync(quoteId)); // queued, not sent
+        await _erp.ProcessDueAsync();
+        await _erp.RefreshStatusesAsync(Every, Window); // just read: a manual check still asks
+
+        _connector.Statuses.Enqueue(Found(ErpOrderStates.Fulfilled, "30 Delivered"));
+        var checkedNow = await _erp.RefreshStatusAsync(quoteId);
+        Assert.Equal((ErpOrderStates.Fulfilled, "30 Delivered"), (checkedNow.ErpState, checkedNow.ErpStateLabel));
+
+        _connector.Statuses.Enqueue(ErpStatusResult.Unavailable("ERP answered 404 Not Found"));
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => _erp.RefreshStatusAsync(quoteId));
+        Assert.Contains("404", error.Message);
+        Assert.Equal(ErpOrderStates.Fulfilled, (await _erp.GetAsync(quoteId))!.ErpState);
+
+        var asWarehouse = new ErpExportService(_db, new ErpExportClaims(_db), _resolver,
+            new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock, _log);
+        await Assert.ThrowsAsync<ForbiddenException>(() => asWarehouse.RefreshStatusAsync(quoteId));
+    }
+
     private ErpExportService AsAdmin() =>
         new(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("admin@example.com", "u3", UserRole.Admin), _clock, _log);
 
@@ -283,8 +387,19 @@ public class ErpExportServiceTests
     {
         private int _number;
         public Queue<ErpPushResult> Results { get; } = new();
+        public Queue<ErpStatusResult> Statuses { get; } = new();
+        public List<string> StatusReads { get; } = [];
         public bool Throw { get; set; }
         public string Name => "Fake";
+
+        /// <summary>The next queued answer; an open order when none is queued.</summary>
+        public Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default)
+        {
+            StatusReads.Add(erpOrderNumber);
+            return Task.FromResult(Statuses.TryDequeue(out var result)
+                ? result
+                : ErpStatusResult.Found(new ErpOrderStatus(ErpOrderStates.Open, "10 Registered", null)));
+        }
 
         public Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default)
         {

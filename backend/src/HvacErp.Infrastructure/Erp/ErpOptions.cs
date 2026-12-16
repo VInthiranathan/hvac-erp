@@ -25,6 +25,18 @@ public sealed class ErpOptions
 
     /// <summary>How often the background worker looks for due exports, in seconds.</summary>
     public int PollSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// How often the status of each order the ERP accepted is read back (state, invoice number), in
+    /// minutes; 0 turns the status poll off (an ERP that cannot be asked).
+    /// </summary>
+    public int StatusPollMinutes { get; set; } = 15;
+
+    /// <summary>
+    /// For how many days after it was sent an order's status is still read back, unless it is
+    /// invoiced or cancelled before.
+    /// </summary>
+    public int StatusPollDays { get; set; } = 180;
 }
 
 /// <summary>The mock ERP hosted by the API for development and demos (<c>MockErp</c> section).</summary>
@@ -41,4 +53,11 @@ public sealed class MockErpOptions
 
     /// <summary>Share of order pushes answered with 503, to exercise the retry path (0–1).</summary>
     public double FailureRate { get; set; }
+
+    /// <summary>
+    /// Moves an order one state on (open → in progress → fulfilled → invoiced) when its status is
+    /// read this many minutes after its last change, so demos progress on their own; 0 leaves that
+    /// to the page's buttons.
+    /// </summary>
+    public int AdvanceMinutes { get; set; }
 }

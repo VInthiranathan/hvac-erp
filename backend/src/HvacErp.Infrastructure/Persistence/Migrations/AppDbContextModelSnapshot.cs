@@ -373,10 +373,33 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("ErpCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erp_checked_at");
+
                     b.Property<string>("ErpOrderNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("erp_order_number");
+
+                    b.Property<string>("ErpState")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("erp_state");
+
+                    b.Property<DateTime?>("ErpStateChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erp_state_changed_at");
+
+                    b.Property<string>("ErpStateLabel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("erp_state_label");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("invoice_number");
 
                     b.Property<string>("LastError")
                         .HasMaxLength(2000)
@@ -421,6 +444,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_erp_order_exports_quote_id");
 
+                    b.HasIndex("Status", "ErpCheckedAt")
+                        .HasDatabaseName("ix_erp_order_exports_status_erp_checked_at");
+
                     b.HasIndex("Status", "NextAttemptAt")
                         .HasDatabaseName("ix_erp_order_exports_status_next_attempt_at");
 
@@ -429,6 +455,8 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     b.ToTable("erp_order_exports", null, t =>
                         {
+                            t.HasCheckConstraint("ck_erp_order_exports_erp_state", "erp_state IS NULL OR erp_state IN ('Open', 'InProgress', 'Fulfilled', 'Invoiced', 'Cancelled')");
+
                             t.HasCheckConstraint("ck_erp_order_exports_status", "status IN ('Pending', 'Sent', 'Failed')");
                         });
                 });
@@ -2346,6 +2374,11 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("final_price");
 
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("invoice_number");
+
                     b.Property<int>("LineCount")
                         .HasColumnType("integer")
                         .HasColumnName("line_count");
@@ -2364,6 +2397,16 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
 
                     b.HasKey("Id")
                         .HasName("pk_mock_erp_orders");

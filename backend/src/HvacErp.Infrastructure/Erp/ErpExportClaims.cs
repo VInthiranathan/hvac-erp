@@ -8,13 +8,14 @@ namespace HvacErp.Infrastructure.Erp;
 
 /// <summary>
 /// Default <see cref="IErpExportClaims"/>: one transaction per claim, holding a row lock taken with
-/// <c>FOR UPDATE SKIP LOCKED</c> while the order is pushed. Two API instances therefore never push the
-/// same export, and the second one moves on to the next row instead of waiting. If the process dies
-/// mid-push the transaction rolls back and the row is due again — the order may then reach the ERP a
-/// second time, which the ERP deduplicates by its external reference.
+/// <c>FOR UPDATE SKIP LOCKED</c> while the order is pushed or its status read back. Two API
+/// instances therefore never push the same export, and the second one moves on to the next row
+/// instead of waiting. If the process dies mid-push the transaction rolls back and the row is due
+/// again — the order may then reach the ERP a second time, which the ERP deduplicates by its
+/// external reference.
 /// </summary>
 /// <remarks>
-/// The lock lasts one push (bounded by <c>Erp:TimeoutSeconds</c>), so a claim keeps one connection
+/// The lock lasts one ERP call (bounded by <c>Erp:TimeoutSeconds</c>), so a claim keeps one connection
 /// in a transaction for that long. The in-memory provider used in tests has neither transactions nor
 /// raw SQL: there the claim is a plain read.
 /// </remarks>
@@ -30,6 +31,27 @@ public sealed class ErpExportClaims(AppDbContext context) : IErpExportClaims
             SELECT id AS "Value" FROM erp_order_exports
             WHERE status = {ErpExportStatuses.Pending} AND (next_attempt_at IS NULL OR next_attempt_at <= {now})
             ORDER BY coalesce(next_attempt_at, created_at), id
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED
+            """,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IErpExportClaim?> NextStatusDueAsync(DateTime checkedBefore, DateTime sentSince, CancellationToken cancellationToken = default) =>
+        ClaimAsync(
+            due => due.Where(e => e.Status == ErpExportStatuses.Sent && e.ErpOrderNumber != null
+                    && (e.ErpState == null || (e.ErpState != ErpOrderStates.Invoiced && e.ErpState != ErpOrderStates.Cancelled))
+                    && e.SentAt >= sentSince
+                    && (e.ErpCheckedAt == null || e.ErpCheckedAt <= checkedBefore))
+                .OrderBy(e => e.ErpCheckedAt != null).ThenBy(e => e.ErpCheckedAt).ThenBy(e => e.Id),
+            // Mirrors the LINQ above: never-checked orders first, then the longest unchecked.
+            $"""
+            SELECT id AS "Value" FROM erp_order_exports
+            WHERE status = {ErpExportStatuses.Sent} AND erp_order_number IS NOT NULL
+              AND (erp_state IS NULL OR erp_state NOT IN ({ErpOrderStates.Invoiced}, {ErpOrderStates.Cancelled}))
+              AND sent_at >= {sentSince}
+              AND (erp_checked_at IS NULL OR erp_checked_at <= {checkedBefore})
+            ORDER BY erp_checked_at NULLS FIRST, id
             LIMIT 1
             FOR UPDATE SKIP LOCKED
             """,

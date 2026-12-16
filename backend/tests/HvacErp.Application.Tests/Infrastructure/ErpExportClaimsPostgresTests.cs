@@ -131,6 +131,67 @@ public class ErpExportClaimsPostgresTests
         }
     }
 
+    [Fact]
+    public async Task Two_instances_share_the_status_reads_and_skip_final_or_old_orders()
+    {
+        if (Server is null) return;
+
+        var database = await CreateDatabaseWithDueExportsAsync();
+        var connector = new RecordingConnector(holdFirstPushForASecondOne: true);
+        try
+        {
+            // Every order sent; 1 is invoiced and 2 was sent long ago (both never read again);
+            // 3 was read a minute ago (not due); 4 was read an hour ago (due, after never-read ones).
+            await using (var setup = Open(database))
+            {
+                await setup.Database.ExecuteSqlRawAsync("""
+                    UPDATE erp_order_exports e SET status = 'Sent', attempts = 1, sent_at = now() - interval '1 day',
+                        erp_order_number = 'ERP-' || q.number
+                    FROM quotes q WHERE q.id = e.quote_id;
+                    UPDATE erp_order_exports e SET erp_state = 'Invoiced', invoice_number = 'FT-1'
+                    FROM quotes q WHERE q.id = e.quote_id AND q.number = 1;
+                    UPDATE erp_order_exports e SET sent_at = now() - interval '400 days'
+                    FROM quotes q WHERE q.id = e.quote_id AND q.number = 2;
+                    UPDATE erp_order_exports e SET erp_state = 'Open', erp_checked_at = now() - interval '1 minute'
+                    FROM quotes q WHERE q.id = e.quote_id AND q.number = 3;
+                    UPDATE erp_order_exports e SET erp_state = 'Open', erp_checked_at = now() - interval '1 hour'
+                    FROM quotes q WHERE q.id = e.quote_id AND q.number = 4;
+                    """);
+            }
+
+            var every = TimeSpan.FromMinutes(15);
+            var window = TimeSpan.FromDays(180);
+            var asked = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ =>
+            {
+                await using var db = Open(database);
+                using var system = db.AsSystem();
+                return await Service(db, connector).RefreshStatusesAsync(every, window, batchSize: Orders);
+            }));
+
+            var due = Orders - 3;
+            Assert.Equal(due, asked.Sum());
+            Assert.All(asked, count => Assert.True(count > 0)); // both instances took part
+            Assert.Equal(due, connector.StatusReads.Distinct().Count());
+            Assert.DoesNotContain("ERP-1", connector.StatusReads);
+            Assert.DoesNotContain("ERP-2", connector.StatusReads);
+            Assert.DoesNotContain("ERP-3", connector.StatusReads);
+
+            await using var check = Open(database);
+            using var all = check.AsSystem();
+            Assert.Equal(due, await check.ErpOrderExports.CountAsync(e => e.ErpState == ErpOrderStates.InProgress && e.ErpStateChangedAt != null));
+            await Assert.ThrowsAsync<DbUpdateException>(async () =>
+            {
+                var export = await check.ErpOrderExports.FirstAsync();
+                export.ErpState = "Shipped"; // not a neutral state: the check constraint refuses it
+                await check.SaveChangesAsync();
+            });
+        }
+        finally
+        {
+            await DropAsync(database);
+        }
+    }
+
     private static ErpExportService Service(AppDbContext db, RecordingConnector connector) =>
         new(db, new ErpExportClaims(db), new Resolver(connector), new FakeCurrentUser(), TimeProvider.System,
             NullLogger<ErpExportService>.Instance);
@@ -191,6 +252,25 @@ public class ErpExportClaimsPostgresTests
             }
 
             return ErpPushResult.Accepted($"ERP-{order.ExternalReference}");
+        }
+
+        public ConcurrentQueue<string> StatusReads { get; } = new();
+
+        /// <summary>Holds the first read like the first push; every order is in progress.</summary>
+        public async Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default)
+        {
+            StatusReads.Enqueue(erpOrderNumber);
+            if (holdFirstPushForASecondOne)
+            {
+                if (Interlocked.Increment(ref _started) >= 2)
+                {
+                    _secondPushStarted.TrySetResult();
+                }
+
+                await _secondPushStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+
+            return ErpStatusResult.Found(new ErpOrderStatus(ErpOrderStates.InProgress, "20 In production", null));
         }
     }
 

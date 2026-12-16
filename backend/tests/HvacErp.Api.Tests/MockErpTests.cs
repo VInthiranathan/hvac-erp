@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using HvacErp.Application.Erp;
+using HvacErp.Domain.Entities;
 using HvacErp.Infrastructure.Erp;
 
 namespace HvacErp.Api.Tests;
@@ -86,6 +87,78 @@ public class MockErpTests(MockErpApiFactory factory) : IClassFixture<MockErpApiF
         Assert.Equal(accepted.ErpOrderNumber, repeated.ErpOrderNumber);
         Assert.False(rejected.Success);
         Assert.False(rejected.Retryable); // 401: retrying will not help
+    }
+
+    private HttpRequestMessage Change(string orderNumber, string change, string? key = MockErpApiFactory.Key)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/mock-erp/api/orders/{orderNumber}/{change}");
+        if (key is not null)
+        {
+            request.Headers.Add("X-Api-Key", key);
+        }
+        return request;
+    }
+
+    [Fact]
+    public async Task Orders_move_through_their_states_and_the_http_connector_reads_them()
+    {
+        var connector = new HttpJsonErpConnector(factory.CreateClient(),
+            new StaticOptions(new ErpOptions { Provider = "Http", BaseUrl = "/mock-erp/api", ApiKey = MockErpApiFactory.Key }));
+        var client = factory.CreateClient();
+        var number = (await connector.PushOrderAsync(Order("quote-states"))).ErpOrderNumber!;
+
+        var opened = await connector.GetOrderStatusAsync(number);
+        Assert.Equal(new ErpOrderStatus(ErpOrderStates.Open, "10 Registered", null), opened.Status);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Change(number, "advance", key: null))).StatusCode);
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Change(number, "advance"))).StatusCode);
+        }
+        await client.SendAsync(Change(number, "cancel")); // too late: invoiced is final
+
+        var invoiced = (await connector.GetOrderStatusAsync(number)).Status!;
+        Assert.Equal((ErpOrderStates.Invoiced, "40 Invoiced"), (invoiced.State, invoiced.Label));
+        Assert.Matches(@"^FT-\d{4}-\d{6}$", invoiced.InvoiceNumber!);
+
+        var unknown = await connector.GetOrderStatusAsync("ERP-0000-999999");
+        Assert.False(unknown.Success);
+        Assert.Contains("404", unknown.Error);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Change("ERP-0000-999999", "advance"))).StatusCode);
+        var refused = await new HttpJsonErpConnector(factory.CreateClient(),
+            new StaticOptions(new ErpOptions { BaseUrl = "/mock-erp/api", ApiKey = "wrong" })).GetOrderStatusAsync(number);
+        Assert.Contains("401", refused.Error);
+    }
+
+    [Fact]
+    public async Task The_page_buttons_change_an_order_and_come_back_to_the_page()
+    {
+        var connector = new HttpJsonErpConnector(factory.CreateClient(),
+            new StaticOptions(new ErpOptions { Provider = "Http", BaseUrl = "/mock-erp/api", ApiKey = MockErpApiFactory.Key }));
+        var number = (await connector.PushOrderAsync(Order("quote-buttons"))).ErpOrderNumber!;
+        var browser = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var page = await browser.GetStringAsync($"/mock-erp?key={MockErpApiFactory.Key}");
+        Assert.Contains($"/mock-erp/orders/{number}/cancel?key={MockErpApiFactory.Key}", page);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsync($"/mock-erp/orders/{number}/cancel?key=wrong", null)).StatusCode);
+        var cancelled = await browser.PostAsync($"/mock-erp/orders/{number}/cancel?key={MockErpApiFactory.Key}", null);
+
+        Assert.Equal(HttpStatusCode.SeeOther, cancelled.StatusCode);
+        Assert.Equal($"/mock-erp?key={MockErpApiFactory.Key}", cancelled.Headers.Location!.OriginalString);
+        Assert.Equal(ErpOrderStates.Cancelled, (await connector.GetOrderStatusAsync(number)).Status!.State);
+    }
+
+    [Theory]
+    [InlineData("InProgress", ErpOrderStates.InProgress)]
+    [InlineData("in_progress", ErpOrderStates.InProgress)]
+    [InlineData("In progress", ErpOrderStates.InProgress)]
+    [InlineData("INVOICED", ErpOrderStates.Invoiced)]
+    [InlineData("Shipped", null)]
+    [InlineData("", null)]
+    public void The_http_connector_maps_status_values_loosely(string value, string? expected)
+    {
+        Assert.Equal(expected, HttpJsonErpConnector.ParseState(value));
     }
 
     private sealed class StaticOptions(ErpOptions value) : IOptionsMonitor<ErpOptions>

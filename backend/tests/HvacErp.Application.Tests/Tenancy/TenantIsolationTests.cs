@@ -244,5 +244,8 @@ public class TenantIsolationTests
 
         public Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default) =>
             Task.FromResult(ErpPushResult.TryLater("not in this test"));
+
+        public Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ErpStatusResult.Unavailable("not in this test"));
     }
 }
