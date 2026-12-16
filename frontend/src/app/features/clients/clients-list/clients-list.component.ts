@@ -1,86 +1,103 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatTableModule } from '@angular/material/table';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatIconModule } from '@angular/material/icon';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslocoModule } from '@jsverse/transloco';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
-import { ClientsService } from '../../../core/services/clients.service';
+import { joinDetails } from '../../../core/layout/compact-layout';
 import { Client } from '../../../core/models/client.model';
-import { MAX_PAGE_SIZE } from '../../../core/models/paging.model';
+import { ClientsService } from '../../../core/services/clients.service';
+import { LookupsService } from '../../../core/services/lookups.service';
+import { DataTableCellDirective } from '../../../shared/data-table/data-table-cell.directive';
+import { DataTableComponent } from '../../../shared/data-table/data-table.component';
+import {
+  DataTableColumn,
+  DataTableSummary,
+  sortFields,
+} from '../../../shared/data-table/data-table.model';
+import { injectListQuery } from '../../../shared/data-table/list-query';
+import { injectPagedList } from '../../../shared/data-table/paged-list';
 import { ClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
-import { injectCompactLayout, joinDetails } from '../../../core/layout/compact-layout';
 
+const COLUMNS: DataTableColumn<Client>[] = [
+  { key: 'code', header: 'clients.code', sort: 'code', value: (c) => c.code },
+  { key: 'fullName', header: 'clients.fullName', sort: 'fullName', value: (c) => c.fullName },
+  { key: 'city', header: 'clients.city', sort: 'city', value: (c) => c.city },
+  { key: 'contact', header: 'clients.contact', value: (c) => c.mobile || c.phone },
+  { key: 'source', header: 'clients.source', sort: 'source', value: (c) => c.sourceDescription },
+  // Narrow screens: after the name, code and city, the number as a tap-to-call link.
+  { key: 'call', header: 'clients.contact', layout: 'compact' },
+];
+
+const SUMMARY: DataTableSummary<Client> = {
+  header: 'clients.fullName',
+  sort: 'fullName',
+  primary: (c) => c.fullName,
+  secondary: (c) => joinDetails(c.code, c.city),
+};
+
+/** The client registry: paged, sorted and searched on the server, filtered by source and city. */
 @Component({
   selector: 'hvac-clients-list',
   imports: [
-    ReactiveFormsModule,
-    MatTableModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatIconModule,
+    DataTableComponent,
+    DataTableCellDirective,
     MatButtonModule,
-    MatProgressSpinnerModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
     TranslocoModule,
   ],
   templateUrl: './clients-list.component.html',
-  styleUrl: './clients-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientsListComponent {
-  private clientsService = inject(ClientsService);
-  private dialog = inject(MatDialog);
+  private readonly clientsService = inject(ClientsService);
+  private readonly dialog = inject(MatDialog);
 
-  private readonly compact = injectCompactLayout();
-  protected readonly displayedColumns = computed(() =>
-    this.compact() ? ['summary', 'call'] : ['code', 'fullName', 'city', 'contact', 'source'],
+  protected readonly columns = COLUMNS;
+  protected readonly summary = SUMMARY;
+  protected readonly query = injectListQuery({
+    sort: 'fullName',
+    sortable: sortFields(COLUMNS, SUMMARY),
+    filters: { sourceId: 'int', city: 'text' },
+  });
+  protected readonly clients = injectPagedList(this.query.request, (request) =>
+    this.clientsService.list(request),
   );
-  protected searchControl = new FormControl('');
-  protected loading = signal(true);
-  protected clients = signal<Client[]>([]);
+  protected readonly sources = toSignal(inject(LookupsService).getClientSources(), {
+    initialValue: [],
+  });
 
-  constructor() {
-    this.runSearch();
+  protected setSource(sourceId: number | null): void {
+    this.query.setFilter('sourceId', sourceId);
+  }
 
-    this.searchControl.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged())
-      .subscribe((term) => {
-        this.runSearch(term ?? undefined);
+  /** Applied when the field is left or Enter is pressed: the city is matched as a whole name. */
+  protected setCity(event: Event): void {
+    this.query.setFilter('city', (event.target as HTMLInputElement).value);
+  }
+
+  protected openCreateDialog(): void {
+    this.openDialog({});
+  }
+
+  protected openEditDialog(client: Client): void {
+    this.openDialog({ client });
+  }
+
+  private openDialog(data: { client?: Client }): void {
+    this.dialog
+      .open(ClientFormDialogComponent, { data })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result) {
+          this.clients.reload();
+        }
       });
-  }
-
-  /** The compact row's second line: code and city. */
-  details(client: Client): string {
-    return joinDetails(client.code, client.city);
-  }
-
-  openCreateDialog(): void {
-    const ref = this.dialog.open(ClientFormDialogComponent, { data: {} });
-    ref.afterClosed().subscribe((result) => {
-      if (result) {
-        this.runSearch(this.searchControl.value ?? undefined);
-      }
-    });
-  }
-
-  openEditDialog(client: Client): void {
-    const ref = this.dialog.open(ClientFormDialogComponent, { data: { client } });
-    ref.afterClosed().subscribe((result) => {
-      if (result) {
-        this.runSearch(this.searchControl.value ?? undefined);
-      }
-    });
-  }
-
-  private runSearch(term?: string): void {
-    this.loading.set(true);
-    this.clientsService.list({ search: term, size: MAX_PAGE_SIZE }).subscribe((page) => {
-      this.clients.set(page.items);
-      this.loading.set(false);
-    });
   }
 }

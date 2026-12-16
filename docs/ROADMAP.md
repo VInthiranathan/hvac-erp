@@ -41,7 +41,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) and per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract and clients done; grid component, other lists, export, global search open |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table` and clients done; quotes, repairs, installations, export, global search open |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, CI dependency and secret scanning done; rate limiting, audit trail open |
@@ -386,11 +386,9 @@ Goal: every list screen (clients, quotes, repairs, installations, and later ince
 exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
-- The four lists use `mat-table` with fixed columns and no sorting, paging or column filters; only
-  clients has a search box.
-- The API pages clients only (`GET /api/clients`, below); `GET /api/quotes` and `GET /api/repairs`
-  still return every row. The clients screen still shows its first 100 rows until it moves onto
-  `hvac-data-table`.
+- Clients is on `hvac-data-table` (below). Quotes, repairs and installations still use `mat-table`
+  with fixed columns and no sorting, paging or column filters, and `GET /api/quotes` and
+  `GET /api/repairs` still return every row.
 
 **Target behaviour** (one shared component)
 - **Server-side paging, sorting and filtering**: page size 25 / 50 / 100 with a total count, sort on
@@ -428,13 +426,26 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   projected in SQL. Index `(tenant_id, full_name, id)` (migration `ClientListIndex`): the default
   page is an index scan — 0.2 ms against 8 ms for a sort over 25,000 clients of one company. The
   SPA's pickers ask for the first 20 matches (`ClientsService.search`).
-- [ ] `hvac-data-table` component and the clients list on it.
+- [x] `hvac-data-table` component and the clients list on it. `shared/data-table/`:
+  `injectListQuery` (page, size, sort, search and typed filters in the query parameters — defaults
+  left out, anything malformed or not allowed falls back to the default, a new sort / search /
+  filter goes back to page 1, typing replaces the history entry instead of adding one),
+  `injectPagedList` (a newer request cancels the one in flight; the last page stays, dimmed under a
+  progress bar, while the next loads; a failed load offers Retry), and the component: columns as
+  config with `hvacCell` templates, `MatSort` on the API fields (asc / desc), `MatPaginator` 25 / 50
+  / 100 with the total in the UI language, debounced search box, projected filters, compact rows
+  below 720 px, rows opened by click or Enter, empty / "nothing matches" / error states, and a page
+  past the end (rows deleted, an old link) moves to the last page. `/clients` is on it with the
+  source and city filters (`/clients?sort=code:desc&sourceId=3`). Vitest covers the query, the
+  loader, the component and the screen; checked in Chromium against a mocked API, wide and phone.
+  Not yet: sticky header, remembering the last view per user (with saved views).
 - [ ] Quotes, repairs, installations on the new contract and component; indexes.
 - [ ] Column chooser, saved views, CSV / Excel export, bulk actions.
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways
-  (`core/layout/compact-layout.ts`). `hvac-data-table` takes this over when it lands.
+  (`core/layout/compact-layout.ts`). `hvac-data-table` does it from a `summary` and `compact`
+  columns (clients); the other lists move with their step.
 - [ ] Accessibility pass.
 - [ ] **Global search** in the toolbar (`Ctrl+K`): one endpoint over clients (name, code, phone,
   tax code), quotes (number), repairs (id, description) and, later, unit serials (§16). Today the

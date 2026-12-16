@@ -11,6 +11,22 @@
     "forbidden": "Il tuo ruolo non consente questa operazione.",
     "documentError": "Impossibile aprire il documento."
   },
+  "table": {
+    "empty": "Ancora nessun elemento.",
+    "noMatch": "Nessun risultato per la ricerca o i filtri.",
+    "error": "Impossibile caricare l'elenco.",
+    "retry": "Riprova",
+    "loading": "Caricamento",
+    "any": "Qualsiasi",
+    "clearSearch": "Cancella la ricerca",
+    "sortBy": "Ordina per {{column}}",
+    "pageSize": "Righe per pagina",
+    "firstPage": "Prima pagina",
+    "previousPage": "Pagina precedente",
+    "nextPage": "Pagina successiva",
+    "lastPage": "Ultima pagina",
+    "range": "{{from}}–{{to}} di {{total}}"
+  },
   "auth": {
     "signInSubtitle": "Accedi al tuo account",
     "email": "Email",

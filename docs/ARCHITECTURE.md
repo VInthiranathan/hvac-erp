@@ -15,8 +15,8 @@ follows and the **design decisions** behind the data model. Progress and plans a
 
 Frontend (`frontend/`, Angular 21): standalone components, SCSS, no SSR, zone-based change detection.
 `core/` (guards, interceptors, models, services, shell, utils, dashboard), `features/<module>/`
-(lazy-loaded areas with their own `*.routes.ts`), `shared/` (reusable components such as the F-Gas
-section and the floor-plan sketch). Transloco i18n, English default, Italian available; labels of
+(lazy-loaded areas with their own `*.routes.ts`), `shared/` (reusable components such as the list
+grid `hvac-data-table`, the F-Gas section and the floor-plan sketch). Transloco i18n, English default, Italian available; labels of
 server-driven options are keyed by lookup `code`. The Material 3 theme is generated at runtime from
 the branding seeds: the deployment's before sign-in (the login page cannot know the company), the
 company's own once someone is signed in (`BrandingService`).
@@ -129,6 +129,12 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   `ListSort<T>` whitelist and a DTO projection. Sort keys are expressions, never column names from
   the request; use `AddOptional` for a nullable column so empty values come last on every provider.
   No list endpoint returns an unbounded array or a silent `Take(n)`.
+- **A list screen is an `hvac-data-table`** (`shared/data-table/`): `injectListQuery` keeps page,
+  size, sort, search and the list's filters in the route's query parameters (the URL is the state:
+  links, reloads and the back button work), `injectPagedList` loads the page it asks for, and the
+  component takes column definitions — `hvacCell` templates for links and chips, a `summary` and
+  `layout: 'compact'` columns for narrow screens. Filters are form fields projected as
+  `hvacTableFilters` that call `setFilter`; never page, sort or filter in the browser.
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a
