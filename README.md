@@ -79,6 +79,7 @@ backend/                         .NET 10 solution (HvacErp.sln)
   dotnet-tools.json              pins dotnet-ef (run `dotnet tool restore`)
 frontend/                        Angular 21 app (see frontend/README.md)
 .github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests
+.github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
 frontend/scripts/write-env.mjs   writes the SPA's deployment settings from HVAC_* env vars at build time
 ```
 
@@ -159,6 +160,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to the def
 - an EF migration-drift check;
 - a build of the Render Docker image;
 - the Angular production build and Vitest.
+
+A second workflow, `.github/workflows/security.yml`, runs on the same events and every Monday:
+- **NuGet advisories** — `dotnet list package --vulnerable --include-transitive`; a high or critical advisory fails it.
+- **npm advisories** — `frontend/scripts/audit-check.mjs` over `npm audit`: a high or critical advisory in a production dependency always fails it; one in build or test tooling fails it unless the package is in `frontend/audit-allowlist.json` with a reason and an `until` date (past that date, the entry itself fails the check).
+- **Secret scan** — gitleaks (pinned, checksum-verified) over the whole git history; exceptions are single values in `.gitleaks.toml`. Locally: `gitleaks git --config .gitleaks.toml .`.
 
 Render and Vercel deploy the default branch themselves. After a push that adds an EF migration, the CI summary flags it. Apply it to Supabase by hand (Postgres 15 or later; the `MultiTenancy` migration and the release that contains it go together — neither works with the other's older half):
 

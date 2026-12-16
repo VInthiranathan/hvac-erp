@@ -44,7 +44,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering done; rate limiting, audit, CI scanning open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, CI dependency and secret scanning done; rate limiting, audit trail open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -601,8 +601,14 @@ Found by reading the code against a live-deployment threat model. Each item name
   deleted quote's number is never reused and rows inserted without the counter cannot collide.
   Postgres tests: simultaneous new clients across two stores, simultaneous revisions of one client,
   the lock's scope, the migration's backfill.
-- [ ] Dependency and secret scanning in CI (`dotnet list package --vulnerable`, `npm audit`,
-  secret scan), failing on high severity.
+- [x] Dependency and secret scanning in CI (`.github/workflows/security.yml`, also weekly): NuGet
+  advisories (`dotnet list package --vulnerable --include-transitive`), npm advisories
+  (`frontend/scripts/audit-check.mjs` — production dependencies without exceptions, tooling with
+  dated exceptions in `frontend/audit-allowlist.json`) and gitleaks over the whole history
+  (`.gitleaks.toml`), each failing on high / critical. To start green the Angular packages moved
+  to the latest 21.2 patch (router SSR advisories) and the vulnerable transitive tooling packages
+  to their fixed versions. One exception left: `tar`, reached only through `@angular/cli`'s
+  `pacote` (`ng add` / `ng update`), until 2027-03-31 — the Angular 22 upgrade (§20) clears it.
 
 ## 12. Administration — users, catalogue and reference data in-app
 
@@ -1021,6 +1027,9 @@ Not features; they keep the features above cheap to build and safe to run.
 - [ ] **More languages**: the Transloco and PDF-caption mechanism takes a third language as data;
   a CI check that every key exists in every language file.
 - [ ] `prettier --check` in CI once the existing files are tidied (from §21).
+- [ ] **Angular 22 upgrade** before 2027-03-31: removes the `tar` exception from
+  `frontend/audit-allowlist.json` (the Security workflow fails once it expires) and the moderate
+  advisories left in the CLI / build tooling. Then the allowlist should be empty.
 
 ## 21. Operations checklist for a deployment
 

@@ -1,0 +1,96 @@
+name: Security
+
+# Known-vulnerable dependencies and committed secrets. Fails on high / critical advisories; runs
+# weekly as well, so an advisory published against an unchanged dependency still shows up.
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  nuget:
+    name: NuGet advisories (.NET)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore HvacErp.sln
+
+      - name: Fail on high / critical advisories (direct and transitive)
+        run: |
+          set -euo pipefail
+          dotnet list HvacErp.sln package --vulnerable --include-transitive --format json > vulnerable.json
+          # One line per advisory: severity, package and version, advisory, project.
+          jq -r '.projects[] | (.path | split("/") | last) as $project
+            | (.frameworks // [])[] | ((.topLevelPackages // []) + (.transitivePackages // []))[]
+            | . as $pkg | (.vulnerabilities // [])[]
+            | "\(.severity)\t\($pkg.id) \($pkg.resolvedVersion)\t\(.advisoryurl)\t\($project)"' vulnerable.json \
+            | sort -u > findings.tsv
+          # An unreachable feed must not read as "nothing found".
+          problems=$(jq -r '(.problems // [])[] | select(.level == "error") | .text' vulnerable.json)
+          if [ -n "$problems" ]; then echo "::error title=NuGet audit::$problems"; exit 1; fi
+          if [ -s findings.tsv ]; then sed 's/\t/  |  /g' findings.tsv; else echo "No known vulnerable NuGet packages."; fi
+          if grep -qE '^(High|Critical)\b' findings.tsv; then
+            echo "::error title=NuGet advisories::High or critical advisories above — update the package (or the one that brings it in)."
+            exit 1
+          fi
+
+  npm:
+    name: npm advisories (Angular)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # npm audit reads the lockfile; no install needed. Production dependencies: no exceptions.
+      # Tooling: exceptions only through audit-allowlist.json, each with a reason and an end date.
+      - name: Fail on high / critical advisories
+        run: node scripts/audit-check.mjs
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # every commit, not just the tip: a secret removed later is still in history
+
+      - name: Install gitleaks (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Scan the whole history
+        # Findings are printed redacted; exceptions live in .gitleaks.toml, one exact value each.
+        run: gitleaks git --config .gitleaks.toml --redact --verbose --no-banner .
