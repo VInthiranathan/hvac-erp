@@ -44,7 +44,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards done; rate limiting, audit, invitations open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering done; rate limiting, audit, CI scanning open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -535,9 +535,9 @@ Found by reading the code against a live-deployment threat model. Each item name
   (`/api/branding`, `/mock-erp`, `/health`) are the exposed surface.
 - **No audit trail beyond status events**: who changed a price, a client's data or a role is not
   recorded; there is no way to export or erase one customer's personal data on request.
-- **Quote numbers race**: `QuoteNumberingService` takes `MAX(number) + 1` in application code. Two
-  simultaneous first quotes collide on the unique index and one user gets a 409 for a number they
-  never typed.
+- ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` took `MAX(number) + 1` in
+  application code. Two simultaneous first quotes collided on the unique index and one user got a
+  409 for a number they never typed; the number of a deleted quote was handed out again.
 
 **Design**
 - **Access is granted, never assumed.** `users.status` (`Invited` / `Active` / `Disabled`); the
@@ -564,8 +564,10 @@ Found by reading the code against a live-deployment threat model. Each item name
   written by a `SaveChanges` interceptor for a whitelist of entities, append-only, Admin-read;
   `GET /api/clients/{id}/export` (everything held about one person) and an anonymise action that
   blanks identity fields while keeping the fiscal records the law requires.
-- **Numbering**: a Postgres sequence for new quote numbers (per store once §6 lands); version and
-  revision computed under a per-client advisory lock.
+- **Numbering**: a per-store counter for new quote numbers; number, version and revision computed
+  and inserted while the store's numbering is held. *As built*: one row lock per store rather than
+  a sequence plus a per-client advisory lock — a sequence per store would be created with every
+  store, and one lock covers new numbers, versions and revisions alike.
 
 **Steps**
 - [ ] §21 today, no code: sign-ups off; Data API off or `public` removed from its exposed schemas
@@ -591,7 +593,14 @@ Found by reading the code against a live-deployment threat model. Each item name
 - [ ] Rate limiter, HSTS, forwarded headers, mock-ERP production guard. Needs the deployment's
   proxy topology: a limiter keyed on the wrong client address throttles everyone at once.
 - [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
-- [ ] Quote number sequence per store; concurrency test in the Postgres suite.
+- [x] Quote numbering per store without races (migration `QuoteNumberSeries`): `stores.last_quote_number`
+  is the store's counter, and `IQuoteNumberSeries` holds the store's row (`FOR NO KEY UPDATE`) from
+  reading its quotes to the commit of the new one, so concurrent quotes get consecutive numbers,
+  versions and revisions; other stores, and inserts into the same store, are not held up. A new
+  number is one more than the counter or the highest number on file, whichever is larger, so a
+  deleted quote's number is never reused and rows inserted without the counter cannot collide.
+  Postgres tests: simultaneous new clients across two stores, simultaneous revisions of one client,
+  the lock's scope, the migration's backfill.
 - [ ] Dependency and secret scanning in CI (`dotnet list package --vulnerable`, `npm audit`,
   secret scan), failing on high severity.
 

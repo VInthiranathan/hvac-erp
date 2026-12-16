@@ -7,18 +7,28 @@ using HvacErp.Domain.Enums;
 namespace HvacErp.Application.Services;
 
 /// <summary>Default <see cref="Interfaces.IQuoteNumberingService"/>.</summary>
-public class QuoteNumberingService(IAppDbContext context) : IQuoteNumberingService
+public class QuoteNumberingService(IAppDbContext context, IQuoteNumberSeries series) : IQuoteNumberingService
 {
-    public async Task AssignNumberingAsync(Quote quote, CancellationToken cancellationToken = default)
+    public async Task AddNumberedAsync(Quote quote, CancellationToken cancellationToken = default)
     {
-        var externalProductId = quote.Products
-            .FirstOrDefault(p => p.Role == ProductRole.ExternalUnit)?.ProductId;
-
         // Numbers, versions and revisions run per store: a client quoted in two stores has two series.
         if (quote.StoreId == 0)
         {
             quote.StoreId = context.Tenant.RequireStoreId();
         }
+
+        // From here to the save, nobody else numbers a quote in this store: the read below sees every
+        // quote committed before, and the triplet it leads to is still free when the insert runs.
+        await using var numbering = await series.LockAsync(quote.StoreId, cancellationToken);
+        await AssignAsync(quote, numbering, cancellationToken);
+        context.Quotes.Add(quote);
+        await numbering.CompleteAsync(cancellationToken);
+    }
+
+    private async Task AssignAsync(Quote quote, IQuoteNumberSeriesLock numbering, CancellationToken cancellationToken)
+    {
+        var externalProductId = quote.Products
+            .FirstOrDefault(p => p.Role == ProductRole.ExternalUnit)?.ProductId;
 
         var existingForClient = await context.Quotes
             .Where(q => q.StoreId == quote.StoreId && q.ClientId == quote.ClientId)
@@ -27,11 +37,7 @@ public class QuoteNumberingService(IAppDbContext context) : IQuoteNumberingServi
 
         if (existingForClient.Count == 0)
         {
-            var maxNumber = await context.Quotes
-                .Where(q => q.StoreId == quote.StoreId)
-                .Select(q => (int?)q.Number)
-                .MaxAsync(cancellationToken) ?? 0;
-            quote.Number = maxNumber + 1;
+            quote.Number = await numbering.TakeNextNumberAsync(cancellationToken);
             quote.Version = 1;
             quote.Revision = 0;
             return;

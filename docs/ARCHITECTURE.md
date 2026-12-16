@@ -69,7 +69,10 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   lives on the parent. Query `context.Quotes.Include(...)`, or put the parent in the predicate
   (`a.Quote.Id == quoteId`), never a bare `context.QuoteAttachments.Where(a => a.Id == …)`.
 - **Code that needs the store** reads `context.Tenant` (`RequireStoreId()` gives the 400 "select a
-  store" when a user works in several and chose none). Quote numbers run per store.
+  store" when a user works in several and chose none). Quote numbers run per store: a quote is
+  numbered and inserted only through `IQuoteNumberingService.AddNumberedAsync`, which holds the
+  store's numbering (`IQuoteNumberSeries`, a row lock on the store) until the insert commits —
+  never compute a number with `Max(...) + 1` elsewhere.
 - **`IgnoreQueryFilters()` needs a replacement predicate** in the same query (the caller's user id,
   for "my memberships") and a comment saying why.
 - **`AsSystem()`** is for code with no caller behind it — the outbox worker, sign-in resolution,

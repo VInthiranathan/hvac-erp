@@ -46,12 +46,11 @@ public class QuoteService(
         // The store is decided first: without one there is nothing to price or number against.
         var quote = new Quote { ClientId = request.ClientId, StoreId = context.Tenant.RequireStoreId() };
         await ApplyRequestAsync(quote, request, cancellationToken);
-
-        await numbering.AssignNumberingAsync(quote, cancellationToken);
         await pricing.PriceAsync(quote, cancellationToken);
 
-        context.Quotes.Add(quote);
-        await context.SaveChangesAsync(cancellationToken);
+        // Numbered and saved while the store's numbering is held, so two quotes created at the same
+        // moment never collide on a number (priced first: the lock is held only for the insert).
+        await numbering.AddNumberedAsync(quote, cancellationToken);
 
         var reloaded = await LoadDetailedAsync(quote.Id, cancellationToken);
         return reloaded.ToDetailDto();

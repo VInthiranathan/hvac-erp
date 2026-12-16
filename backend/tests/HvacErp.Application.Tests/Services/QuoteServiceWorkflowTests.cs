@@ -27,7 +27,7 @@ public class QuoteServiceWorkflowTests
         _client = TestDb.AddClient(_db);
         _db.SaveChanges();
 
-        _sut = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), new FakeCurrentUser("sales@example.com"));
+        _sut = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db), new FakeCurrentUser("sales@example.com"));
     }
 
     private int SchemeId(string code) => _schemes[code].Id;
@@ -206,7 +206,7 @@ public class QuoteServiceWorkflowTests
     public async Task Warehouse_users_cannot_confirm_or_toggle_an_incentive()
     {
         var created = await _sut.CreateAsync(Request(Discount));
-        var asWarehouse = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db),
+        var asWarehouse = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db),
             new FakeCurrentUser("stock@example.com", "user-2", UserRole.Warehouse));
 
         await Assert.ThrowsAsync<ForbiddenException>(() => asWarehouse.ConfirmAsync(created.Id));
@@ -220,7 +220,7 @@ public class QuoteServiceWorkflowTests
     public async Task Sales_and_admin_can_confirm(UserRole role)
     {
         var created = await _sut.CreateAsync(Request());
-        var sut = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), new FakeCurrentUser(role: role));
+        var sut = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db), new FakeCurrentUser(role: role));
 
         await sut.ConfirmAsync(created.Id);
 

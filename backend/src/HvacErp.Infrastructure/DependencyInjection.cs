@@ -79,6 +79,7 @@ public static class DependencyInjection
         services.AddTransient<IErpConnector>(sp => sp.GetRequiredService<HttpJsonErpConnector>());
         services.AddScoped<IErpConnectorResolver, ErpConnectorResolver>();
         services.AddScoped<IErpExportClaims, ErpExportClaims>();
+        services.AddScoped<IQuoteNumberSeries, QuoteNumberSeries>();
         services.AddHostedService<ErpExportWorker>();
         services.AddScoped<MockErpService>();
 

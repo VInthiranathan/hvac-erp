@@ -99,7 +99,7 @@ public class QuoteAttachmentServiceTests
         _quote.PdfPath = await _storage.UploadAsync($"quotes/{_quote.Id}/quote.pdf", new MemoryStream([1]), "application/pdf");
         await _storage.UploadAsync("quotes/999/other.pdf", new MemoryStream([1]), "application/pdf");
         await _db.SaveChangesAsync();
-        var quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), new FakeCurrentUser(), storage: _storage);
+        var quotes = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db), new FakeCurrentUser(), storage: _storage);
 
         await quotes.DeleteAsync(_quote.Id);
 
