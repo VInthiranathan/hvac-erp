@@ -6,6 +6,7 @@ using HvacErp.Application.Services;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
 using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Security;
 
 namespace HvacErp.Application.Tests.Support;
 
@@ -109,6 +110,46 @@ public static class TestDb
         db.Clients.Add(client);
         return client;
     }
+
+    /// <summary>
+    /// The tenant row itself (the in-memory database starts without one), active unless told
+    /// otherwise. Idempotent.
+    /// </summary>
+    public static Tenant EnsureTenant(AppDbContext db, int tenantId = Tenant.DefaultId, string? name = null)
+    {
+        var tenant = db.Tenants.Local.FirstOrDefault(t => t.Id == tenantId) ?? db.Tenants.FirstOrDefault(t => t.Id == tenantId);
+        if (tenant is null)
+        {
+            tenant = new Tenant { Id = tenantId, Name = name ?? $"Company {tenantId}" };
+            db.Tenants.Add(tenant);
+        }
+        return tenant;
+    }
+
+    /// <summary>
+    /// Switches the ERP integration on for <paramref name="tenantId"/> (the context's own tenant unless
+    /// it is the system context) through <paramref name="provider"/>.
+    /// </summary>
+    public static TenantErpConnection AddErpConnection(
+        AppDbContext db, string provider, int tenantId = Tenant.DefaultId, string baseUrl = "https://erp.example.com/api")
+    {
+        EnsureTenant(db, tenantId);
+        var connection = new TenantErpConnection { TenantId = tenantId, Provider = provider, BaseUrl = baseUrl, Enabled = true };
+        db.TenantErpConnections.Add(connection);
+        return connection;
+    }
+}
+
+/// <summary>The real secret protector with a fixed test key.</summary>
+public static class TestSecrets
+{
+    /// <summary>A protector configured with a test key.</summary>
+    public static AesGcmSecretProtector Protector(string key = "test-encryption-key-of-at-least-32-chars") =>
+        new(Microsoft.Extensions.Options.Options.Create(new SecretsOptions { EncryptionKey = key }));
+
+    /// <summary>A protector of a server without an encryption key.</summary>
+    public static AesGcmSecretProtector Unconfigured() =>
+        new(Microsoft.Extensions.Options.Options.Create(new SecretsOptions()));
 }
 
 /// <summary>A fixed caller identity for audit-stamping assertions.</summary>
@@ -165,7 +206,7 @@ public sealed class FakeStorage : IFileStorageService
     public async Task<string> UploadPublicAsync(string path, Stream content, string contentType, CancellationToken cancellationToken = default)
     {
         PublicAssets[path] = await ReadAsync(content, contentType, cancellationToken);
-        return $"https://storage.example/public/{path}";
+        return PublicPrefix + path;
     }
 
     public Task<string> CreateSignedUrlAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken = default) =>
@@ -182,8 +223,14 @@ public sealed class FakeStorage : IFileStorageService
     public Task<StoredFile?> TryDownloadDocumentAsync(string path, CancellationToken cancellationToken = default) =>
         Task.FromResult(Documents.GetValueOrDefault(path));
 
+    /// <summary>The bytes of a public asset uploaded here, by its URL; null for any other URL.</summary>
     public Task<byte[]?> TryDownloadAsync(string url, CancellationToken cancellationToken = default) =>
-        Task.FromResult<byte[]?>(null);
+        Task.FromResult(url.StartsWith(PublicPrefix, StringComparison.Ordinal)
+                        && PublicAssets.TryGetValue(url[PublicPrefix.Length..], out var file)
+            ? file.Content
+            : null);
+
+    private const string PublicPrefix = "https://storage.example/public/";
 
     private static async Task<StoredFile> ReadAsync(Stream content, string contentType, CancellationToken cancellationToken)
     {

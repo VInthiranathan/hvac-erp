@@ -175,8 +175,11 @@ public class TenantIsolationTests
         // Works in both stores, creating in store 1 — the quote is in store 2.
         var both = Open(FixedTenantContext.For(TenantA, [1, 2], activeStoreId: 1));
         both.DaySlots.Add(new DaySlot { Code = DaySlotCodes.Morning, Label = "Morning" });
-        var erp = new ErpExportService(both, new ErpExportClaims(both), new SingleConnector(), new FakeCurrentUser(), TimeProvider.System,
-            NullLogger<ErpExportService>.Instance);
+        TestDb.AddErpConnection(both, "Test", TenantA);
+        await both.SaveChangesAsync();
+        var connector = new SingleConnector();
+        var erp = new ErpExportService(both, new ErpExportClaims(both), new ErpConnections(both, TestSecrets.Protector()), connector,
+            new FakeCurrentUser(), TimeProvider.System, NullLogger<ErpExportService>.Instance);
         await Quotes(both, erp).ConfirmAsync(quote.Id);
 
         var installation = await new InstallationService(both, new FakeCurrentUser(), new RecordingCalendarNotifier())
@@ -239,13 +242,14 @@ public class TenantIsolationTests
     private sealed class SingleConnector : IErpConnectorResolver, IErpConnector
     {
         public string Name => "Test";
-        public IErpConnector? Current => this;
         public IErpConnector? ByName(string name) => this;
 
-        public Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default) =>
+        public Task<ErpPushResult> PushOrderAsync(
+            ErpConnectionSettings connection, ErpOrder order, CancellationToken cancellationToken = default) =>
             Task.FromResult(ErpPushResult.TryLater("not in this test"));
 
-        public Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default) =>
+        public Task<ErpStatusResult> GetOrderStatusAsync(
+            ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default) =>
             Task.FromResult(ErpStatusResult.Unavailable("not in this test"));
     }
 }

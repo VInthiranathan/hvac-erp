@@ -9,9 +9,10 @@ using HvacErp.Infrastructure.Persistence;
 namespace HvacErp.Infrastructure.Erp;
 
 /// <summary>
-/// Sends due ERP exports every <c>Erp:PollSeconds</c>, then reads back the status of sent orders
-/// that are due for it (every <c>Erp:StatusPollMinutes</c> per order). Idle (one cheap check) while
-/// the integration is off; failures are recorded on the export rows, never crash the API.
+/// Sends due ERP exports every <c>Erp:PollSeconds</c>, each through its own company's connection,
+/// then reads back the status of sent orders that are due for it (every <c>Erp:StatusPollMinutes</c>
+/// per order). Idle (one cheap check) while no company has a connection switched on; failures are
+/// recorded on the export rows, never crash the API.
 /// </summary>
 public sealed class ErpExportWorker(
     IServiceScopeFactory scopes,
@@ -28,9 +29,10 @@ public sealed class ErpExportWorker(
                 await using var scope = scopes.CreateAsyncScope();
                 // The outbox holds every tenant's orders and no caller stands behind the worker.
                 using var system = scope.ServiceProvider.GetRequiredService<AppDbContext>().AsSystem();
-                var exports = scope.ServiceProvider.GetRequiredService<IErpExportService>();
-                if (exports.Enabled)
+                var connections = scope.ServiceProvider.GetRequiredService<IErpConnections>();
+                if (await connections.AnyEnabledAsync(stoppingToken))
                 {
+                    var exports = scope.ServiceProvider.GetRequiredService<IErpExportService>();
                     var sent = await exports.ProcessDueAsync(cancellationToken: stoppingToken);
                     if (sent > 0)
                     {

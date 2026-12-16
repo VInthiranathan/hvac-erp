@@ -18,6 +18,7 @@ public class ErpExportServiceTests
     private readonly AppDbContext _db = TestDb.Create();
     private readonly FakeConnector _connector = new();
     private readonly FakeResolver _resolver;
+    private readonly TenantErpConnection _connection;
     private readonly ManualClock _clock = new(new DateTimeOffset(2026, 11, 9, 10, 0, 0, TimeSpan.Zero));
     private readonly RecordingLogger<ErpExportService> _log = new();
     private readonly ErpExportService _erp;
@@ -34,11 +35,12 @@ public class ErpExportServiceTests
         _external = TestDb.AddProduct(_db, list, 1000m);
         _client = TestDb.AddClient(_db);
         _schemes = TestDb.SeedIncentiveSchemes(_db);
+        _connection = TestDb.AddErpConnection(_db, "Fake");
         _db.SaveChanges();
 
         _resolver = new FakeResolver(_connector);
         var user = new FakeCurrentUser("sales@example.com");
-        _erp = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, user, _clock, _log);
+        _erp = Service(user);
         _quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), user, _erp);
     }
 
@@ -84,7 +86,7 @@ public class ErpExportServiceTests
     [Fact]
     public async Task Nothing_is_queued_while_the_integration_is_off()
     {
-        _resolver.Off = true;
+        Integration(on: false);
 
         await CreateQuoteAsync(confirm: true);
 
@@ -178,9 +180,9 @@ public class ErpExportServiceTests
         await Assert.ThrowsAsync<BusinessRuleException>(() => _erp.SendNowAsync(draft));
 
         // Confirmed while the integration was off: no export yet; a manual send creates and sends it.
-        _resolver.Off = true;
+        Integration(on: false);
         var older = await CreateQuoteAsync(confirm: true);
-        _resolver.Off = false;
+        Integration(on: true);
         Assert.Null(await _erp.GetAsync(older));
         var sent = await _erp.SendNowAsync(older);
         Assert.Equal((ErpExportStatuses.Sent, "ERP-1"), (sent.Status, sent.ErpOrderNumber));
@@ -197,7 +199,7 @@ public class ErpExportServiceTests
     public async Task Warehouse_users_cannot_send_to_the_erp()
     {
         var quoteId = await CreateQuoteAsync(confirm: true);
-        var asWarehouse = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock, _log);
+        var asWarehouse = Service(new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse));
 
         await Assert.ThrowsAsync<ForbiddenException>(() => asWarehouse.SendNowAsync(quoteId));
     }
@@ -264,7 +266,7 @@ public class ErpExportServiceTests
     [InlineData(UserRole.Warehouse)]
     public async Task Only_an_admin_reviews_and_retries_exports(UserRole role)
     {
-        var service = new ErpExportService(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("x@example.com", "u4", role), _clock, _log);
+        var service = Service(new FakeCurrentUser("x@example.com", "u4", role));
 
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetListAsync(null));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.RetryAsync([1]));
@@ -369,13 +371,71 @@ public class ErpExportServiceTests
         Assert.Contains("404", error.Message);
         Assert.Equal(ErpOrderStates.Fulfilled, (await _erp.GetAsync(quoteId))!.ErpState);
 
-        var asWarehouse = new ErpExportService(_db, new ErpExportClaims(_db), _resolver,
-            new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse), _clock, _log);
+        var asWarehouse = Service(new FakeCurrentUser("stock@example.com", "u2", UserRole.Warehouse));
         await Assert.ThrowsAsync<ForbiddenException>(() => asWarehouse.RefreshStatusAsync(quoteId));
     }
 
-    private ErpExportService AsAdmin() =>
-        new(_db, new ErpExportClaims(_db), _resolver, new FakeCurrentUser("admin@example.com", "u3", UserRole.Admin), _clock, _log);
+    private ErpExportService AsAdmin() => Service(new FakeCurrentUser("admin@example.com", "u3", UserRole.Admin));
+
+    private ErpExportService Service(ICurrentUser user) =>
+        new(_db, new ErpExportClaims(_db), new ErpConnections(_db, TestSecrets.Protector()), _resolver, user, _clock, _log);
+
+    /// <summary>Switches the company's ERP connection on or off.</summary>
+    private void Integration(bool on)
+    {
+        _connection.Enabled = on;
+        _db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Orders_go_to_the_companys_own_erp_with_its_decrypted_key()
+    {
+        _connection.BaseUrl = "https://erp.example.com/api";
+        _connection.ApiKeyHeader = "Authorization";
+        _connection.ApiKeyProtected = TestSecrets.Protector().Protect("Bearer k1", ErpConnections.ApiKeyPurpose(Tenant.DefaultId));
+        await _db.SaveChangesAsync();
+        var quoteId = await CreateQuoteAsync(confirm: true);
+
+        await _erp.ProcessDueAsync();
+        await _erp.RefreshStatusAsync(quoteId);
+
+        Assert.Equal(2, _connector.Connections.Count);
+        Assert.All(_connector.Connections, c => Assert.Equal(
+            (Tenant.DefaultId, "https://erp.example.com/api", "Authorization", "Bearer k1"), (c.TenantId, c.BaseUrl, c.ApiKeyHeader, c.ApiKey)));
+    }
+
+    [Fact]
+    public async Task A_paused_connection_leaves_queued_orders_waiting_without_spending_attempts()
+    {
+        var quoteId = await CreateQuoteAsync(confirm: true);
+        Integration(on: false);
+
+        Assert.Equal(0, await _erp.ProcessDueAsync());
+        var waiting = (await _erp.GetAsync(quoteId))!;
+        Assert.Equal((ErpExportStatuses.Pending, 0), (waiting.Status, waiting.Attempts));
+        Assert.False((await AsAdmin().GetListAsync(null)).Enabled);
+        var manual = await Assert.ThrowsAsync<BusinessRuleException>(() => _erp.SendNowAsync(quoteId));
+        Assert.Contains("ERP connection", manual.Message);
+
+        Integration(on: true);
+        Assert.Equal(1, await _erp.ProcessDueAsync());
+        Assert.Equal(ErpExportStatuses.Sent, (await _erp.GetAsync(quoteId))!.Status);
+    }
+
+    [Fact]
+    public async Task A_key_the_server_cannot_read_keeps_the_order_back_and_says_why()
+    {
+        _connection.ApiKeyProtected = TestSecrets.Protector("an-older-server-key-of-32-characters").Protect("k", ErpConnections.ApiKeyPurpose(Tenant.DefaultId));
+        await _db.SaveChangesAsync();
+        var quoteId = await CreateQuoteAsync(confirm: true);
+
+        await _erp.ProcessDueAsync();
+
+        var export = (await _erp.GetAsync(quoteId))!;
+        Assert.Equal((ErpExportStatuses.Pending, 1), (export.Status, export.Attempts));
+        Assert.Contains("enter it again", export.LastError);
+        Assert.Empty(_connector.Connections);
+    }
 
     [Fact]
     public void Back_off_doubles_from_a_minute_and_caps_at_an_hour()
@@ -392,17 +452,23 @@ public class ErpExportServiceTests
         public bool Throw { get; set; }
         public string Name => "Fake";
 
+        public List<ErpConnectionSettings> Connections { get; } = [];
+
         /// <summary>The next queued answer; an open order when none is queued.</summary>
-        public Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default)
+        public Task<ErpStatusResult> GetOrderStatusAsync(
+            ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default)
         {
+            Connections.Add(connection);
             StatusReads.Add(erpOrderNumber);
             return Task.FromResult(Statuses.TryDequeue(out var result)
                 ? result
                 : ErpStatusResult.Found(new ErpOrderStatus(ErpOrderStates.Open, "10 Registered", null)));
         }
 
-        public Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default)
+        public Task<ErpPushResult> PushOrderAsync(
+            ErpConnectionSettings connection, ErpOrder order, CancellationToken cancellationToken = default)
         {
+            Connections.Add(connection);
             if (Throw)
             {
                 throw new HttpRequestException("boom");
@@ -413,8 +479,6 @@ public class ErpExportServiceTests
 
     private sealed class FakeResolver(IErpConnector connector) : IErpConnectorResolver
     {
-        public bool Off { get; set; }
-        public IErpConnector? Current => Off ? null : connector;
         public IErpConnector? ByName(string name) => name == connector.Name ? connector : null;
     }
 

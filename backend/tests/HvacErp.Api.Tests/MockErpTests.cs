@@ -74,20 +74,23 @@ public class MockErpTests(MockErpApiFactory factory) : IClassFixture<MockErpApiF
     [Fact]
     public async Task The_http_connector_pushes_to_the_mock_end_to_end()
     {
-        var options = new StaticOptions(new ErpOptions { Provider = "Http", BaseUrl = "/mock-erp/api", ApiKey = MockErpApiFactory.Key });
-        var http = factory.CreateClient();
-        var connector = new HttpJsonErpConnector(http, options);
+        var connector = Connector();
 
-        var accepted = await connector.PushOrderAsync(Order("quote-http"));
-        var repeated = await connector.PushOrderAsync(Order("quote-http"));
-        var rejected = await new HttpJsonErpConnector(factory.CreateClient(),
-            new StaticOptions(new ErpOptions { BaseUrl = "/mock-erp/api", ApiKey = "wrong" })).PushOrderAsync(Order("quote-x"));
+        var accepted = await connector.PushOrderAsync(Mock, Order("quote-http"));
+        var repeated = await connector.PushOrderAsync(Mock, Order("quote-http"));
+        var rejected = await connector.PushOrderAsync(Mock with { ApiKey = "wrong" }, Order("quote-x"));
 
         Assert.True(accepted.Success);
         Assert.Equal(accepted.ErpOrderNumber, repeated.ErpOrderNumber);
         Assert.False(rejected.Success);
         Assert.False(rejected.Retryable); // 401: retrying will not help
     }
+
+    /// <summary>A company connection to the mock ERP of the test server (relative to its base address).</summary>
+    private static readonly ErpConnectionSettings Mock = new(1, "Http", "/mock-erp/api", "X-Api-Key", MockErpApiFactory.Key);
+
+    private HttpJsonErpConnector Connector() =>
+        new(factory.CreateClient(), new StaticOptions(new ErpOptions()));
 
     private HttpRequestMessage Change(string orderNumber, string change, string? key = MockErpApiFactory.Key)
     {
@@ -102,12 +105,11 @@ public class MockErpTests(MockErpApiFactory factory) : IClassFixture<MockErpApiF
     [Fact]
     public async Task Orders_move_through_their_states_and_the_http_connector_reads_them()
     {
-        var connector = new HttpJsonErpConnector(factory.CreateClient(),
-            new StaticOptions(new ErpOptions { Provider = "Http", BaseUrl = "/mock-erp/api", ApiKey = MockErpApiFactory.Key }));
+        var connector = Connector();
         var client = factory.CreateClient();
-        var number = (await connector.PushOrderAsync(Order("quote-states"))).ErpOrderNumber!;
+        var number = (await connector.PushOrderAsync(Mock, Order("quote-states"))).ErpOrderNumber!;
 
-        var opened = await connector.GetOrderStatusAsync(number);
+        var opened = await connector.GetOrderStatusAsync(Mock, number);
         Assert.Equal(new ErpOrderStatus(ErpOrderStates.Open, "10 Registered", null), opened.Status);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Change(number, "advance", key: null))).StatusCode);
@@ -117,25 +119,23 @@ public class MockErpTests(MockErpApiFactory factory) : IClassFixture<MockErpApiF
         }
         await client.SendAsync(Change(number, "cancel")); // too late: invoiced is final
 
-        var invoiced = (await connector.GetOrderStatusAsync(number)).Status!;
+        var invoiced = (await connector.GetOrderStatusAsync(Mock, number)).Status!;
         Assert.Equal((ErpOrderStates.Invoiced, "40 Invoiced"), (invoiced.State, invoiced.Label));
         Assert.Matches(@"^FT-\d{4}-\d{6}$", invoiced.InvoiceNumber!);
 
-        var unknown = await connector.GetOrderStatusAsync("ERP-0000-999999");
+        var unknown = await connector.GetOrderStatusAsync(Mock, "ERP-0000-999999");
         Assert.False(unknown.Success);
         Assert.Contains("404", unknown.Error);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(Change("ERP-0000-999999", "advance"))).StatusCode);
-        var refused = await new HttpJsonErpConnector(factory.CreateClient(),
-            new StaticOptions(new ErpOptions { BaseUrl = "/mock-erp/api", ApiKey = "wrong" })).GetOrderStatusAsync(number);
+        var refused = await connector.GetOrderStatusAsync(Mock with { ApiKey = "wrong" }, number);
         Assert.Contains("401", refused.Error);
     }
 
     [Fact]
     public async Task The_page_buttons_change_an_order_and_come_back_to_the_page()
     {
-        var connector = new HttpJsonErpConnector(factory.CreateClient(),
-            new StaticOptions(new ErpOptions { Provider = "Http", BaseUrl = "/mock-erp/api", ApiKey = MockErpApiFactory.Key }));
-        var number = (await connector.PushOrderAsync(Order("quote-buttons"))).ErpOrderNumber!;
+        var connector = Connector();
+        var number = (await connector.PushOrderAsync(Mock, Order("quote-buttons"))).ErpOrderNumber!;
         var browser = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var page = await browser.GetStringAsync($"/mock-erp?key={MockErpApiFactory.Key}");
@@ -146,7 +146,7 @@ public class MockErpTests(MockErpApiFactory factory) : IClassFixture<MockErpApiF
 
         Assert.Equal(HttpStatusCode.SeeOther, cancelled.StatusCode);
         Assert.Equal($"/mock-erp?key={MockErpApiFactory.Key}", cancelled.Headers.Location!.OriginalString);
-        Assert.Equal(ErpOrderStates.Cancelled, (await connector.GetOrderStatusAsync(number)).Status!.State);
+        Assert.Equal(ErpOrderStates.Cancelled, (await connector.GetOrderStatusAsync(Mock, number)).Status!.State);
     }
 
     [Theory]

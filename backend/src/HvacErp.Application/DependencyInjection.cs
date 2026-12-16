@@ -28,6 +28,8 @@ public static class DependencyInjection
         services.AddScoped<IPdfTemplateService, PdfTemplateService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IErpExportService, ErpExportService>();
+        services.AddScoped<IErpConnections, ErpConnections>();
+        services.AddScoped<IErpConnectionService, ErpConnectionService>();
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<ITenantAdministrationService, TenantAdministrationService>();
         services.TryAddSingleton(TimeProvider.System);

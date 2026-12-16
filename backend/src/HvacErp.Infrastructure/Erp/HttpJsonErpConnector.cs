@@ -9,11 +9,12 @@ namespace HvacErp.Infrastructure.Erp;
 
 /// <summary>
 /// Generic ERP connector: POSTs the <see cref="ErpOrder"/> document as JSON to
-/// <c>{Erp:BaseUrl}/orders</c> with an API-key header and reads <c>{ "orderNumber": "…" }</c> back.
+/// <c>{BaseUrl}/orders</c> of the company's connection with its API-key header and reads
+/// <c>{ "orderNumber": "…" }</c> back.
 /// Fits ERPs (or an integration middleware) that accept a JSON order webhook, and the mock ERP.
 /// 2xx (and 409 with an order number, an already-received order) is success; 408, 429, 5xx and
 /// network errors are temporary; other 4xx are rejections.
-/// The status of an accepted order is read with <c>GET {Erp:BaseUrl}/orders/{orderNumber}</c>,
+/// The status of an accepted order is read with <c>GET {BaseUrl}/orders/{orderNumber}</c>,
 /// answering <c>{ "status": "Open|InProgress|Fulfilled|Invoiced|Cancelled", "statusLabel": "…",
 /// "invoiceNumber": "…" }</c> (label and invoice number optional).
 /// </summary>
@@ -26,19 +27,19 @@ public sealed class HttpJsonErpConnector(HttpClient http, IOptionsMonitor<ErpOpt
     public string Name => ProviderName;
 
     /// <inheritdoc />
-    public async Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default)
+    public async Task<ErpPushResult> PushOrderAsync(
+        ErpConnectionSettings connection, ErpOrder order, CancellationToken cancellationToken = default)
     {
-        var settings = options.CurrentValue;
-        if (string.IsNullOrWhiteSpace(settings.BaseUrl))
+        if (string.IsNullOrWhiteSpace(connection.BaseUrl))
         {
-            return ErpPushResult.Rejected("Erp:BaseUrl is not configured.");
+            return ErpPushResult.Rejected("The ERP connection has no address.");
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{settings.BaseUrl.TrimEnd('/')}/orders")
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{connection.BaseUrl.TrimEnd('/')}/orders")
         {
             Content = JsonContent.Create(order, options: ErpOrder.JsonOptions),
         };
-        var (response, unreachable) = await SendAsync(request, settings, cancellationToken);
+        var (response, unreachable) = await SendAsync(request, connection, cancellationToken);
         if (response is null)
         {
             return ErpPushResult.TryLater(unreachable!);
@@ -62,17 +63,17 @@ public sealed class HttpJsonErpConnector(HttpClient http, IOptionsMonitor<ErpOpt
     }
 
     /// <inheritdoc />
-    public async Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default)
+    public async Task<ErpStatusResult> GetOrderStatusAsync(
+        ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default)
     {
-        var settings = options.CurrentValue;
-        if (string.IsNullOrWhiteSpace(settings.BaseUrl))
+        if (string.IsNullOrWhiteSpace(connection.BaseUrl))
         {
-            return ErpStatusResult.Unavailable("Erp:BaseUrl is not configured.");
+            return ErpStatusResult.Unavailable("The ERP connection has no address.");
         }
 
         using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"{settings.BaseUrl.TrimEnd('/')}/orders/{Uri.EscapeDataString(erpOrderNumber)}");
-        var (response, unreachable) = await SendAsync(request, settings, cancellationToken);
+            HttpMethod.Get, $"{connection.BaseUrl.TrimEnd('/')}/orders/{Uri.EscapeDataString(erpOrderNumber)}");
+        var (response, unreachable) = await SendAsync(request, connection, cancellationToken);
         if (response is null)
         {
             return ErpStatusResult.Unavailable(unreachable!);
@@ -123,21 +124,22 @@ public sealed class HttpJsonErpConnector(HttpClient http, IOptionsMonitor<ErpOpt
     }
 
     /// <summary>
-    /// Sends with the API key and the configured timeout; a null response comes with why the ERP
-    /// could not be reached.
+    /// Sends with the connection's API key and the configured timeout; a null response comes with why
+    /// the ERP could not be reached.
     /// </summary>
     private async Task<(HttpResponseMessage? Response, string? Unreachable)> SendAsync(
-        HttpRequestMessage request, ErpOptions settings, CancellationToken cancellationToken)
+        HttpRequestMessage request, ErpConnectionSettings connection, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrEmpty(settings.ApiKey))
+        if (!string.IsNullOrEmpty(connection.ApiKey))
         {
-            request.Headers.Add(settings.ApiKeyHeader, settings.ApiKey);
+            // Not validated against the header rules: the key is a secret, not a header value of ours.
+            request.Headers.TryAddWithoutValidation(connection.ApiKeyHeader, connection.ApiKey);
         }
 
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
+            timeout.CancelAfter(TimeSpan.FromSeconds(options.CurrentValue.TimeoutSeconds));
             return (await http.SendAsync(request, timeout.Token), null);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)

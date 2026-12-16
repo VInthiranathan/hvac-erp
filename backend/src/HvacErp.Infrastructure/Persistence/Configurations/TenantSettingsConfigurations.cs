@@ -1,0 +1,49 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using HvacErp.Domain.Entities;
+
+namespace HvacErp.Infrastructure.Persistence.Configurations;
+
+/// <summary>EF Core mapping for <see cref="TenantBranding"/>.</summary>
+public class TenantBrandingConfiguration : IEntityTypeConfiguration<TenantBranding>
+{
+    public void Configure(EntityTypeBuilder<TenantBranding> builder)
+    {
+        builder.Property(b => b.PrimarySeed).HasMaxLength(9).IsRequired();
+        builder.Property(b => b.TertiarySeed).HasMaxLength(9).IsRequired();
+        builder.Property(b => b.NeutralSeed).HasMaxLength(9).IsRequired();
+        builder.Property(b => b.PortalTitle).HasMaxLength(200).IsRequired();
+        builder.Property(b => b.LogoUrl).HasMaxLength(500);
+        builder.Property(b => b.LogoDarkUrl).HasMaxLength(500);
+        builder.Property(b => b.FaviconUrl).HasMaxLength(500);
+        builder.Property(b => b.UpdatedBy).HasMaxLength(200);
+
+        // One look per company.
+        builder.HasIndex(b => b.TenantId).IsUnique();
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(b => b.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>EF Core mapping for <see cref="TenantErpConnection"/>.</summary>
+public class TenantErpConnectionConfiguration : IEntityTypeConfiguration<TenantErpConnection>
+{
+    public void Configure(EntityTypeBuilder<TenantErpConnection> builder)
+    {
+        builder.Property(c => c.Provider).HasMaxLength(30).IsRequired();
+        builder.Property(c => c.BaseUrl).HasMaxLength(TenantErpConnection.BaseUrlMaxLength).IsRequired();
+        builder.Property(c => c.ApiKeyHeader).HasMaxLength(TenantErpConnection.ApiKeyHeaderMaxLength).IsRequired();
+        // Ciphertext of a key of at most ApiKeyMaxLength characters, base64 with its nonce and tag.
+        builder.Property(c => c.ApiKeyProtected).HasMaxLength(2000);
+        builder.Property(c => c.UpdatedBy).HasMaxLength(200);
+
+        // One connection per company.
+        builder.HasIndex(c => c.TenantId).IsUnique();
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(c => c.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

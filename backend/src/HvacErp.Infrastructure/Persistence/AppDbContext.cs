@@ -138,6 +138,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<InstallationInstaller> InstallationInstallers => Set<InstallationInstaller>();
 
     public DbSet<PortalBranding> PortalBrandings => Set<PortalBranding>();
+    public DbSet<TenantBranding> TenantBrandings => Set<TenantBranding>();
+    public DbSet<TenantErpConnection> TenantErpConnections => Set<TenantErpConnection>();
     public DbSet<PdfTemplate> PdfTemplates => Set<PdfTemplate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

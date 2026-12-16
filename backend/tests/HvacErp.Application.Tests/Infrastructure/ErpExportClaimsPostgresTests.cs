@@ -113,8 +113,9 @@ public class ErpExportClaimsPostgresTests
             }
 
             await using var db = Open(database);
-            var admin = new ErpExportService(db, new ErpExportClaims(db), new Resolver(new RecordingConnector(false)),
-                new FakeCurrentUser(role: UserRole.Admin), TimeProvider.System, NullLogger<ErpExportService>.Instance);
+            var admin = new ErpExportService(db, new ErpExportClaims(db), new ErpConnections(db, TestSecrets.Protector()),
+                new Resolver(new RecordingConnector(false)), new FakeCurrentUser(role: UserRole.Admin), TimeProvider.System,
+                NullLogger<ErpExportService>.Instance);
 
             var failed = await admin.GetListAsync(ErpExportStatuses.Failed);
             Assert.Equal((3, Orders - 3), (failed.Failed, failed.Pending));
@@ -192,11 +193,54 @@ public class ErpExportClaimsPostgresTests
         }
     }
 
-    private static ErpExportService Service(AppDbContext db, RecordingConnector connector) =>
-        new(db, new ErpExportClaims(db), new Resolver(connector), new FakeCurrentUser(), TimeProvider.System,
-            NullLogger<ErpExportService>.Instance);
+    [Fact]
+    public async Task The_worker_leaves_the_orders_of_a_paused_or_suspended_company_waiting()
+    {
+        if (Server is null) return;
 
-    /// <summary>A migrated database with <see cref="Orders"/> confirmed quotes of store 1, each export due.</summary>
+        var database = await CreateDatabaseWithDueExportsAsync();
+        try
+        {
+            await using (var setup = Open(database))
+            {
+                await setup.Database.ExecuteSqlRawAsync("UPDATE tenant_erp_connections SET enabled = false");
+            }
+
+            var connector = new RecordingConnector(holdFirstPushForASecondOne: false);
+            await using (var db = Open(database))
+            using (db.AsSystem())
+            {
+                Assert.False(await new ErpConnections(db, TestSecrets.Protector()).AnyEnabledAsync());
+                Assert.Equal(0, await Service(db, connector).ProcessDueAsync(batchSize: Orders));
+            }
+
+            await using (var setup = Open(database))
+            {
+                await setup.Database.ExecuteSqlRawAsync("UPDATE tenant_erp_connections SET enabled = true; UPDATE tenants SET is_active = false");
+            }
+
+            await using (var db = Open(database))
+            using (db.AsSystem())
+            {
+                Assert.Equal(0, await Service(db, connector).ProcessDueAsync(batchSize: Orders));
+            }
+
+            Assert.Empty(connector.Pushed);
+        }
+        finally
+        {
+            await DropAsync(database);
+        }
+    }
+
+    private static ErpExportService Service(AppDbContext db, RecordingConnector connector) =>
+        new(db, new ErpExportClaims(db), new ErpConnections(db, TestSecrets.Protector()), new Resolver(connector),
+            new FakeCurrentUser(), TimeProvider.System, NullLogger<ErpExportService>.Instance);
+
+    /// <summary>
+    /// A migrated database with <see cref="Orders"/> confirmed quotes of store 1, each export due, and
+    /// the company's ERP connection switched on.
+    /// </summary>
     private static async Task<string> CreateDatabaseWithDueExportsAsync()
     {
         var database = $"hvac_erp_outbox_{Guid.NewGuid():N}";
@@ -213,6 +257,8 @@ public class ErpExportClaimsPostgresTests
             SELECT 1, 1, q.id, '{RecordingConnector.ConnectorName}', 'Pending', 0,
                 jsonb_build_object('externalReference', 'quote-' || q.id, 'quoteId', q.id), now() - interval '1 minute'
             FROM quotes q;
+            INSERT INTO tenant_erp_connections (tenant_id, provider, enabled, base_url, api_key_header, updated_at)
+            VALUES (1, '{RecordingConnector.ConnectorName}', true, 'https://erp.example.com/api', 'X-Api-Key', now());
             """);
         return database;
     }
@@ -237,7 +283,8 @@ public class ErpExportClaimsPostgresTests
         public ConcurrentQueue<string> Pushed { get; } = new();
         public string Name => ConnectorName;
 
-        public async Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default)
+        public async Task<ErpPushResult> PushOrderAsync(
+            ErpConnectionSettings connection, ErpOrder order, CancellationToken cancellationToken = default)
         {
             Pushed.Enqueue(order.ExternalReference);
             if (holdFirstPushForASecondOne)
@@ -257,7 +304,8 @@ public class ErpExportClaimsPostgresTests
         public ConcurrentQueue<string> StatusReads { get; } = new();
 
         /// <summary>Holds the first read like the first push; every order is in progress.</summary>
-        public async Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default)
+        public async Task<ErpStatusResult> GetOrderStatusAsync(
+            ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default)
         {
             StatusReads.Enqueue(erpOrderNumber);
             if (holdFirstPushForASecondOne)
@@ -276,7 +324,6 @@ public class ErpExportClaimsPostgresTests
 
     private sealed class Resolver(IErpConnector connector) : IErpConnectorResolver
     {
-        public IErpConnector? Current => connector;
         public IErpConnector? ByName(string name) => name == connector.Name ? connector : null;
     }
 }

@@ -10,6 +10,7 @@ using HvacErp.Infrastructure.Auth;
 using HvacErp.Infrastructure.Erp;
 using HvacErp.Infrastructure.Health;
 using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Security;
 using HvacErp.Infrastructure.Services.Pdf;
 using HvacErp.Infrastructure.Services.Storage;
 using HvacErp.Infrastructure.Tenancy;
@@ -51,10 +52,30 @@ public static class DependencyInjection
         services.AddSingleton<IRepairDocumentGenerator, QuestPdfRepairDocumentGenerator>();
         services.AddSingleton<IInstallationDocumentGenerator, QuestPdfInstallationDocumentGenerator>();
 
-        // Main-ERP integration: connectors are picked by Erp:Provider; the worker drains the outbox.
+        // Secrets stored in the database (a company's ERP API key) are encrypted with the server's key.
+        services.AddOptions<SecretsOptions>()
+            .Bind(configuration.GetSection(SecretsOptions.Section))
+            .Validate(
+                o => string.IsNullOrWhiteSpace(o.EncryptionKey) || o.EncryptionKey.Trim().Length >= SecretsOptions.MinimumKeyLength,
+                $"Secrets:EncryptionKey must be at least {SecretsOptions.MinimumKeyLength} characters.")
+            .ValidateOnStart();
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+
+        // Main-ERP integration: each company's connection names its connector and its ERP; the worker
+        // drains the outbox. The ERP address comes from a company Admin, so the client calls public
+        // addresses only (checked on every connection), follows no redirects and caps the answer.
         services.Configure<ErpOptions>(configuration.GetSection(ErpOptions.Section));
         services.Configure<MockErpOptions>(configuration.GetSection(MockErpOptions.Section));
-        services.AddHttpClient<HttpJsonErpConnector>();
+        services.AddSingleton<ErpNetworkGuard>();
+        services.AddSingleton<IErpAddressPolicy>(sp => sp.GetRequiredService<ErpNetworkGuard>());
+        services.AddHttpClient<HttpJsonErpConnector>(client => client.MaxResponseContentBufferSize = 1_000_000)
+            .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = false,
+                ConnectCallback = sp.GetRequiredService<ErpNetworkGuard>().ConnectAsync,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            });
         services.AddTransient<IErpConnector>(sp => sp.GetRequiredService<HttpJsonErpConnector>());
         services.AddScoped<IErpConnectorResolver, ErpConnectorResolver>();
         services.AddScoped<IErpExportClaims, ErpExportClaims>();

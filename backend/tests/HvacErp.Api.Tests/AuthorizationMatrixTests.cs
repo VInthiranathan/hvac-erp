@@ -39,7 +39,13 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     };
 
     private static HttpRequestMessage Request(string method, string url) =>
-        new(new HttpMethod(method), url) { Content = method is "GET" or "DELETE" ? null : JsonContent.Create(new { }) };
+        new(new HttpMethod(method), url)
+        {
+            Content = method is "GET" or "DELETE" ? null
+                // Upload endpoints are picked by content type: anything else never reaches authorization.
+                : url.Contains("/assets/") ? new MultipartFormDataContent { { new ByteArrayContent([1, 2, 3]), "file", "x.png" } }
+                : JsonContent.Create(new { }),
+        };
 
     [Theory]
     [MemberData(nameof(Mutations))]
@@ -76,6 +82,7 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     [InlineData("/api/installations")]
     [InlineData("/api/lookups/vat-options")]
     [InlineData("/api/me")]
+    [InlineData("/api/branding/current")]
     public async Task Any_role_can_read(string url)
     {
         var response = await factory.ClientAs("Warehouse").GetAsync(url);
@@ -115,6 +122,14 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     [InlineData("POST", "/api/admin/members")]
     [InlineData("PUT", "/api/admin/members/1")]
     [InlineData("DELETE", "/api/admin/members/1")]
+    [InlineData("GET", "/api/admin/branding")]
+    [InlineData("PUT", "/api/admin/branding")]
+    [InlineData("DELETE", "/api/admin/branding")]
+    [InlineData("POST", "/api/admin/branding/assets/logo")]
+    [InlineData("DELETE", "/api/admin/branding/assets/logo")]
+    [InlineData("GET", "/api/admin/erp-connection")]
+    [InlineData("PUT", "/api/admin/erp-connection")]
+    [InlineData("DELETE", "/api/admin/erp-connection")]
     public async Task The_company_its_stores_and_members_are_administered_by_the_tenants_admin_only(string method, string url)
     {
         foreach (var role in new[] { "Sales", "Warehouse" })

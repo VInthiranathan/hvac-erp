@@ -6,7 +6,12 @@ using HvacErp.Application.Interfaces;
 
 namespace HvacErp.Api.Controllers;
 
-/// <summary>White-label portal branding (<c>/api/branding</c>): anonymous read for first paint; edit and asset upload by a platform administrator, because the branding is shared by every tenant until it becomes a per-tenant setting.</summary>
+/// <summary>
+/// The deployment's white-label look (<c>/api/branding</c>): anonymous read for the login page and
+/// first paint; edit and asset upload by a platform administrator. A company's own look after
+/// sign-in is <c>/api/branding/current</c> (<see cref="CurrentBrandingController"/>) and is edited at
+/// <c>/api/admin/branding</c>.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/branding")]

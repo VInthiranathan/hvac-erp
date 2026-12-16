@@ -61,6 +61,8 @@ public interface IAppDbContext
     DbSet<InstallationInstaller> InstallationInstallers { get; }
 
     DbSet<PortalBranding> PortalBrandings { get; }
+    DbSet<TenantBranding> TenantBrandings { get; }
+    DbSet<TenantErpConnection> TenantErpConnections { get; }
     DbSet<PdfTemplate> PdfTemplates { get; }
 
     /// <summary>Persists tracked changes.</summary>

@@ -1,23 +1,45 @@
 namespace HvacErp.Application.Erp;
 
 /// <summary>
-/// A connection to a main ERP. Implementations translate <see cref="ErpOrder"/> to their ERP's API;
-/// which one is used is configuration (<c>Erp:Provider</c>), resolved by <see cref="IErpConnectorResolver"/>.
+/// A kind of main ERP the product can talk to. Implementations translate <see cref="ErpOrder"/> to
+/// their ERP's API; each company's connection (<see cref="ErpConnectionSettings"/>, from
+/// <see cref="IErpConnections"/>) names the one it uses and says where its ERP is.
 /// </summary>
 public interface IErpConnector
 {
-    /// <summary>The provider name it is selected by (e.g. <c>Http</c>).</summary>
+    /// <summary>The provider name a connection selects it by (e.g. <c>Http</c>).</summary>
     string Name { get; }
 
     /// <summary>Sends one order. Must be safe to repeat for the same <see cref="ErpOrder.ExternalReference"/>.</summary>
-    Task<ErpPushResult> PushOrderAsync(ErpOrder order, CancellationToken cancellationToken = default);
+    Task<ErpPushResult> PushOrderAsync(ErpConnectionSettings connection, ErpOrder order, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Reads where an order the ERP accepted stands, by the order number it returned: its state in
     /// <see cref="HvacErp.Domain.Entities.ErpOrderStates"/> terms and, once invoiced, the invoice number.
     /// Read-only on the ERP side.
     /// </summary>
-    Task<ErpStatusResult> GetOrderStatusAsync(string erpOrderNumber, CancellationToken cancellationToken = default);
+    Task<ErpStatusResult> GetOrderStatusAsync(
+        ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Where one company's ERP is and how to sign the calls to it.</summary>
+/// <param name="TenantId">The company.</param>
+/// <param name="Provider">The connector (<see cref="IErpConnector.Name"/>).</param>
+/// <param name="BaseUrl">Base URL of the ERP's order API.</param>
+/// <param name="ApiKeyHeader">Header carrying <paramref name="ApiKey"/>.</param>
+/// <param name="ApiKey">The decrypted API key; null when the ERP needs none or it cannot be read.</param>
+/// <param name="ApiKeyUnreadable">True when a key is stored but the server cannot decrypt it (its encryption key changed).</param>
+public sealed record ErpConnectionSettings(
+    int TenantId,
+    string Provider,
+    string BaseUrl,
+    string ApiKeyHeader,
+    string? ApiKey,
+    bool ApiKeyUnreadable = false)
+{
+    /// <summary>Never prints the key, so a connection that reaches a log or an exception stays harmless.</summary>
+    public override string ToString() =>
+        $"ErpConnectionSettings {{ TenantId = {TenantId}, Provider = {Provider}, BaseUrl = {BaseUrl}, ApiKeyHeader = {ApiKeyHeader}, ApiKey = {(ApiKey is null ? "none" : "***")} }}";
 }
 
 /// <summary>Where an order stands in the ERP.</summary>
@@ -55,12 +77,9 @@ public sealed record ErpPushResult(bool Success, string? ErpOrderNumber, string?
     public static ErpPushResult Rejected(string error) => new(false, null, error, false);
 }
 
-/// <summary>Picks the configured connector at runtime.</summary>
+/// <summary>The registered connectors, by provider name.</summary>
 public interface IErpConnectorResolver
 {
-    /// <summary>The configured connector, or null when ERP integration is off (<c>Erp:Provider=None</c>).</summary>
-    IErpConnector? Current { get; }
-
-    /// <summary>A connector by name (an export keeps the connector it was enqueued for), or null.</summary>
+    /// <summary>The connector named <paramref name="name"/>, or null when there is none.</summary>
     IErpConnector? ByName(string name);
 }

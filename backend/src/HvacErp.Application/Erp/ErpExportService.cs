@@ -65,7 +65,7 @@ public sealed record ErpExportListItemDto(
     string? InvoiceNumber);
 
 /// <summary>The exports of the caller's stores, for an Admin.</summary>
-/// <param name="Enabled">Whether an ERP connection is configured; when off nothing is sent or queued.</param>
+/// <param name="Enabled">Whether the company's ERP connection is set and on; when off nothing is sent or queued.</param>
 /// <param name="Failed">Exports that need attention, whatever <paramref name="Items"/> shows.</param>
 /// <param name="Pending">Exports waiting for the worker.</param>
 /// <param name="Sent">Exports the ERP accepted.</param>
@@ -90,13 +90,10 @@ public sealed record RetryErpExportsResultDto(int Requeued);
 /// <summary>Sends confirmed quotes to the main ERP through the outbox (<see cref="ErpOrderExport"/>).</summary>
 public interface IErpExportService
 {
-    /// <summary>Whether a connector is configured.</summary>
-    bool Enabled { get; }
-
     /// <summary>
     /// Adds the export row for a quote to the context (no save: the caller saves it with the
     /// confirmation, which is not in the database yet, hence <paramref name="confirmedAt"/>). No-op
-    /// when integration is off or the quote already has one.
+    /// when the company's ERP connection is off or the quote already has one.
     /// </summary>
     Task EnqueueAsync(int quoteId, DateTime confirmedAt, CancellationToken cancellationToken = default);
 
@@ -111,8 +108,9 @@ public interface IErpExportService
     Task<ErpExportDto> SendNowAsync(int quoteId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Sends up to <paramref name="batchSize"/> due exports, each claimed so that no other sender pushes
-    /// it at the same time; returns how many were attempted.
+    /// Sends up to <paramref name="batchSize"/> due exports of companies whose connection is on, each
+    /// through its own company's connection and claimed so that no other sender pushes it at the same
+    /// time; returns how many were attempted.
     /// </summary>
     Task<int> ProcessDueAsync(int batchSize = 20, CancellationToken cancellationToken = default);
 
@@ -149,6 +147,7 @@ public interface IErpExportService
 public class ErpExportService(
     IAppDbContext context,
     IErpExportClaims claims,
+    IErpConnections connections,
     IErpConnectorResolver connectors,
     ICurrentUser currentUser,
     TimeProvider clock,
@@ -165,17 +164,20 @@ public class ErpExportService(
     private const int ErpStateLabelMaxLength = 100;
     private const int InvoiceNumberMaxLength = 50;
 
-    public bool Enabled => connectors.Current is not null;
+    private const string NoConnectionMessage =
+        "Your company has no ERP connection switched on. An Admin sets it under Settings → ERP connection.";
 
     public async Task EnqueueAsync(int quoteId, DateTime confirmedAt, CancellationToken cancellationToken = default)
     {
-        var connector = connectors.Current;
-        if (connector is null || await context.ErpOrderExports.AnyAsync(e => e.QuoteId == quoteId, cancellationToken))
+        var connection = context.Tenant.TenantId is { } tenantId
+            ? await connections.ForTenantAsync(tenantId, cancellationToken)
+            : null;
+        if (connection is null || await context.ErpOrderExports.AnyAsync(e => e.QuoteId == quoteId, cancellationToken))
         {
             return;
         }
 
-        context.ErpOrderExports.Add(await BuildExportAsync(quoteId, connector.Name, confirmedAt, cancellationToken));
+        context.ErpOrderExports.Add(await BuildExportAsync(quoteId, connection.Provider, confirmedAt, cancellationToken));
     }
 
     public async Task<ErpExportDto?> GetAsync(int quoteId, CancellationToken cancellationToken = default)
@@ -188,8 +190,8 @@ public class ErpExportService(
     public async Task<ErpExportDto> SendNowAsync(int quoteId, CancellationToken cancellationToken = default)
     {
         currentUser.EnsureInRole("send a quote to the ERP", UserRole.Sales, UserRole.Admin);
-        var connector = connectors.Current
-            ?? throw new BusinessRuleException("No ERP connection is configured.");
+        var connection = await connections.ForTenantAsync(context.Tenant.RequireTenantId(), cancellationToken)
+            ?? throw new BusinessRuleException(NoConnectionMessage);
 
         var quote = await context.Quotes.AsNoTracking()
             .Where(q => q.Id == quoteId)
@@ -203,7 +205,7 @@ public class ErpExportService(
 
         if (!await context.ErpOrderExports.AnyAsync(e => e.QuoteId == quoteId, cancellationToken))
         {
-            await CreateExportAsync(quoteId, connector.Name, cancellationToken);
+            await CreateExportAsync(quoteId, connection.Provider, cancellationToken);
         }
 
         // Claimed, not just read: the worker (of this or another instance) may be pushing it now.
@@ -354,8 +356,10 @@ public class ErpExportService(
                 r.InvoiceNumber))
             .ToList();
 
+        var enabled = context.Tenant.TenantId is { } tenantId
+                      && await connections.ForTenantAsync(tenantId, cancellationToken) is not null;
         return new ErpExportListDto(
-            connectors.Current is not null,
+            enabled,
             counts.GetValueOrDefault(ErpExportStatuses.Failed),
             counts.GetValueOrDefault(ErpExportStatuses.Pending),
             counts.GetValueOrDefault(ErpExportStatuses.Sent),
@@ -406,17 +410,17 @@ public class ErpExportService(
         var now = clock.GetUtcNow().UtcDateTime;
         export.Attempts++;
 
-        var connector = connectors.ByName(export.Connector);
+        var (connection, connector, unusable) = await ConnectionForAsync(export, cancellationToken);
         ErpPushResult result;
-        if (connector is null)
+        if (unusable is not null)
         {
-            result = ErpPushResult.TryLater($"Connector '{export.Connector}' is not configured.");
+            result = ErpPushResult.TryLater(unusable);
         }
         else
         {
             try
             {
-                result = await connector.PushOrderAsync(ErpOrder.FromJson(export.PayloadJson), cancellationToken);
+                result = await connector!.PushOrderAsync(connection!, ErpOrder.FromJson(export.PayloadJson), cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -461,17 +465,17 @@ public class ErpExportService(
         var now = clock.GetUtcNow().UtcDateTime;
         export.ErpCheckedAt = now;
 
-        var connector = connectors.ByName(export.Connector);
+        var (connection, connector, unusable) = await ConnectionForAsync(export, cancellationToken);
         ErpStatusResult result;
-        if (connector is null)
+        if (unusable is not null)
         {
-            result = ErpStatusResult.Unavailable($"Connector '{export.Connector}' is not configured.");
+            result = ErpStatusResult.Unavailable(unusable);
         }
         else
         {
             try
             {
-                result = await connector.GetOrderStatusAsync(export.ErpOrderNumber!, cancellationToken);
+                result = await connector!.GetOrderStatusAsync(connection!, export.ErpOrderNumber!, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -505,6 +509,29 @@ public class ErpExportService(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The connection of the export's own company and its connector, or why the export cannot be sent
+    /// through it now. Always the export's company, never the caller's: the worker sends for everyone.
+    /// </summary>
+    private async Task<(ErpConnectionSettings? Connection, IErpConnector? Connector, string? Unusable)> ConnectionForAsync(
+        ErpOrderExport export, CancellationToken cancellationToken)
+    {
+        var connection = await connections.ForTenantAsync(export.TenantId, cancellationToken);
+        if (connection is null)
+        {
+            return (null, null, "The company's ERP connection is missing or switched off.");
+        }
+        if (connection.ApiKeyUnreadable)
+        {
+            return (null, null, "The stored ERP API key cannot be read any more; an Admin must enter it again.");
+        }
+
+        var connector = connectors.ByName(connection.Provider);
+        return connector is null
+            ? (null, null, $"Connector '{connection.Provider}' is not available.")
+            : (connection, connector, null);
     }
 
     private static string? Truncate(string? value, int length)

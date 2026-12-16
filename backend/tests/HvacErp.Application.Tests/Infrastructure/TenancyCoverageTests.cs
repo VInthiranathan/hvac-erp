@@ -32,8 +32,11 @@ public class TenancyCoverageTests
         var storeOwned = entities.Where(e => typeof(IStoreOwned).IsAssignableFrom(e.ClrType)).Select(e => e.GetTableName()!).ToHashSet();
         var global = entities.Select(e => e.GetTableName()!).Except(tenantOwned).ToHashSet();
 
-        // stores / tenant_memberships / store_access are created with their tenant_id by the migration.
-        var classified = MultiTenancy.TenantOwnedTables.Concat(MultiTenancy.SecuredTables.Except(["tenants"])).ToHashSet();
+        // stores / tenant_memberships / store_access are created with their tenant_id by the migration;
+        // later migrations create their tenant-owned tables that way too.
+        var classified = MultiTenancy.TenantOwnedTables.Concat(MultiTenancy.SecuredTables.Except(["tenants"]))
+            .Concat(TenantSettings.SecuredTables)
+            .ToHashSet();
         Assert.Empty(tenantOwned.Except(classified));
         Assert.Empty(classified.Except(tenantOwned));
         Assert.Equal(storeOwned.Order(), MultiTenancy.StoreTables.Order());
@@ -71,13 +74,16 @@ public class TenancyCoverageTests
     [Fact]
     public void Every_tenant_owned_table_has_row_level_security_policies()
     {
+        // Server-only tables are the exception on purpose: no policy, so the Data API sees nothing.
         string[] withPolicies =
         [
             .. MultiTenancy.CatalogueTables, .. MultiTenancy.MasterDataTables, .. MultiTenancy.StoreTables,
             .. MultiTenancy.ChildTables.Select(c => c.Table), .. MultiTenancy.AppendOnlyChildTables.Select(c => c.Table),
+            .. TenantSettings.CatalogueTables, .. TenantSettings.ServerOnlyTables,
         ];
+        string[] laterTenantOwned = [.. MultiTenancy.TenantOwnedTables, .. TenantSettings.SecuredTables];
 
-        Assert.Equal(MultiTenancy.TenantOwnedTables.Order(), withPolicies.Order());
+        Assert.Equal(laterTenantOwned.Order(), withPolicies.Order());
         Assert.Equal(withPolicies.Length, withPolicies.Distinct().Count());
     }
 }

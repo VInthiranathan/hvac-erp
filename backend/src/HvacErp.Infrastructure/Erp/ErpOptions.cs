@@ -1,24 +1,23 @@
 namespace HvacErp.Infrastructure.Erp;
 
 /// <summary>
-/// The main-ERP connection (<c>Erp</c> section; <c>Erp__…</c> environment variables in deployment).
+/// How the server runs the ERP integration (<c>Erp</c> section; <c>Erp__…</c> environment variables in
+/// deployment). Where each company's ERP is, and its key, is the company's own connection, set by its
+/// Admin and stored in the database.
 /// </summary>
 public sealed class ErpOptions
 {
     /// <summary>Configuration section name.</summary>
     public const string Section = "Erp";
 
-    /// <summary>Provider name of the connector to use: <c>None</c> (off) or <c>Http</c>.</summary>
-    public string Provider { get; set; } = "None";
+    /// <summary>Accepts <c>http://</c> ERP addresses. Development only: keys and orders would travel in clear.</summary>
+    public bool AllowInsecureHttp { get; set; }
 
-    /// <summary><c>Http</c>: base URL of the ERP's order API (orders are POSTed to <c>{BaseUrl}/orders</c>).</summary>
-    public string? BaseUrl { get; set; }
-
-    /// <summary><c>Http</c>: API key sent in <see cref="ApiKeyHeader"/>. A secret: set it as an environment variable.</summary>
-    public string? ApiKey { get; set; }
-
-    /// <summary><c>Http</c>: header carrying <see cref="ApiKey"/>.</summary>
-    public string ApiKeyHeader { get; set; } = "X-Api-Key";
+    /// <summary>
+    /// Lets the server call ERP addresses on loopback and private networks. Development only (the mock
+    /// ERP on localhost): in deployment it would let a company point the server at its own network.
+    /// </summary>
+    public bool AllowPrivateNetworks { get; set; }
 
     /// <summary>Request timeout in seconds.</summary>
     public int TimeoutSeconds { get; set; } = 20;

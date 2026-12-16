@@ -1,21 +1,14 @@
-using Microsoft.Extensions.Options;
 using HvacErp.Application.Erp;
 
 namespace HvacErp.Infrastructure.Erp;
 
 /// <summary>
-/// Picks the connector named by <c>Erp:Provider</c> among the registered ones. Adding an ERP means
-/// registering another <see cref="IErpConnector"/>; the choice is configuration.
+/// The registered <see cref="IErpConnector"/>s by name. Adding a kind of ERP means registering another
+/// connector; which one a company uses is its connection's provider.
 /// </summary>
-public sealed class ErpConnectorResolver(IEnumerable<IErpConnector> connectors, IOptionsMonitor<ErpOptions> options)
-    : IErpConnectorResolver
+public sealed class ErpConnectorResolver(IEnumerable<IErpConnector> connectors) : IErpConnectorResolver
 {
     /// <inheritdoc />
-    public IErpConnector? Current => ByName(options.CurrentValue.Provider);
-
-    /// <inheritdoc />
     public IErpConnector? ByName(string name) =>
-        string.Equals(name, "None", StringComparison.OrdinalIgnoreCase)
-            ? null
-            : connectors.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+        connectors.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 }
