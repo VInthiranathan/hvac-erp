@@ -41,7 +41,7 @@ public class ErpExportServiceTests
         _resolver = new FakeResolver(_connector);
         var user = new FakeCurrentUser("sales@example.com");
         _erp = Service(user);
-        _quotes = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db), user, _erp);
+        _quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), user, _erp);
     }
 
     private async Task<int> CreateQuoteAsync(bool confirm)

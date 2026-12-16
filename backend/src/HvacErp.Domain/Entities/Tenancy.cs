@@ -68,13 +68,6 @@ public class Store : ITenantOwned
     /// <summary>False hides the store from the switcher; its history stays readable.</summary>
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
-    /// <summary>
-    /// The last quote number this store handed out. The next one is one more than this or than the
-    /// highest number on file, whichever is larger, so the number of a deleted quote is never given
-    /// to another one. Written only while the store's numbering is locked (<c>IQuoteNumberSeries</c>).
-    /// </summary>
-    public int LastQuoteNumber { get; set; }
 }
 
 /// <summary>

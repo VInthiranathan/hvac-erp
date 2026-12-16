@@ -29,7 +29,7 @@ public class QuoteListTests
             new QuoteStatus { Code = QuoteStatusCodes.Recalled, Label = "Recalled", SortOrder = 2 },
             new QuoteStatus { Code = QuoteStatusCodes.Confirmed, Label = "Confirmed", SortOrder = 3 });
         _db.SaveChanges();
-        _sut = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db), new FakeCurrentUser());
+        _sut = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), new FakeCurrentUser());
     }
 
     private Quote Add(Client client, int number, int daysAgo, string status = QuoteStatusCodes.Draft,

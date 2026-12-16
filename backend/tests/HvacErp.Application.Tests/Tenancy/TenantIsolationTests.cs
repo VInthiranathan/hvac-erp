@@ -54,7 +54,7 @@ public class TenantIsolationTests
     }
 
     private static QuoteService Quotes(AppDbContext db, IErpExportService? erp = null) =>
-        new(db, TestDb.Numbering(db), new QuotePricingService(db), new FakeCurrentUser(), erp);
+        new(db, new QuoteNumberingService(db), new QuotePricingService(db), new FakeCurrentUser(), erp);
 
     private static UpsertQuoteRequest QuoteRequest(Client client, Product product) => new(
         client.Id, null, null, QuoteDepartmentCodes.Store, true, VatCodes.Exempt, 0m, null, null, null,

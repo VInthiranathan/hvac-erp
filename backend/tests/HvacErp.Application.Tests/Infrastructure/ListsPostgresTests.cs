@@ -102,7 +102,7 @@ public class ListsPostgresTests
                 await SeedCompanyAsync(other);
             }
 
-            await QuotesAsync(new QuoteService(db, TestDb.Numbering(db), new QuotePricingService(db), new FakeCurrentUser()));
+            await QuotesAsync(new QuoteService(db, new QuoteNumberingService(db), new QuotePricingService(db), new FakeCurrentUser()));
             await RepairsAsync(new RepairService(db, new FakeCurrentUser()));
             await InstallationsAsync(new InstallationService(db, new FakeCurrentUser(), new RecordingCalendarNotifier()));
         }

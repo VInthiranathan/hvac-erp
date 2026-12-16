@@ -51,7 +51,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, CI dependency and secret scanning done; rate limiting, audit trail open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, CI dependency and secret scanning done; audit trail open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -583,9 +583,10 @@ Found by reading the code against a live-deployment threat model. Each item name
   requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - **No audit trail beyond status events**: who changed a price, a client's data or a role is not
   recorded; there is no way to export or erase one customer's personal data on request.
-- ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` took `MAX(number) + 1` in
-  application code. Two simultaneous first quotes collided on the unique index and one user got a
-  409 for a number they never typed; the number of a deleted quote was handed out again.
+- ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` takes `MAX(number) + 1` in
+  application code, so two simultaneous first quotes collided on the unique index and one user got a
+  409 for a number they never typed; two quotes for one client at once could collide on the revision
+  the same way. Now numbering and the insert run under the store's lock.
 
 **Design**
 - **Access is granted, never assumed.** `users.status` (`Invited` / `Active` / `Disabled`); the
@@ -612,10 +613,9 @@ Found by reading the code against a live-deployment threat model. Each item name
   written by a `SaveChanges` interceptor for a whitelist of entities, append-only, Admin-read;
   `GET /api/clients/{id}/export` (everything held about one person) and an anonymise action that
   blanks identity fields while keeping the fiscal records the law requires.
-- **Numbering**: a per-store counter for new quote numbers; number, version and revision computed
-  and inserted while the store's numbering is held. *As built*: one row lock per store rather than
-  a sequence plus a per-client advisory lock — a sequence per store would be created with every
-  store, and one lock covers new numbers, versions and revisions alike.
+- **Numbering**: number, version and revision are read and claimed under one per-store lock, a
+  Postgres transaction-level advisory lock: a failed insert skips no number (a sequence would) and
+  it needs no table or migration.
 
 **Steps**
 - [ ] §21 today, no code: sign-ups off; Data API off or `public` removed from its exposed schemas
@@ -645,14 +645,12 @@ Found by reading the code against a live-deployment threat model. Each item name
   anonymous ones per client address (120 / min); `/health` never. HSTS outside Development. The
   mock ERP answers 404 in Production unless `MockErp:AllowInProduction` is also set.
 - [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
-- [x] Quote numbering per store without races (migration `QuoteNumberSeries`): `stores.last_quote_number`
-  is the store's counter, and `IQuoteNumberSeries` holds the store's row (`FOR NO KEY UPDATE`) from
-  reading its quotes to the commit of the new one, so concurrent quotes get consecutive numbers,
-  versions and revisions; other stores, and inserts into the same store, are not held up. A new
-  number is one more than the counter or the highest number on file, whichever is larger, so a
-  deleted quote's number is never reused and rows inserted without the counter cannot collide.
-  Postgres tests: simultaneous new clients across two stores, simultaneous revisions of one client,
-  the lock's scope, the migration's backfill.
+- [x] Quote numbering per store without races: `QuoteService.CreateAsync` numbers and inserts inside
+  `IAppDbContext.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, storeId)` — a transaction holding
+  `pg_advisory_xact_lock`, which waits across API instances and is released by the commit. Pricing
+  stays outside the lock. `QuoteNumberingPostgresTests`: eight first quotes at once get 1…8, eight
+  quotes for one client and unit get revisions 0…7 (both fail without the lock). Later series (§13
+  duplicates, §19 documents) take their own `ExclusiveScope`.
 - [x] Dependency and secret scanning in CI (`.github/workflows/security.yml`, also weekly): NuGet
   advisories (`dotnet list package --vulnerable --include-transitive`), npm advisories
   (`frontend/scripts/audit-check.mjs` — production dependencies without exceptions, tooling with

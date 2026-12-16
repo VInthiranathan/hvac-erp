@@ -59,7 +59,7 @@ public class InstallationServiceTests
     {
         var quote = AddQuote(QuoteStatusCodes.Confirmed);
         var installation = await _sut.CreateAsync(Request(quote.Id));
-        var quotes = new QuoteService(_db, TestDb.Numbering(_db), new QuotePricingService(_db), new FakeCurrentUser());
+        var quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), new FakeCurrentUser());
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.DeleteAsync(quote.Id));
         Assert.Contains("calendar", error.Message);

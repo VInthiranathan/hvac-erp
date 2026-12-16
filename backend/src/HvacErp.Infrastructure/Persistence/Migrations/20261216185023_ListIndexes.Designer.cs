@@ -2166,10 +2166,6 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.Property<int>("LastQuoteNumber")
-                        .HasColumnType("integer")
-                        .HasColumnName("last_quote_number");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)

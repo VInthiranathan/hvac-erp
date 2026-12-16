@@ -33,9 +33,6 @@ public static class TestDb
         return new AppDbContext(options, tenant ?? DefaultTenant);
     }
 
-    /// <summary>The quote numbering as production wires it, on <paramref name="db"/>.</summary>
-    public static QuoteNumberingService Numbering(AppDbContext db) => new(db, new QuoteNumberSeries(db));
-
     /// <summary>The three VAT rows exactly as seeded in production (legacy literals).</summary>
     public static void SeedVatOptions(AppDbContext db)
     {

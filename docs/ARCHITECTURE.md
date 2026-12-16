@@ -74,10 +74,7 @@ see it, and another instance only catches up when the entries expire.
   lives on the parent. Query `context.Quotes.Include(...)`, or put the parent in the predicate
   (`a.Quote.Id == quoteId`), never a bare `context.QuoteAttachments.Where(a => a.Id == …)`.
 - **Code that needs the store** reads `context.Tenant` (`RequireStoreId()` gives the 400 "select a
-  store" when a user works in several and chose none). Quote numbers run per store: a quote is
-  numbered and inserted only through `IQuoteNumberingService.AddNumberedAsync`, which holds the
-  store's numbering (`IQuoteNumberSeries`, a row lock on the store) until the insert commits —
-  never compute a number with `Max(...) + 1` elsewhere.
+  store" when a user works in several and chose none). Quote numbers run per store.
 - **`IgnoreQueryFilters()` needs a replacement predicate** in the same query (the caller's user id,
   for "my memberships") and a comment saying why.
 - **`AsSystem()`** is for code with no caller behind it — the outbox worker, sign-in resolution,
@@ -158,6 +155,12 @@ see it, and another instance only catches up when the entries expire.
   What comes back (an ERP order's state, its invoice number) is read through the same port by the
   same worker, claimed the same way, and kept in ERP-neutral terms (`ErpOrderStates`) with the
   remote system's own wording as a label.
+- **A number read from the table and then inserted is claimed under a lock.** `MAX + 1` (or "the
+  client's last revision + 1") followed by an insert races between requests. Read and save inside
+  `IAppDbContext.BeginExclusiveAsync(scope, key)` — a Postgres transaction-level advisory lock that
+  holds across API instances until the commit — with a new `ExclusiveScope` value per series, and
+  keep slow work (pricing, remote calls) outside it. See `QuoteService.CreateAsync` and
+  `QuoteNumberingPostgresTests`.
 - **A stored file is a path, never a URL.** Generated PDFs and attachments are private documents:
   the row keeps the object's path (`…Path` columns), and a browser reaches the file only through
   `IFileStorageService.CreateSignedUrlAsync` — a link that expires after `DocumentLinks.Lifetime`,

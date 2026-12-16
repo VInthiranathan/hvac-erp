@@ -102,7 +102,6 @@ public static class DependencyInjection
         services.AddTransient<IErpConnector>(sp => sp.GetRequiredService<HttpJsonErpConnector>());
         services.AddScoped<IErpConnectorResolver, ErpConnectorResolver>();
         services.AddScoped<IErpExportClaims, ErpExportClaims>();
-        services.AddScoped<IQuoteNumberSeries, QuoteNumberSeries>();
         // The worker's job and outbox metrics; exported only when the API configures telemetry.
         services.AddMetrics();
         services.TryAddSingleton<AppMetrics>();

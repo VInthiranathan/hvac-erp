@@ -79,9 +79,16 @@ public class QuoteService(
         await ApplyRequestAsync(quote, request, cancellationToken);
         await pricing.PriceAsync(quote, cancellationToken);
 
-        // Numbered and saved while the store's numbering is held, so two quotes created at the same
-        // moment never collide on a number (priced first: the lock is held only for the insert).
-        await numbering.AddNumberedAsync(quote, cancellationToken);
+        // Numbering reads the store's series (the next free number, the client's versions and
+        // revisions) and the insert claims it: hold the store's lock across both, so two people
+        // creating quotes at once never pick the same number.
+        await using (var series = await context.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, quote.StoreId, cancellationToken))
+        {
+            await numbering.AssignNumberingAsync(quote, cancellationToken);
+            context.Quotes.Add(quote);
+            await context.SaveChangesAsync(cancellationToken);
+            await series.CommitAsync(cancellationToken);
+        }
 
         var reloaded = await LoadDetailedAsync(quote.Id, cancellationToken);
         return reloaded.ToDetailDto();
