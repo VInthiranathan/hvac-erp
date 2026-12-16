@@ -545,9 +545,10 @@ Found by reading the code against a live-deployment threat model. Each item name
   requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - **No audit trail beyond status events**: who changed a price, a client's data or a role is not
   recorded; there is no way to export or erase one customer's personal data on request.
-- **Quote numbers race**: `QuoteNumberingService` takes `MAX(number) + 1` in application code. Two
-  simultaneous first quotes collide on the unique index and one user gets a 409 for a number they
-  never typed.
+- ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` takes `MAX(number) + 1` in
+  application code, so two simultaneous first quotes collided on the unique index and one user got a
+  409 for a number they never typed; two quotes for one client at once could collide on the revision
+  the same way. Now numbering and the insert run under the store's lock.
 
 **Design**
 - **Access is granted, never assumed.** `users.status` (`Invited` / `Active` / `Disabled`); the
@@ -574,8 +575,9 @@ Found by reading the code against a live-deployment threat model. Each item name
   written by a `SaveChanges` interceptor for a whitelist of entities, append-only, Admin-read;
   `GET /api/clients/{id}/export` (everything held about one person) and an anonymise action that
   blanks identity fields while keeping the fiscal records the law requires.
-- **Numbering**: a Postgres sequence for new quote numbers (per store once §6 lands); version and
-  revision computed under a per-client advisory lock.
+- **Numbering**: number, version and revision are read and claimed under one per-store lock, a
+  Postgres transaction-level advisory lock: a failed insert skips no number (a sequence would) and
+  it needs no table or migration.
 
 **Steps**
 - [ ] §21 today, no code: sign-ups off; Data API off or `public` removed from its exposed schemas
@@ -605,7 +607,12 @@ Found by reading the code against a live-deployment threat model. Each item name
   anonymous ones per client address (120 / min); `/health` never. HSTS outside Development. The
   mock ERP answers 404 in Production unless `MockErp:AllowInProduction` is also set.
 - [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
-- [ ] Quote number sequence per store; concurrency test in the Postgres suite.
+- [x] Quote numbering per store without races: `QuoteService.CreateAsync` numbers and inserts inside
+  `IAppDbContext.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, storeId)` — a transaction holding
+  `pg_advisory_xact_lock`, which waits across API instances and is released by the commit. Pricing
+  stays outside the lock. `QuoteNumberingPostgresTests`: eight first quotes at once get 1…8, eight
+  quotes for one client and unit get revisions 0…7 (both fail without the lock). Later series (§13
+  duplicates, §19 documents) take their own `ExclusiveScope`.
 - [ ] Dependency and secret scanning in CI (`dotnet list package --vulnerable`, `npm audit`,
   secret scan), failing on high severity.
 

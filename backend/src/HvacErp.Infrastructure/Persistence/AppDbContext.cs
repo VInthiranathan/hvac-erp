@@ -183,6 +183,10 @@ public class AppDbContext : DbContext, IAppDbContext
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<IExclusiveTransaction> BeginExclusiveAsync(ExclusiveScope scope, int key, CancellationToken cancellationToken = default) =>
+        ExclusiveTransaction.BeginAsync(this, scope, key, cancellationToken);
+
     /// <summary>
     /// Stamps the tenant (and store) on new rows and refuses any write outside the caller's tenant
     /// and stores. The query filters already keep foreign rows out of reach; this catches the cases
