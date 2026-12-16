@@ -5,6 +5,13 @@ first unchecked box of the next item in §1's *Suggested order*. What was delive
 here; the detail lives in git history, the [README](../README.md) and
 [ARCHITECTURE.md](ARCHITECTURE.md), not duplicated back into this file.
 
+**Dashboard**: [`docs/dashboard/index.html`](dashboard/index.html) shows this file as progress bars,
+the suggested order with where to resume, and gaps (status table vs checkboxes, open §22 questions,
+items waiting on a deployment). It is generated: after editing this file run
+`node docs/dashboard/build.mjs`; CI fails while the page is stale. Keep the formats it reads — the
+§1 table, `## N. Title` headings, `- [ ]` / `- [x]` items, `§N` references and `~~struck~~` or
+**decided** questions in §22.
+
 **Ground rules**
 
 - Everything in the codebase — entities, services, endpoints, Angular symbols, seeds, defaults — is
@@ -53,7 +60,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | F-Gas compliance register | ❌ | §17 — records exist, the register does not; Italian Banca Dati F-gas integration planned |
 | Notifications and document archive | ❌ | §18 |
 | Warehouse and purchasing | ❌ | §19 |
-| Platform and quality | ❌ | §20 |
+| Platform and quality | 🟡 | §20 — telemetry done |
 | Operations checklist for a deployment | — | §21 |
 | Open product questions | — | §22 |
 
@@ -339,7 +346,10 @@ users, roles and store access, per-store numbering and overrides.
 - [ ] Per-tenant look on the login page by host name, if tenants ever get their own domains (§22).
 - [ ] Store shown as a column / filter in the lists when the user works in several (§8); installers
   and crews assignable to a store (today they are tenant-wide).
-- [ ] Cache sign-in resolution for a few seconds per user (two indexed queries per request today).
+- [x] Cache sign-in resolution for a few seconds per user: `AccessCache` keyed by user, tenant and
+  store (`Auth:AccessCacheSeconds`, default 5, 0 = off); `AccessChangeInterceptor` clears it on any
+  save touching users, memberships, store access, stores or tenants, so revoking access is immediate
+  on the instance that made the change and takes at most the TTL on the others.
 - [ ] Onboard a second tenant on a deployment.
 
 ## 7. Statistics
@@ -553,8 +563,8 @@ Found by reading the code against a live-deployment threat model. Each item name
   here, and a scheduled installation blocked the delete only as a generic foreign-key 400.
 - **F-Gas records can be deleted** (`DELETE /api/fgas-records/{id}`) although they are compliance
   evidence; §2 describes the API as append-only.
-- **No rate limiting, HSTS or forwarded-header handling** in `Program.cs`; the anonymous endpoints
-  (`/api/branding`, `/mock-erp`, `/health`) are the exposed surface.
+- ~~No rate limiting, HSTS or forwarded-header handling~~ — done, see *Edge* below; anonymous
+  requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - **No audit trail beyond status events**: who changed a price, a client's data or a role is not
   recorded; there is no way to export or erase one customer's personal data on request.
 - ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` took `MAX(number) + 1` in
@@ -612,8 +622,12 @@ Found by reading the code against a live-deployment threat model. Each item name
   *Cancelled*.
 - [x] Deleting a quote, repair or installation deletes its PDF and attachment files.
 - [ ] Still open: F-Gas delete (goes with the void entry of §17).
-- [ ] Rate limiter, HSTS, forwarded headers, mock-ERP production guard. Needs the deployment's
-  proxy topology: a limiter keyed on the wrong client address throttles everyone at once.
+- [x] Rate limiter, HSTS, forwarded headers, mock-ERP production guard (`Edge` section,
+  `HvacErp.Api/Edge`). The proxy topology is a setting, `Edge:ForwardedHops`: unset, forwarded
+  headers are ignored and anonymous requests are not limited, so a limiter keyed on the proxy's
+  address can never throttle everyone at once. Signed-in callers are limited per user (600 / min),
+  anonymous ones per client address (120 / min); `/health` never. HSTS outside Development. The
+  mock ERP answers 404 in Production unless `MockErp:AllowInProduction` is also set.
 - [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
 - [x] Quote numbering per store without races (migration `QuoteNumberSeries`): `stores.last_quote_number`
   is the store's counter, and `IQuoteNumberSeries` holds the store's row (`FOR NO KEY UPDATE`) from
@@ -1037,8 +1051,12 @@ Not features; they keep the features above cheap to build and safe to run.
 - [ ] **Module switches**: `enabled_modules` per deployment (later per tenant, §6) hiding
   navigation and refusing the endpoints of modules a company does not use — warehouse, F-Gas, ERP,
   field app.
-- [ ] **Telemetry**: OpenTelemetry traces and metrics (request, EF, outbox depth and age, job
-  outcomes) to any OTLP endpoint; alerts on outbox age and failed jobs.
+- [x] **Telemetry**: OpenTelemetry traces (requests except `/health`, outgoing HTTP, SQL) and
+  metrics (requests, HTTP, runtime, `hvac.jobs.*`, `hvac.erp.outbox.*` pending / failed / oldest
+  age) to any OTLP endpoint, on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`Observability/Telemetry.cs`,
+  `AppMetrics`). Query strings are redacted. Alerts are the collector's: suggested rules in the
+  README. EF spans come from Npgsql's instrumentation (SQL), not EF's own (still beta). The
+  §20 job runner should record its jobs through `AppMetrics.RecordJobRun` too.
 - [ ] **Performance budget**: `GET /api/lookups/products` returns the whole active catalogue with
   its tiers to every wizard; page and search it server-side past a few hundred rows. A seeded
   load test (the demo dataset × 10) with `EXPLAIN` checked for the list queries of §8.
@@ -1075,12 +1093,19 @@ Not code — settings each deployment should have. See the README's *Deployment*
   bucket **private** in the dashboard. Until step 4 the old public links keep working, so there is
   no outage window, and no protection either.
 - [ ] Supabase Auth **leaked password protection** on (Dashboard → Auth → Password security).
-- [ ] `MockErp__Enabled` unset in production.
+- [ ] `MockErp__Enabled` unset in production (the mock is now refused there anyway unless
+  `MockErp__AllowInProduction=true`, which only §5's end-to-end check should set, and only for it).
+- [ ] `Edge__ForwardedHops=1` on Render (one proxy, which terminates TLS): turns on the anonymous
+  rate limit, real client addresses and HSTS on `https` requests. Until it is set the API logs a
+  warning at startup.
 - [ ] `Secrets__EncryptionKey` set (32+ random characters, e.g. `openssl rand -base64 32`) before
   any company saves an ERP API key, and kept: changing it makes every stored key unreadable.
   `Erp__AllowInsecureHttp` and `Erp__AllowPrivateNetworks` never set.
 - [ ] Render health-check path `/health/live`.
 - [ ] Optional: Sentry projects, `Sentry__Dsn` (API) and `HVAC_SENTRY_DSN` (SPA).
+- [ ] Optional: an OTLP collector (Grafana Cloud, Honeycomb, a self-hosted collector…):
+  `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (a secret), and the alerts the README
+  suggests on the outbox and job metrics.
 - [ ] Before running more than one API instance: Redis and `Redis__ConnectionString`, and the
   export-worker lock of §5.
 - [ ] Persist ASP.NET data-protection keys (today they live in the container; only matters for

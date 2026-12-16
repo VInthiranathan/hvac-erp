@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using HvacErp.Application.Common;
+using HvacErp.Infrastructure.Auth;
 using HvacErp.Infrastructure.Health;
 using HvacErp.Infrastructure.Persistence;
 using System.Net;
@@ -45,6 +46,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Supabase:Url", "https://test.supabase.co");
         builder.UseSetting("Supabase:ServiceRoleKey", "test-key");
         builder.UseSetting("ConnectionStrings:Postgres", "Host=unused");
+        // Every test signs in as the same user; RateLimitTests switch the limiter back on.
+        builder.UseSetting("Edge:RateLimit:Enabled", "false");
         foreach (var (key, value) in ExtraSettings)
         {
             builder.UseSetting(key, value);
@@ -54,7 +57,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(_databaseName));
+            // Keep the access-cache invalidation the real registration has.
+            services.AddDbContext<AppDbContext>((sp, options) => options.UseInMemoryDatabase(_databaseName)
+                .AddInterceptors(sp.GetRequiredService<AccessChangeInterceptor>()));
 
             services.AddAuthentication(options =>
                 {

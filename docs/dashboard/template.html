@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HVAC ERP roadmap dashboard</title>
+<meta name="claude:search" content="A progress dashboard for the HVAC ERP product roadmap, generated from the repository's ROADMAP.md. It shows how much planned work is done per section, the suggested order and where to resume, gaps such as status drift, items waiting on product decisions or a deployment, and a searchable checklist of every section. Swiss-timetable styling: black and white with signal red.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#000,#f2f2f2);--red:light-dark(#e4002b,#ff3b55);--grey:light-dark(#dcdcdc,#333);--mute:light-dark(#5e5e5e,#a3a3a3);--panel:light-dark(#f3f3f3,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-top:6px solid var(--ink)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,.num{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:20px}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;background:var(--panel);padding:0 4px}
+.lead{color:var(--mute);margin-top:12px}
+.red{color:var(--red)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);margin-top:32px;align-items:start}
+.big{font-size:clamp(96px,16vw,200px);font-stretch:112%;font-weight:800;line-height:.85;letter-spacing:-.03em}
+.big small{font-size:.35em}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;margin-top:28px;border-top:2px solid var(--ink);padding-top:16px}
+.kpis .num{font-size:clamp(30px,4vw,40px)}
+.kpis span{display:block;color:var(--mute);font-size:14px}
+.kpis a{text-decoration:none}
+.bars{list-style:none;margin:0;padding:0}
+.bars li{display:grid;grid-template-columns:2.6em minmax(0,1fr) 4.2em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--grey)}
+.bars a{display:contents;text-decoration:none}
+.bars .t{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .ct{font-size:14px;text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.n{font-weight:800;font-stretch:112%}
+.track{height:10px;background:var(--grey);margin-top:3px;display:flex}
+.track i{display:block;height:100%;background:var(--ink)}
+.bars li.next .n,.bars li.next .t{color:var(--red)}
+.bars li.next .track i{background:var(--red)}
+.bars li:hover .t{text-decoration:underline}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px;background:var(--grey);border:2px solid var(--grey)}
+.steps li{background:var(--bg);padding:14px 16px 16px}
+.steps .num{font-size:36px;color:var(--mute)}
+.steps li.now{background:var(--red);color:#fff}
+.steps li.now .num,.steps li.now .mute{color:#fff}
+.steps li.done .num{color:var(--ink)}
+.steps .track{margin:10px 0 8px}
+.steps li.now .track{background:rgb(255 255 255/.35)}.steps li.now .track i{background:#fff}
+.mute{color:var(--mute);font-size:14px}
+.resume{margin-top:20px;border-left:6px solid var(--red);padding:12px 16px;background:var(--panel)}
+.gaps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.gaps>div{border-top:2px solid var(--ink);padding-top:12px}
+.gaps .num{font-size:56px}
+.gaps ul{margin:12px 0 0;padding:0;list-style:none}
+.gaps li{padding:8px 0;border-bottom:1px solid var(--grey);font-size:15px}
+.gaps li.sub{padding-left:1.2em}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+input{flex:1 1 240px}
+input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+details{border-bottom:1px solid var(--grey)}
+details:first-of-type{border-top:2px solid var(--ink)}
+summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:3em minmax(0,1fr) minmax(90px,200px) 4.5em;gap:12px;align-items:center;padding:12px 0;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary .n{font-size:22px}
+summary b{font-weight:700}
+.chip{display:inline-block;font-size:13px;padding:1px 8px;border:1px solid currentColor;margin:2px 4px 2px 0;white-space:nowrap}
+.chip.r{color:var(--red)}
+.chip.k{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.body{padding:0 0 18px 3.75em}
+.items{list-style:none;margin:10px 0 0;padding:0}
+.items li{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:6px;padding:6px 0;border-top:1px solid var(--grey);font-size:15px}
+.items li.d1{margin-left:1.6em}
+.items li.done{color:var(--mute)}
+.box{width:16px;height:16px;border:2px solid var(--ink);margin-top:3px;display:grid;place-items:center}
+.done .box{background:var(--mute);border-color:var(--mute)}
+.done .box::after{content:"";width:8px;height:4px;border:solid var(--bg);border-width:0 0 2px 2px;transform:rotate(-45deg) translate(1px,-1px)}
+.items li.first{color:var(--red)}.items li.first .box{border-color:var(--red)}
+.empty{color:var(--mute);padding:16px 0}
+.delivered{display:flex;flex-wrap:wrap;gap:6px}
+.delivered .chip{font-size:15px;padding:4px 10px}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:860px){.hero,.gaps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){summary{grid-template-columns:2.4em minmax(0,1fr) 3.6em}summary .track{display:none}.body{padding-left:0}}
+@media(prefers-reduced-motion:no-preference){.track i{transition:width .4s}}
+</style>
+</head>
+<body>
+<header class="band" style="border-top:0">
+  <div class="in">
+    <p class="mute">HVAC ERP · roadmap dashboard · generated from <code>docs/ROADMAP.md</code></p>
+    <h1 id="headline">Roadmap progress</h1>
+    <p class="lead" id="sub"></p>
+    <div class="hero">
+      <div>
+        <div class="big" id="pct"></div>
+        <div class="kpis" id="kpis"></div>
+      </div>
+      <div>
+        <h3>Items done per section</h3>
+        <ul class="bars" id="bars"></ul>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="next">
+  <div class="in">
+    <h2>Suggested order</h2>
+    <ol class="steps" id="steps"></ol>
+    <div class="resume" id="resume"></div>
+    <p class="mute" id="orderNote" style="margin-top:12px"></p>
+  </div>
+</section>
+
+<section class="band" id="gaps">
+  <div class="in">
+    <h2>Gaps</h2>
+    <div class="gaps">
+      <div><div class="num red" id="gDriftN"></div><h3>Status table out of step with the checkboxes</h3><ul id="gDrift"></ul></div>
+      <div><div class="num red" id="gDecN"></div><h3>Open product questions (§22)</h3><ul id="gDec"></ul></div>
+      <div><div class="num red" id="gOutN"></div><h3>Waiting on a deployment or outside input</h3><ul id="gOut"></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="sections">
+  <div class="in">
+    <h2>Every section</h2>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search items, e.g. paging, F-Gas, audit" aria-label="Search items">
+      <select id="f" aria-label="Show">
+        <option value="all">All items</option>
+        <option value="open">Open items</option>
+        <option value="blocked">Blocked items</option>
+        <option value="done">Done items</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </div>
+</section>
+
+<section class="band" id="delivered">
+  <div class="in">
+    <h2>Delivered before the checklists (§2)</h2>
+    <div class="delivered" id="dlv"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="in">
+    <p id="foot"></p>
+    <p>To update: edit <code>docs/ROADMAP.md</code>, then run <code>node docs/dashboard/build.mjs</code>. CI fails when this page is stale.</p>
+  </div>
+</footer>
+
+<script>
+{
+const D = /*__ROADMAP_DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const known = new Set(D.plans.map((p) => p.n));
+const md = (s) => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+  .replace(/~~(.+?)~~/g, '<s>$1</s>')
+  .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:]|$)/g, '$1<i>$2</i>')
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+  .replace(/§(\d+)/g, (m, n) => known.has(+n) ? `<a href="#s-${n}">§${n}</a>` : m);
+const plain = (s) => s.replace(/[`*~]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// Product work excludes §21, the per-deployment operations checklist.
+const product = D.plans.filter((p) => p.n !== 21);
+const ops = D.plans.find((p) => p.n === 21);
+const stats = (p) => ({ done: p.items.filter((i) => i.done).length, all: p.items.length });
+const all = product.flatMap((p) => p.items);
+const done = all.filter((i) => i.done).length;
+const byN = Object.fromEntries(D.plans.map((p) => [p.n, p]));
+const firstOpen = (p) => p.items.find((i) => !i.done);
+
+// The current step: the first in the suggested order with an open item.
+const steps = D.order.map((s) => {
+  const ps = s.sections.map((n) => byN[n]).filter(Boolean);
+  const st = ps.reduce((a, p) => { const x = stats(p); return { done: a.done + x.done, all: a.all + x.all }; }, { done: 0, all: 0 });
+  return { ...s, ps, ...st, open: ps.some((p) => firstOpen(p)) || (!st.all && ps.length) };
+});
+const cur = steps.find((s) => s.open);
+const curPlan = cur?.ps.find((p) => firstOpen(p));
+const sectionsDone = product.filter((p) => p.items.length && p.items.every((i) => i.done)).length;
+const openQ = D.questions.filter((q) => !q.decided);
+const decItems = product.flatMap((p) => p.items.filter((i) => i.blocked === 'decision').map((i) => ({ p, i })));
+const outItems = product.flatMap((p) => p.items.filter((i) => i.blocked === 'outside').map((i) => ({ p, i })));
+const opsOpen = ops ? ops.items.filter((i) => !i.done).length : 0;
+
+$('headline').textContent = `${pct(done, all.length)}% of planned work is done${curPlan ? `; §${curPlan.n} ${curPlan.title.toLowerCase()} is next` : ''}`;
+$('sub').textContent = `${done} of ${all.length} checklist items across ${product.length} sections, plus ${D.delivered.length} milestones delivered before the checklists. ${plural(D.drift.length + openQ.length, 'gap')} flagged below.`;
+$('pct').innerHTML = `${pct(done, all.length)}<small>%</small>`;
+$('kpis').innerHTML = [
+  [`${done}/${all.length}`, 'checklist items done', '#sections'],
+  [`${sectionsDone}/${product.length}`, 'sections complete', '#sections'],
+  [openQ.length, 'open product questions', '#gaps'],
+  [opsOpen, 'deployment steps open (§21)', '#s-21'],
+].map(([v, l, h]) => `<a href="${h}"><div class="num">${esc(v)}</div><span>${esc(l)}</span></a>`).join('');
+
+$('bars').innerHTML = product.map((p) => {
+  const x = stats(p);
+  const isNext = cur && cur.sections.includes(p.n);
+  return `<li class="${isNext ? 'next' : ''}"><a href="#s-${p.n}"><span class="n">§${p.n}</span><span><span class="t">${esc(p.title)}</span><span class="track"><i style="width:${pct(x.done, x.all)}%"></i></span></span><span class="ct">${x.all ? `${x.done}/${x.all}` : 'no list'}</span></a></li>`;
+}).join('');
+
+$('steps').innerHTML = steps.map((s) => {
+  const cls = s === cur ? 'now' : !s.open ? 'done' : '';
+  const head = plain(s.text.split(' — ')[0]);
+  return `<li class="${cls}"><div class="num">${s.step}</div><b>${esc(head)}</b><div class="track"><i style="width:${pct(s.done, s.all)}%"></i></div><div class="mute">${s.all ? `${s.done} of ${s.all} done` : 'no checklist yet'}${s === cur ? ' · now' : ''}</div></li>`;
+}).join('');
+const fo = curPlan && firstOpen(curPlan);
+$('resume').innerHTML = fo
+  ? `<b>Resume from</b> <a href="#s-${curPlan.n}">§${curPlan.n}</a>: ${md(fo.text)}${fo.blocked ? ` <span class="chip r">${fo.blocked === 'decision' ? 'needs a decision' : 'needs a deployment'}</span>` : ''}`
+  : '<b>Every step in the suggested order is done.</b>';
+$('orderNote').innerHTML = md(D.orderNote);
+
+$('gDriftN').textContent = D.drift.length;
+$('gDrift').innerHTML = D.drift.map((d) => `<li><a href="#s-${d.n}">§${d.n} ${esc(byN[d.n].title)}</a>: marked <b>${esc(d.says)}</b>, but ${esc(d.but)}.</li>`).join('') || '<li>None. The table matches the checkboxes.</li>';
+$('gDecN').textContent = openQ.length;
+$('gDec').innerHTML = openQ.map((q) => `<li class="${q.depth ? 'sub' : ''}"><b>${md(q.title)}</b>${q.refs.filter((r) => known.has(r)).map((r) => ` <a class="chip" href="#s-${r}">§${r}</a>`).join('')}</li>`).join('')
+  + (decItems.length ? `<li class="mute">${plural(decItems.length, 'checklist item')} wait on these: ${decItems.map(({ p }) => `<a href="#s-${p.n}">§${p.n}</a>`).join(', ')}</li>` : '');
+$('gOutN').textContent = outItems.length + opsOpen;
+$('gOut').innerHTML = outItems.map(({ p, i }) => `<li><a href="#s-${p.n}">§${p.n}</a> ${esc(plain(i.text).split(/[.:(—]/)[0])}</li>`).join('')
+  + (ops ? `<li><a href="#s-21">§21 operations checklist</a>: ${opsOpen} of ${ops.items.length} steps to confirm on each deployment.</li>` : '');
+
+$('dlv').innerHTML = D.delivered.map((d) => `<span class="chip k">${esc(d)}</span>`).join('');
+$('foot').innerHTML = `Source <code>${esc(D.source)}</code> · content hash <code>${esc(D.sourceHash)}</code>. Status chips come from the §1 table; “blocked” marks open items that refer to §22 (a decision) or to a deployment.`;
+
+const chip = { done: ['k', 'done'], partial: ['', 'partly done'], todo: ['', 'not started'], none: ['', 'checklist'] };
+function renderList() {
+  const q = $('q').value.trim().toLowerCase();
+  const f = $('f').value;
+  const keep = (i) => (f === 'all' || (f === 'open' && !i.done) || (f === 'done' && i.done) || (f === 'blocked' && i.blocked))
+    && (!q || i.text.toLowerCase().includes(q));
+  const html = D.plans.map((p) => {
+    const titleHit = q && (p.title + ' ' + p.summary).toLowerCase().includes(q);
+    const items = p.items.filter((i) => keep(i) || (titleHit && (f === 'all' || keep({ ...i, text: '' }))));
+    if ((q || f !== 'all') && !items.length && !(titleHit && f === 'all')) return '';
+    const x = stats(p);
+    const [cc, cl] = chip[p.status] || ['', ''];
+    const fi = firstOpen(p);
+    const open = location.hash === `#s-${p.n}` || !!q || f === 'blocked';
+    return `<details id="s-${p.n}"${open ? ' open' : ''}><summary><span class="n">§${p.n}</span><span><b>${esc(p.title)}</b>${p.tag ? ` <span class="mute">— ${esc(p.tag)}</span>` : ''}${cl ? ` <span class="chip ${cc}">${cl}</span>` : ''}</span><span class="track"><i style="width:${pct(x.done, x.all)}%"></i></span><span class="ct mute" style="text-align:right">${x.all ? `${x.done}/${x.all}` : '—'}</span></summary>
+      <div class="body">${p.summary ? `<p>${md(p.summary)}</p>` : ''}${p.waitsOn.length ? `<div class="mute">Open items refer to ${p.waitsOn.map((r) => known.has(r) ? `<a class="chip" href="#s-${r}">§${r}</a>` : `<span class="chip">§${r}</span>`).join('')}</div>` : ''}
+      ${items.length ? `<ul class="items">${items.map((i) => `<li class="${i.done ? 'done' : ''} ${i === fi ? 'first' : ''} d${Math.min(i.depth, 1)}"><span class="box"></span><span>${md(i.text)}${i.blocked ? ` <span class="chip r">${i.blocked === 'decision' ? 'needs a decision' : 'needs a deployment'}</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="empty">No checklist in this section yet: it is a list of ideas in ROADMAP.md.</p>'}</div></details>`;
+  }).join('');
+  $('list').innerHTML = html || '<p class="empty">Nothing matches. Clear the search or show all items.</p>';
+}
+$('q').addEventListener('input', renderList);
+$('f').addEventListener('change', renderList);
+function openHash() {
+  const m = /^#s-(\d+)$/.exec(location.hash);
+  if (!m) return;
+  let el = $(`s-${m[1]}`);
+  if (!el) { $('q').value = ''; $('f').value = 'all'; renderList(); el = $(`s-${m[1]}`); }
+  if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); }
+}
+addEventListener('hashchange', openHash);
+renderList();
+openHash();
+}
+</script>
+</body>
+</html>

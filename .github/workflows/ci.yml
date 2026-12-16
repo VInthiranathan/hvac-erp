@@ -103,6 +103,18 @@ jobs:
       - name: Test
         run: npx ng test --watch=false
 
+  roadmap-dashboard:
+    # docs/dashboard/index.html is generated from docs/ROADMAP.md; fail when someone edited one
+    # without regenerating the other.
+    name: Roadmap dashboard up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node docs/dashboard/build.mjs --check
+
   deploy-notice:
     # Hosts that auto-deploy the default branch do so on every push; this job only gates
     # on the checks above and flags any EF migration that still has to be applied to Supabase by hand.

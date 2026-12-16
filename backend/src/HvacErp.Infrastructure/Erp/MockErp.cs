@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using HvacErp.Application.Erp;
 using HvacErp.Domain.Entities;
@@ -45,10 +46,14 @@ public sealed record MockErpReceipt(string OrderNumber, bool Duplicate);
 /// through open → in progress → fulfilled → invoiced (or cancelled) from the page, or on their own
 /// with <see cref="MockErpOptions.AdvanceMinutes"/>.
 /// </summary>
-public sealed class MockErpService(AppDbContext db, IOptionsMonitor<MockErpOptions> options, TimeProvider clock)
+public sealed class MockErpService(AppDbContext db, IOptionsMonitor<MockErpOptions> options, TimeProvider clock, IHostEnvironment environment)
 {
-    /// <summary>Whether the mock is enabled and has an API key.</summary>
-    public bool Enabled => options.CurrentValue is { Enabled: true, ApiKey.Length: > 0 };
+    /// <summary>
+    /// Whether the mock is enabled and has an API key — and, in Production, is explicitly allowed
+    /// there (<see cref="MockErpOptions.AllowInProduction"/>).
+    /// </summary>
+    public bool Enabled => options.CurrentValue is { Enabled: true, ApiKey.Length: > 0 } o
+        && (!environment.IsProduction() || o.AllowInProduction);
 
     /// <summary>Constant-time check of a caller's key.</summary>
     public bool IsAuthorized(string? key)

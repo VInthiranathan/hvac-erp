@@ -29,9 +29,10 @@ public sealed record ResolvedAccess(
 /// <summary>
 /// Turns a Supabase identity plus the tenant / store a request selected into what that request may
 /// touch. Access is granted, never assumed: an identity seen for the first time gets a profile row
-/// and nothing else; only a <see cref="TenantMembership"/> opens a tenant.
+/// and nothing else; only a <see cref="TenantMembership"/> opens a tenant. Answers are reused for a
+/// few seconds through <see cref="AccessCache"/> when one is given.
 /// </summary>
-public class TenantAccessResolver(AppDbContext context, IConfiguration configuration)
+public class TenantAccessResolver(AppDbContext context, IConfiguration configuration, AccessCache? cache = null)
 {
     /// <summary>Configuration key of the e-mail that becomes the first administrator.</summary>
     public const string BootstrapAdminEmailKey = "Bootstrap:AdminEmail";
@@ -42,6 +43,27 @@ public class TenantAccessResolver(AppDbContext context, IConfiguration configura
     /// </summary>
     public async Task<ResolvedAccess> ResolveAsync(
         Guid userId, string? email, int? requestedTenantId, int? requestedStoreId, CancellationToken cancellationToken = default)
+    {
+        if (cache is null)
+        {
+            return await LoadAsync(userId, email, requestedTenantId, requestedStoreId, cancellationToken);
+        }
+
+        var key = new AccessKey(userId, requestedTenantId, requestedStoreId);
+        if (cache.TryGet(key, out var cached))
+        {
+            return cached;
+        }
+
+        // Read before the queries: if access changes while they run, the answer is not kept.
+        var generation = cache.Generation;
+        var access = await LoadAsync(userId, email, requestedTenantId, requestedStoreId, cancellationToken);
+        cache.Set(generation, key, access);
+        return access;
+    }
+
+    private async Task<ResolvedAccess> LoadAsync(
+        Guid userId, string? email, int? requestedTenantId, int? requestedStoreId, CancellationToken cancellationToken)
     {
         // Sign-in resolution runs before the request has a tenant, and reads across tenants.
         using var system = context.AsSystem();

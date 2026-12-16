@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using HvacErp.Api;
 using HvacErp.Api.Authorization;
+using HvacErp.Api.Edge;
 using HvacErp.Api.Hubs;
 using HvacErp.Api.Hubs.Presence;
 using HvacErp.Api.Observability;
@@ -42,6 +43,9 @@ if (!string.IsNullOrWhiteSpace(sentryDsn))
         options.TracesSampleRate = 0;
     });
 }
+
+// Traces and metrics to an OTLP collector when OTEL_EXPORTER_OTLP_ENDPOINT is set (see the README).
+builder.Services.AddAppTelemetry(builder.Configuration, builder.Environment);
 
 builder.Services.AddControllers()
     // Enums as strings ("Standard22", "ExternalUnit") over the wire instead of raw ints —
@@ -138,6 +142,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorizationBuilder().AddAppPolicies();
 
+// Forwarded headers from the hosting proxy, HSTS and rate limiting (Edge section, see the README).
+var edge = builder.Services.AddEdgeProtection(builder.Configuration);
+
 var app = builder.Build();
 
 // One-off deployment step of the move to a private documents bucket: copies the branding assets
@@ -178,8 +185,10 @@ if (seedDemo || args.Contains("seed", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+app.UseEdgeForwarding(edge);
 app.UseMiddleware<RequestCorrelationMiddleware>();
 app.UseExceptionHandler();
+app.UseEdgeHsts(edge);
 
 if (app.Environment.IsDevelopment())
 {
@@ -192,6 +201,8 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 
 app.UseAuthentication();
+// After authentication, so a signed-in caller is limited as a user rather than as an address.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

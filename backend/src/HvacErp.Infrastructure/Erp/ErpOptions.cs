@@ -47,6 +47,13 @@ public sealed class MockErpOptions
     /// <summary>Serves the <c>/mock-erp</c> endpoints; off by default.</summary>
     public bool Enabled { get; set; }
 
+    /// <summary>
+    /// The mock is refused in the Production environment unless this is set as well: a mock that
+    /// accepts orders on a live deployment would swallow real ones. Set it only for an end-to-end
+    /// check on a deployment.
+    /// </summary>
+    public bool AllowInProduction { get; set; }
+
     /// <summary>API key callers must send (header <c>X-Api-Key</c>, or <c>?key=</c> on the page). Required when enabled.</summary>
     public string? ApiKey { get; set; }
 
