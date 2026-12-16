@@ -1,18 +1,26 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Client, UpsertClientRequest } from '../models/client.model';
+import { Client, ClientListQuery, UpsertClientRequest } from '../models/client.model';
+import { PagedResult, pageParams } from '../models/paging.model';
+
+/** How many matches a client picker offers. */
+export const CLIENT_PICKER_SIZE = 20;
 
 @Injectable({ providedIn: 'root' })
 export class ClientsService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/clients`;
 
-  /** Searches by name, code, phone or mobile; no term lists the first 100 clients. */
-  search(term?: string): Observable<Client[]> {
-    const params = term ? new HttpParams().set('search', term) : undefined;
-    return this.http.get<Client[]>(this.baseUrl, { params });
+  /** One page of clients, searched, filtered and sorted on the server. */
+  list(query: ClientListQuery = {}): Observable<PagedResult<Client>> {
+    return this.http.get<PagedResult<Client>>(this.baseUrl, { params: pageParams(query) });
+  }
+
+  /** The best matches for a picker: name, code, phone or mobile, by name. */
+  search(term: string): Observable<Client[]> {
+    return this.list({ search: term, size: CLIENT_PICKER_SIZE }).pipe(map((page) => page.items));
   }
 
   /** Gets one client. */

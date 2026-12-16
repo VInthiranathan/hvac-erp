@@ -65,7 +65,9 @@ public class XmlDocumentationCoverageTests
                     continue;
                 }
 
-                var id = $"M:{typeId}.{method.Name}";
+                // The compiler writes a generic method as Name``arity, e.g. M:Ns.Type`1.Add``1(...).
+                var arity = method.IsGenericMethodDefinition ? $"``{method.GetGenericArguments().Length}" : "";
+                var id = $"M:{typeId}.{method.Name}{arity}";
                 if (!HasDoc(id))
                 {
                     yield return id;
@@ -74,7 +76,8 @@ public class XmlDocumentationCoverageTests
         }
     }
 
-    private static string DocId(Type type) => (type.FullName ?? type.Name).Replace('+', '.').Split('`')[0];
+    /// <summary>The documentation id of a type: a generic one keeps its arity (<c>Ns.ListSort`1</c>), as the compiler writes it.</summary>
+    private static string DocId(Type type) => (type.FullName ?? type.Name).Replace('+', '.');
 
     private static bool IsRecordSynthesized(Type type, MethodInfo method) =>
         type.GetMethod("<Clone>$") is not null

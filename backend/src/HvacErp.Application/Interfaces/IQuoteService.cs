@@ -1,3 +1,4 @@
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 
 namespace HvacErp.Application.Interfaces;
@@ -5,8 +6,8 @@ namespace HvacErp.Application.Interfaces;
 /// <summary>Quote use cases: CRUD plus the Draft → SurveyDone / Recalled → Confirmed lifecycle.</summary>
 public interface IQuoteService
 {
-    /// <summary>Quotes newest first, optionally for one client.</summary>
-    Task<List<QuoteListItemDto>> GetListAsync(int? clientId = null, CancellationToken cancellationToken = default);
+    /// <summary>One page of quotes, searched, filtered and sorted in the database (newest first by default).</summary>
+    Task<PagedResult<QuoteListItemDto>> ListAsync(QuoteListQuery request, CancellationToken cancellationToken = default);
     /// <summary>Gets the full quote.</summary>
     Task<QuoteDetailDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     /// <summary>Creates, numbers and prices a quote.</summary>

@@ -15,8 +15,8 @@ follows and the **design decisions** behind the data model. Progress and plans a
 
 Frontend (`frontend/`, Angular 21): standalone components, SCSS, no SSR, zone-based change detection.
 `core/` (guards, interceptors, models, services, shell, utils, dashboard), `features/<module>/`
-(lazy-loaded areas with their own `*.routes.ts`), `shared/` (reusable components such as the F-Gas
-section and the floor-plan sketch). Transloco i18n, English default, Italian available; labels of
+(lazy-loaded areas with their own `*.routes.ts`), `shared/` (reusable components such as the list
+grid `hvac-data-table`, the F-Gas section and the floor-plan sketch). Transloco i18n, English default, Italian available; labels of
 server-driven options are keyed by lookup `code`. The Material 3 theme is generated at runtime from
 the branding seeds: the deployment's before sign-in (the login page cannot know the company), the
 company's own once someone is signed in (`BrandingService`).
@@ -126,6 +126,23 @@ see it, and another instance only catches up when the entries expire.
   when the model changed without a migration (`has-pending-model-changes`).
 - **Every public type and member has a `<summary>`** — enforced by `XmlDocumentationCoverageTests`,
   surfaced in Swagger.
+- **A list endpoint returns a page.** Its query derives from `PageRequest` (page, size ≤ 100, sort,
+  search) and adds typed filters; the service filters, then calls `ToPageAsync` with a
+  `ListSort<T>` whitelist (static, or one per service when a key reads a lookup through the
+  context, e.g. a status's `sort_order`) and a DTO projection. Sort keys are expressions, never
+  column names from the request; use `AddOptional` for a nullable column so empty values come last
+  on every provider. The default order has an index `(tenant_id, <column>, id)`. No list endpoint
+  returns an unbounded array or a silent `Take(n)`; a view that needs a whole window (the
+  installation calendar) gets its own endpoint with required, bounded parameters.
+- **A list screen is an `hvac-data-table`** (`shared/data-table/`): `injectListQuery` keeps page,
+  size, sort, search and the list's filters in the route's query parameters (the URL is the state:
+  links, reloads and the back button work), `injectPagedList` loads the page it asks for, and the
+  component takes column definitions — `hvacCell` templates for links and chips, a `summary` and
+  `layout: 'compact'` columns for narrow screens (an `hvacSummaryCell` template when the summary
+  needs icons or translated labels). Filters are form fields projected as `hvacTableFilters` that
+  call `setFilter` / `setFilters`; each declares its kind (`int`, `text`, `date`, `bool`, or the
+  values it may take) so a hand-edited URL cannot send anything else. Never page, sort or filter in
+  the browser.
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a

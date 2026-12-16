@@ -10,20 +10,23 @@ describe('QuotesService', () => {
   const base = `${environment.apiUrl}/quotes`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     service = TestBed.inject(QuotesService);
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
 
-  it('lists quotes, optionally filtered by client', () => {
-    service.getList().subscribe();
+  it('asks for a page of quotes with only the parameters that are set', () => {
+    service.list().subscribe();
     expect(http.expectOne(base).request.params.keys()).toEqual([]);
 
-    service.getList(7).subscribe();
-    const req = http.expectOne((r) => r.url === base);
-    expect(req.request.params.get('clientId')).toBe('7');
+    service.list({ clientId: 7, status: 'Confirmed', search: '', size: 100 }).subscribe();
+    const params = http.expectOne((r) => r.url === base).request.params;
+    expect(params.keys()).toEqual(['clientId', 'status', 'size']);
+    expect([params.get('clientId'), params.get('status')]).toEqual(['7', 'Confirmed']);
   });
 
   it('posts workflow transitions to their dedicated endpoints', () => {
@@ -69,7 +72,9 @@ describe('QuotesService', () => {
     let invoice: string | null | undefined;
     service.refreshErpStatus(4).subscribe((e) => (invoice = e.invoiceNumber));
 
-    http.expectOne({ method: 'GET', url: `${base}/4/erp-export` }).flush({ quoteId: 4, status: 'Sent' });
+    http
+      .expectOne({ method: 'GET', url: `${base}/4/erp-export` })
+      .flush({ quoteId: 4, status: 'Sent' });
     const send = http.expectOne({ method: 'POST', url: `${base}/4/erp-export` });
     send.flush({ quoteId: 4, status: 'Sent' });
     http

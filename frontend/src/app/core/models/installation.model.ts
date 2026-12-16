@@ -1,4 +1,5 @@
 import { FloorPlanSketch } from './floor-plan-sketch.model';
+import { PageQuery } from './paging.model';
 
 export type DaySlot = 'Morning' | 'Afternoon' | 'FullDay';
 
@@ -11,6 +12,30 @@ export interface InstallerSummary {
 export interface CalendarPresenceUser {
   id: string;
   name: string;
+}
+
+/**
+ * A page of installations: `search` matches the quote number or the client's name or code; `from` and
+ * `to` are inclusive days (`yyyy-MM-dd`); sortable by `date` (the default, latest first) and `client`.
+ */
+export interface InstallationListQuery extends PageQuery {
+  from?: string;
+  to?: string;
+  hasReportPdf?: boolean;
+}
+
+/** An installation row of the list. */
+export interface InstallationListItem {
+  id: number;
+  storeId: number;
+  quoteId: number;
+  quoteNumber: string;
+  clientName: string;
+  city?: string | null;
+  date: string;
+  slot: DaySlot;
+  hasReportPdf: boolean;
+  installers: InstallerSummary[];
 }
 
 export interface ScheduledInstallation {

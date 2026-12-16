@@ -1,54 +1,111 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
-import { MatTableModule } from '@angular/material/table';
-import { MatIconModule } from '@angular/material/icon';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslocoModule } from '@jsverse/transloco';
+import { InstallationListItem } from '../../../core/models/installation.model';
 import { InstallationsService } from '../../../core/services/installations.service';
-import { ScheduledInstallation } from '../../../core/models/installation.model';
-import { injectCompactLayout } from '../../../core/layout/compact-layout';
+import { fromLocalDateIso, toLocalDateIso } from '../../../core/utils/date.util';
+import {
+  DataTableCellDirective,
+  DataTableSummaryCellDirective,
+} from '../../../shared/data-table/data-table-cell.directive';
+import { DataTableComponent } from '../../../shared/data-table/data-table.component';
+import {
+  DataTableColumn,
+  DataTableSummary,
+  sortFields,
+} from '../../../shared/data-table/data-table.model';
+import { injectListQuery } from '../../../shared/data-table/list-query';
+import { injectPagedList } from '../../../shared/data-table/paged-list';
 
+/** The crew's names, or a dash when nobody is assigned. */
+function crewLabel(installation: InstallationListItem): string {
+  return installation.installers.map((i) => i.name).join(', ') || '-';
+}
+
+const COLUMNS: DataTableColumn<InstallationListItem>[] = [
+  { key: 'date', header: 'installations.date', sort: 'date' },
+  { key: 'slot', header: 'installations.slot' },
+  { key: 'client', header: 'installations.client', sort: 'client', value: (i) => i.clientName },
+  { key: 'quote', header: 'installations.quote', value: (i) => i.quoteNumber },
+  { key: 'crew', header: 'installations.crew', value: crewLabel },
+  { key: 'pdf', header: 'installations.pdf' },
+  // Narrow screens: after the client, date, slot and crew, the work order state.
+  { key: 'pdfState', header: 'installations.pdf', layout: 'compact' },
+];
+
+const SUMMARY: DataTableSummary<InstallationListItem> = {
+  header: 'installations.client',
+  sort: 'client',
+};
+
+/** Scheduled installations as a list: paged, sorted and searched on the server, by days and work order. */
 @Component({
   selector: 'hvac-installations-list',
-  imports: [DatePipe, MatTableModule, MatIconModule, MatButtonModule, MatProgressSpinnerModule, MatChipsModule, TranslocoModule],
+  imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    DataTableComponent,
+    DataTableCellDirective,
+    DataTableSummaryCellDirective,
+    MatButtonModule,
+    MatChipsModule,
+    MatDatepickerModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+    TranslocoModule,
+  ],
+  providers: [provideNativeDateAdapter()],
   templateUrl: './installations-list.component.html',
   styleUrl: './installations-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InstallationsListComponent {
-  private installationsService = inject(InstallationsService);
-  private router = inject(Router);
+  private readonly installationsService = inject(InstallationsService);
+  private readonly router = inject(Router);
 
-  private readonly compact = injectCompactLayout();
-  protected readonly displayedColumns = computed(() =>
-    this.compact() ? ['summary', 'pdfState'] : ['date', 'slot', 'client', 'crew', 'pdf'],
+  protected readonly columns = COLUMNS;
+  protected readonly summary = SUMMARY;
+  protected readonly crewLabel = crewLabel;
+  protected readonly query = injectListQuery({
+    sort: 'date:desc',
+    sortable: sortFields(COLUMNS, SUMMARY),
+    filters: { from: 'date', to: 'date', hasReportPdf: 'bool' },
+  });
+  protected readonly installations = injectPagedList(this.query.request, (request) =>
+    this.installationsService.list(request),
   );
-  protected loading = signal(true);
-  protected installations = signal<ScheduledInstallation[]>([]);
 
-  constructor() {
-    this.installationsService.getList().subscribe((installations) => {
-      this.installations.set(installations);
-      this.loading.set(false);
-    });
+  // The days as text first, so the pickers get a new Date only when the day itself changes.
+  private readonly fromIso = computed(() => this.query.state().filters.from);
+  private readonly toIso = computed(() => this.query.state().filters.to);
+  protected readonly fromDay = computed(() => fromLocalDateIso(this.fromIso()));
+  protected readonly toDay = computed(() => fromLocalDateIso(this.toIso()));
+
+  /** A day picked or typed (null when cleared or unreadable) becomes the `yyyy-MM-dd` filter. */
+  protected setDay(key: 'from' | 'to', day: Date | null): void {
+    this.query.setFilter(key, day ? toLocalDateIso(day) : null);
   }
 
-  crewLabel(installation: ScheduledInstallation): string {
-    return installation.installers.map((i) => i.name).join(', ') || '-';
+  protected openCalendar(): void {
+    void this.router.navigate(['/installations']);
   }
 
-  openCalendar(): void {
-    this.router.navigate(['/installations']);
+  protected openNew(): void {
+    void this.router.navigate(['/installations', 'new']);
   }
 
-  openNew(): void {
-    this.router.navigate(['/installations', 'new']);
-  }
-
-  openDetail(installation: ScheduledInstallation): void {
-    this.router.navigate(['/installations', installation.id]);
+  protected openDetail(installation: InstallationListItem): void {
+    void this.router.navigate(['/installations', installation.id]);
   }
 }

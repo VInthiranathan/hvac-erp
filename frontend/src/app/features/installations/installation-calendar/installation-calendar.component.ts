@@ -450,7 +450,7 @@ export class InstallationCalendarComponent {
   private reload(): void {
     const { start, end } = this.range();
     this.loading.set(true);
-    this.installationsService.getList(toLocalDateTimeIso(start), toLocalDateTimeIso(end)).subscribe({
+    this.installationsService.calendar(toLocalDateTimeIso(start), toLocalDateTimeIso(end)).subscribe({
       next: (list) => {
         this.installations.set(list);
         this.loading.set(false);

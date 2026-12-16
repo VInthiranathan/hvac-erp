@@ -13,70 +13,88 @@
     </div>
   </header>
 
-  @if (loading()) {
-    <div class="hvac-loading">
-      <mat-spinner diameter="32" />
-    </div>
-  } @else if (installations().length === 0) {
-    <p class="hvac-empty">{{ 'installations.empty' | transloco }}</p>
-  } @else {
-    <table mat-table [dataSource]="installations()" class="hvac-table">
-      <ng-container matColumnDef="date">
-        <th mat-header-cell *matHeaderCellDef>{{ 'installations.date' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation">{{ installation.date | date: 'dd/MM/yyyy' }}</td>
-      </ng-container>
+  <hvac-data-table
+    label="installations.title"
+    searchLabel="installations.search"
+    emptyText="installations.empty"
+    [columns]="columns"
+    [summary]="summary"
+    [query]="query"
+    [list]="installations"
+    (rowClick)="openDetail($event)"
+  >
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'installations.from' | transloco }}</mat-label>
+      <input
+        matInput
+        [matDatepicker]="fromPicker"
+        [value]="fromDay()"
+        (dateChange)="setDay('from', $event.value)"
+      />
+      <mat-datepicker-toggle matSuffix [for]="fromPicker" />
+      <mat-datepicker #fromPicker />
+    </mat-form-field>
 
-      <ng-container matColumnDef="slot">
-        <th mat-header-cell *matHeaderCellDef>{{ 'installations.slot' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation">{{ ('installations.slots.' + installation.slot) | transloco }}</td>
-      </ng-container>
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'installations.to' | transloco }}</mat-label>
+      <input
+        matInput
+        [matDatepicker]="toPicker"
+        [min]="fromDay()"
+        [value]="toDay()"
+        (dateChange)="setDay('to', $event.value)"
+      />
+      <mat-datepicker-toggle matSuffix [for]="toPicker" />
+      <mat-datepicker #toPicker />
+    </mat-form-field>
 
-      <ng-container matColumnDef="client">
-        <th mat-header-cell *matHeaderCellDef>{{ 'installations.client' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation">{{ installation.clientName }}</td>
-      </ng-container>
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'installations.pdf' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.hasReportPdf ?? null"
+        (selectionChange)="query.setFilter('hasReportPdf', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        <mat-option [value]="true">{{ 'installations.pdfReady' | transloco }}</mat-option>
+        <mat-option [value]="false">{{ 'installations.pdfMissing' | transloco }}</mat-option>
+      </mat-select>
+    </mat-form-field>
 
-      <ng-container matColumnDef="crew">
-        <th mat-header-cell *matHeaderCellDef>{{ 'installations.crew' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation">{{ crewLabel(installation) }}</td>
-      </ng-container>
+    <ng-template hvacCell="date" let-installation>
+      {{ installation.date | date: 'dd/MM/yyyy' }}
+    </ng-template>
 
-      <ng-container matColumnDef="pdf">
-        <th mat-header-cell *matHeaderCellDef>{{ 'installations.pdf' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation">
-          @if (installation.hasReportPdf) {
-            <mat-chip class="status-chip status-chip--ready">{{ 'installations.pdfReady' | transloco }}</mat-chip>
-          } @else {
-            <mat-chip class="status-chip status-chip--new">{{ 'installations.pdfMissing' | transloco }}</mat-chip>
-          }
-        </td>
-      </ng-container>
+    <ng-template hvacCell="slot" let-installation>
+      {{ 'installations.slots.' + installation.slot | transloco }}
+    </ng-template>
 
-      <!-- Compact layout (narrow screens): client with date, slot and crew, then the work order state. -->
-      <ng-container matColumnDef="summary">
-        <th mat-header-cell *matHeaderCellDef>{{ 'installations.client' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation" class="hvac-table__summary">
-          <span class="hvac-table__primary">{{ installation.clientName }}</span>
-          <span class="hvac-table__secondary">
-            {{ installation.date | date: 'dd/MM/yyyy' }} · {{ ('installations.slots.' + installation.slot) | transloco
-            }}{{ installation.installers.length ? ' · ' + crewLabel(installation) : '' }}
-          </span>
-        </td>
-      </ng-container>
+    <ng-template hvacCell="pdf" let-installation>
+      <ng-container *ngTemplateOutlet="pdfChip; context: { $implicit: installation }" />
+    </ng-template>
 
-      <ng-container matColumnDef="pdfState">
-        <th mat-header-cell *matHeaderCellDef class="hvac-table__trailing">{{ 'installations.pdf' | transloco }}</th>
-        <td mat-cell *matCellDef="let installation" class="hvac-table__trailing">
-          @if (installation.hasReportPdf) {
-            <mat-chip class="status-chip status-chip--ready">{{ 'installations.pdfReady' | transloco }}</mat-chip>
-          } @else {
-            <mat-chip class="status-chip status-chip--new">{{ 'installations.pdfMissing' | transloco }}</mat-chip>
-          }
-        </td>
-      </ng-container>
+    <ng-template hvacCell="pdfState" let-installation>
+      <ng-container *ngTemplateOutlet="pdfChip; context: { $implicit: installation }" />
+    </ng-template>
 
-      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
-      <tr mat-row *matRowDef="let installation; columns: displayedColumns()" (click)="openDetail(installation)"></tr>
-    </table>
-  }
+    <ng-template #pdfChip let-installation>
+      @if (installation.hasReportPdf) {
+        <mat-chip class="status-chip status-chip--ready">{{
+          'installations.pdfReady' | transloco
+        }}</mat-chip>
+      } @else {
+        <mat-chip class="status-chip status-chip--new">{{
+          'installations.pdfMissing' | transloco
+        }}</mat-chip>
+      }
+    </ng-template>
+
+    <ng-template hvacSummaryCell let-installation>
+      <span class="hvac-table__primary">{{ installation.clientName }}</span>
+      <span class="hvac-table__secondary">
+        {{ installation.date | date: 'dd/MM/yyyy' }} ·
+        {{ 'installations.slots.' + installation.slot | transloco
+        }}{{ installation.installers.length ? ' · ' + crewLabel(installation) : '' }}
+      </span>
+    </ng-template>
+  </hvac-data-table>
 </div>

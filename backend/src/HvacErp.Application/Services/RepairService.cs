@@ -9,23 +9,56 @@ namespace HvacErp.Application.Services;
 /// <summary>Default <see cref="Interfaces.IRepairService"/> over EF Core.</summary>
 public class RepairService(IAppDbContext context, ICurrentUser currentUser, IFileStorageService? storage = null) : IRepairService
 {
-    public async Task<List<RepairListItemDto>> GetListAsync(int? clientId = null, CancellationToken cancellationToken = default)
-    {
-        var query = context.Repairs
-            .Include(r => r.Client)
-            .Include(r => r.ServiceItems)
-            .AsQueryable();
+    // Built per instance: the status order reads the lookup table through this request's context.
+    private readonly ListSort<Repair> listSort = new ListSort<Repair>(r => r.Id, "insertedAt", defaultDescending: true)
+        .Add("insertedAt", r => r.InsertedAt)
+        .Add("type", r => r.Type)
+        .Add("client", r => r.Client.FullName)
+        .AddOptional("brand", r => r.Brand)
+        .Add("status", r => context.RepairStatuses.Where(s => s.Code == r.Status).Select(s => s.SortOrder).FirstOrDefault())
+        .Add("total", r => r.ServiceItems.Sum(s => s.Quantity * s.UnitPrice) + r.Rounding);
 
-        if (clientId is not null)
+    private static readonly System.Linq.Expressions.Expression<Func<Repair, RepairListItemDto>> ToListItem = r => new RepairListItemDto(
+        r.Id, r.Type, r.Status, r.ClientId, r.Client.FullName, r.Brand, r.Description, r.Urgent, r.InsertedAt,
+        r.ServiceItems.Sum(s => s.Quantity * s.UnitPrice) + r.Rounding);
+
+    public async Task<PagedResult<RepairListItemDto>> ListAsync(RepairListQuery request, CancellationToken cancellationToken = default)
+    {
+        var query = context.Repairs.AsQueryable();
+
+        if (request.SearchTerm is { } search)
+        {
+            var term = search.ToLower();
+            var id = int.TryParse(search, out var parsed) ? parsed : (int?)null;
+            query = query.Where(r =>
+                r.Id == id ||
+                r.Client.FullName.ToLower().Contains(term) ||
+                r.Client.Code.ToLower().Contains(term) ||
+                (r.Brand != null && r.Brand.ToLower().Contains(term)) ||
+                r.Description.ToLower().Contains(term));
+        }
+
+        if (request.ClientId is { } clientId)
         {
             query = query.Where(r => r.ClientId == clientId);
         }
 
-        var repairs = await query.OrderByDescending(r => r.InsertedAt).ToListAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            query = query.Where(r => r.Status == request.Status);
+        }
 
-        return repairs.Select(r => new RepairListItemDto(
-            r.Id, r.Type, r.Status, r.ClientId, r.Client.FullName, r.Brand, r.Description,
-            r.Urgent, r.InsertedAt, ComputeTotal(r))).ToList();
+        if (request.Type is { } type)
+        {
+            query = query.Where(r => r.Type == type);
+        }
+
+        if (request.Urgent is { } urgent)
+        {
+            query = query.Where(r => r.Urgent == urgent);
+        }
+
+        return await query.ToPageAsync(request, listSort, ToListItem, cancellationToken);
     }
 
     public async Task<RepairDetailDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)

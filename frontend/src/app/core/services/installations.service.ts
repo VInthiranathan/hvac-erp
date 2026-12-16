@@ -3,11 +3,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  InstallationListItem,
+  InstallationListQuery,
   InstallationPdfResponse,
   RescheduleInstallationRequest,
   ScheduledInstallation,
   UpsertScheduledInstallationRequest,
 } from '../models/installation.model';
+import { PagedResult, pageParams } from '../models/paging.model';
 import { DocumentUrl } from '../utils/open-document';
 
 @Injectable({ providedIn: 'root' })
@@ -15,12 +18,20 @@ export class InstallationsService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/installations`;
 
-  /** Scheduled installations, optionally within an inclusive `from`–`to` window (local date-time ISO strings). */
-  getList(from?: string, to?: string): Observable<ScheduledInstallation[]> {
-    let params = new HttpParams();
-    if (from) params = params.set('from', from);
-    if (to) params = params.set('to', to);
-    return this.http.get<ScheduledInstallation[]>(this.baseUrl, { params });
+  /** One page of installations, searched, filtered and sorted on the server. */
+  list(query: InstallationListQuery = {}): Observable<PagedResult<InstallationListItem>> {
+    return this.http.get<PagedResult<InstallationListItem>>(this.baseUrl, {
+      params: pageParams(query),
+    });
+  }
+
+  /**
+   * Every installation of an inclusive `from`–`to` window (local date-time ISO strings), for the
+   * calendar; the API serves at most 93 days at a time.
+   */
+  calendar(from: string, to: string): Observable<ScheduledInstallation[]> {
+    const params = new HttpParams().set('from', from).set('to', to);
+    return this.http.get<ScheduledInstallation[]>(`${this.baseUrl}/calendar`, { params });
   }
 
   /** Gets one scheduled installation. */
@@ -34,12 +45,18 @@ export class InstallationsService {
   }
 
   /** Full edit of a scheduled installation. */
-  update(id: number, request: UpsertScheduledInstallationRequest): Observable<ScheduledInstallation> {
+  update(
+    id: number,
+    request: UpsertScheduledInstallationRequest,
+  ): Observable<ScheduledInstallation> {
     return this.http.put<ScheduledInstallation>(`${this.baseUrl}/${id}`, request);
   }
 
   /** Drag-and-drop reschedule from the shared calendar. 409 if another user moved it first. */
-  reschedule(id: number, request: RescheduleInstallationRequest): Observable<ScheduledInstallation> {
+  reschedule(
+    id: number,
+    request: RescheduleInstallationRequest,
+  ): Observable<ScheduledInstallation> {
     return this.http.patch<ScheduledInstallation>(`${this.baseUrl}/${id}/schedule`, request);
   }
 

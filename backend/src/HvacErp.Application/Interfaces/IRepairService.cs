@@ -1,3 +1,4 @@
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 
 namespace HvacErp.Application.Interfaces;
@@ -5,8 +6,8 @@ namespace HvacErp.Application.Interfaces;
 /// <summary>Repair / revision use cases.</summary>
 public interface IRepairService
 {
-    /// <summary>Repairs newest first, optionally for one client.</summary>
-    Task<List<RepairListItemDto>> GetListAsync(int? clientId = null, CancellationToken cancellationToken = default);
+    /// <summary>One page of repairs, searched, filtered and sorted in the database (newest first by default).</summary>
+    Task<PagedResult<RepairListItemDto>> ListAsync(RepairListQuery request, CancellationToken cancellationToken = default);
     /// <summary>Gets the full repair.</summary>
     Task<RepairDetailDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     /// <summary>Creates a repair or revision, snapshotting service-item prices.</summary>

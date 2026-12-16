@@ -1,28 +1,88 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { MatTableModule } from '@angular/material/table';
-import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslocoModule } from '@jsverse/transloco';
+import { QuoteDepartment, QuoteListItem, QuoteStatus } from '../../../core/models/quote.model';
 import { QuotesService } from '../../../core/services/quotes.service';
-import { QuoteListItem } from '../../../core/models/quote.model';
-import { injectCompactLayout } from '../../../core/layout/compact-layout';
+import {
+  DataTableCellDirective,
+  DataTableSummaryCellDirective,
+} from '../../../shared/data-table/data-table-cell.directive';
+import { DataTableComponent } from '../../../shared/data-table/data-table.component';
+import {
+  DataTableColumn,
+  DataTableSummary,
+  sortFields,
+} from '../../../shared/data-table/data-table.model';
+import { injectListQuery } from '../../../shared/data-table/list-query';
+import { injectPagedList } from '../../../shared/data-table/paged-list';
 
-type QuoteStatusKey = 'confirmed' | 'recalled' | 'surveyed' | 'draft';
+/** The quote statuses, in workflow order. */
+export const QUOTE_STATUSES: readonly QuoteStatus[] = [
+  'Draft',
+  'SurveyDone',
+  'Recalled',
+  'Confirmed',
+];
+const DEPARTMENTS: readonly QuoteDepartment[] = ['Store', 'Field'];
 
+/** The key under `quotes.statuses` (and the `status-chip--` modifier) of a status. */
+export function quoteStatusKey(status: QuoteStatus): string {
+  switch (status) {
+    case 'Confirmed':
+      return 'confirmed';
+    case 'Recalled':
+      return 'recalled';
+    case 'SurveyDone':
+      return 'surveyed';
+    default:
+      return 'draft';
+  }
+}
+
+/** The number as the office writes it: `12/1`, or `12/1.2` for a revision. */
+export function quoteLabel(quote: Pick<QuoteListItem, 'number' | 'version' | 'revision'>): string {
+  const label = `${quote.number}/${quote.version}`;
+  return quote.revision > 0 ? `${label}.${quote.revision}` : label;
+}
+
+const COLUMNS: DataTableColumn<QuoteListItem>[] = [
+  { key: 'number', header: 'quotes.number', sort: 'number', value: quoteLabel },
+  {
+    key: 'client',
+    header: 'quotes.client',
+    sort: 'client',
+    value: (q) => `${q.clientName} (${q.clientCode})`,
+  },
+  { key: 'department', header: 'quotes.department', sort: 'department' },
+  { key: 'status', header: 'quotes.status', sort: 'status' },
+  { key: 'finalPrice', header: 'quotes.finalPrice', sort: 'finalPrice', align: 'end' },
+  { key: 'createdAt', header: 'quotes.createdAt', sort: 'createdAt' },
+  // Narrow screens: after the client, number and date, the status over the price.
+  { key: 'statusAndPrice', header: 'quotes.status', layout: 'compact' },
+];
+
+const SUMMARY: DataTableSummary<QuoteListItem> = { header: 'quotes.client', sort: 'client' };
+
+/** The quotes: paged, sorted and searched on the server, filtered by status and department. */
 @Component({
   selector: 'hvac-quotes-list',
   imports: [
     DatePipe,
     DecimalPipe,
-    MatTableModule,
-    MatIconModule,
+    DataTableComponent,
+    DataTableCellDirective,
+    DataTableSummaryCellDirective,
     MatButtonModule,
-    MatProgressSpinnerModule,
     MatChipsModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatSelectModule,
     TranslocoModule,
   ],
   templateUrl: './quotes-list.component.html',
@@ -30,47 +90,29 @@ type QuoteStatusKey = 'confirmed' | 'recalled' | 'surveyed' | 'draft';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuotesListComponent {
-  private quotesService = inject(QuotesService);
-  private router = inject(Router);
+  private readonly quotesService = inject(QuotesService);
+  private readonly router = inject(Router);
 
-  private readonly compact = injectCompactLayout();
-  protected readonly displayedColumns = computed(() =>
-    this.compact()
-      ? ['summary', 'statusAndPrice']
-      : ['number', 'client', 'department', 'status', 'finalPrice', 'createdAt'],
+  protected readonly columns = COLUMNS;
+  protected readonly summary = SUMMARY;
+  protected readonly statuses = QUOTE_STATUSES;
+  protected readonly departments = DEPARTMENTS;
+  protected readonly statusKey = quoteStatusKey;
+  protected readonly quoteLabel = quoteLabel;
+  protected readonly query = injectListQuery({
+    sort: 'createdAt:desc',
+    sortable: sortFields(COLUMNS, SUMMARY),
+    filters: { status: QUOTE_STATUSES, department: DEPARTMENTS },
+  });
+  protected readonly quotes = injectPagedList(this.query.request, (request) =>
+    this.quotesService.list(request),
   );
-  protected loading = signal(true);
-  protected quotes = signal<QuoteListItem[]>([]);
 
-  constructor() {
-    this.quotesService.getList().subscribe((quotes) => {
-      this.quotes.set(quotes);
-      this.loading.set(false);
-    });
+  protected openNew(): void {
+    void this.router.navigate(['/quotes', 'new']);
   }
 
-  status(quote: QuoteListItem): QuoteStatusKey {
-    switch (quote.currentStatus) {
-      case 'Confirmed':
-        return 'confirmed';
-      case 'Recalled':
-        return 'recalled';
-      case 'SurveyDone':
-        return 'surveyed';
-      default:
-        return 'draft';
-    }
-  }
-
-  quoteLabel(quote: QuoteListItem): string {
-    return quote.revision > 0 ? `${quote.number}/${quote.version}.${quote.revision}` : `${quote.number}/${quote.version}`;
-  }
-
-  openNew(): void {
-    this.router.navigate(['/quotes', 'new']);
-  }
-
-  openDetail(quote: QuoteListItem): void {
-    this.router.navigate(['/quotes', quote.id]);
+  protected openDetail(quote: QuoteListItem): void {
+    void this.router.navigate(['/quotes', quote.id]);
   }
 }

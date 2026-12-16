@@ -48,15 +48,23 @@ public sealed class TelemetryApiFactory : ApiFactory
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans)));
     }
 
-    /// <summary>The server span of <paramref name="path"/>, once it has ended (spans end after the response).</summary>
-    public async Task<Activity?> ServerSpanAsync(string path)
+    /// <summary>The server spans of <paramref name="path"/> that have ended so far, oldest first.</summary>
+    public IReadOnlyList<Activity> ServerSpans(string path) =>
+        Spans.Where(s => s.Kind == ActivityKind.Server && (s.GetTagItem("url.path") as string) == path).ToList();
+
+    /// <summary>
+    /// The server span of the next request to <paramref name="path"/> after the <paramref name="seen"/>
+    /// already recorded, once it has ended (spans end after the response); null after a second. The
+    /// tests share the factory, so without <paramref name="seen"/> another test's span would do.
+    /// </summary>
+    public async Task<Activity?> ServerSpanAsync(string path, int seen = 0)
     {
         for (var i = 0; i < 50; i++)
         {
-            var span = Spans.LastOrDefault(s => s.Kind == ActivityKind.Server && (s.GetTagItem("url.path") as string) == path);
-            if (span is not null)
+            var spans = ServerSpans(path);
+            if (spans.Count > seen)
             {
-                return span;
+                return spans[seen];
             }
             await Task.Delay(20);
         }
@@ -69,9 +77,10 @@ public class TelemetryTests(TelemetryApiFactory factory) : IClassFixture<Telemet
     [Fact]
     public async Task A_request_is_traced()
     {
+        var seen = factory.ServerSpans("/api/branding").Count;
         using var response = await factory.CreateClient().GetAsync("/api/branding");
 
-        var span = await factory.ServerSpanAsync("/api/branding");
+        var span = await factory.ServerSpanAsync("/api/branding", seen);
         Assert.NotNull(span);
         Assert.Equal((int)response.StatusCode, span.GetTagItem("http.response.status_code"));
     }
@@ -79,9 +88,11 @@ public class TelemetryTests(TelemetryApiFactory factory) : IClassFixture<Telemet
     [Fact]
     public async Task A_token_in_the_query_string_never_reaches_a_span()
     {
+        var seen = factory.ServerSpans("/api/branding").Count;
         using var response = await factory.CreateClient().GetAsync("/api/branding?access_token=secret-token-value");
 
-        var span = await factory.ServerSpanAsync("/api/branding");
+        // This request's own span, so the check below covers it and not only an earlier test's.
+        var span = await factory.ServerSpanAsync("/api/branding", seen);
         Assert.NotNull(span);
         Assert.DoesNotContain(factory.Spans.SelectMany(s => s.TagObjects), t => t.Value?.ToString()?.Contains("secret-token-value") == true);
     }

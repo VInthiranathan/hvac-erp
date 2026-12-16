@@ -1,7 +1,25 @@
 using System.Text.Json;
+using HvacErp.Application.Common;
 using HvacErp.Domain.Enums;
 
 namespace HvacErp.Application.Dtos;
+
+/// <summary>
+/// A page of quotes. <see cref="PageRequest.Search"/> matches the client's name or code, or the quote
+/// number when the term is a number; sortable by <c>createdAt</c> (default, newest first), <c>number</c>,
+/// <c>client</c>, <c>department</c>, <c>status</c> and <c>finalPrice</c>.
+/// </summary>
+public class QuoteListQuery : PageRequest
+{
+    /// <summary>Only this client's quotes.</summary>
+    public int? ClientId { get; set; }
+
+    /// <summary>Only quotes in this status (a <see cref="QuoteStatusCodes"/> code).</summary>
+    public string? Status { get; set; }
+
+    /// <summary>Only quotes of this department (a <see cref="QuoteDepartmentCodes"/> code).</summary>
+    public string? Department { get; set; }
+}
 
 /// <summary>A quote row in the list view.</summary>
 public record QuoteListItemDto(

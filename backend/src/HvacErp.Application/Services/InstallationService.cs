@@ -14,23 +14,75 @@ public class InstallationService(
     IInstallationCalendarNotifier notifier,
     IFileStorageService? storage = null) : IInstallationService
 {
-    public async Task<List<ScheduledInstallationDto>> GetListAsync(DateTime? from = null, DateTime? to = null, CancellationToken cancellationToken = default)
+    /// <summary>The longest calendar window one request may load (a month grid is at most six weeks).</summary>
+    public const int MaxCalendarDays = 93;
+
+    private static readonly ListSort<ScheduledInstallation> ListSort = new ListSort<ScheduledInstallation>(s => s.Id, "date", defaultDescending: true)
+        .Add("date", s => s.Date)
+        .Add("client", s => s.Quote.Client.FullName);
+
+    private static readonly System.Linq.Expressions.Expression<Func<ScheduledInstallation, InstallationListItemDto>> ToListItem = s =>
+        new InstallationListItemDto(
+            s.Id, s.StoreId, s.QuoteId,
+            QuoteMappingExtensions.DisplayNumber(s.Quote.Number, s.Quote.Version, s.Quote.Revision),
+            s.Quote.Client.FullName,
+            s.Quote.InstallationCity ?? s.Quote.Client.City,
+            s.Date, s.Slot, s.ReportPdfPath != null,
+            s.Installers.OrderBy(i => i.Installer.Name).Select(i => new InstallerSummaryDto(i.InstallerId, i.Installer.Name)).ToList());
+
+    public async Task<PagedResult<InstallationListItemDto>> ListAsync(InstallationListQuery request, CancellationToken cancellationToken = default)
     {
-        var query = context.ScheduledInstallations
+        var query = context.ScheduledInstallations.AsQueryable();
+
+        if (request.SearchTerm is { } search)
+        {
+            var term = search.ToLower();
+            var number = int.TryParse(search, out var parsed) ? parsed : (int?)null;
+            query = query.Where(s =>
+                s.Quote.Number == number ||
+                s.Quote.Client.FullName.ToLower().Contains(term) ||
+                s.Quote.Client.Code.ToLower().Contains(term));
+        }
+
+        // Installation dates are calendar days stored as midnight UTC (see the dates rule in ARCHITECTURE).
+        if (request.From is { } from)
+        {
+            var start = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            query = query.Where(s => s.Date >= start);
+        }
+
+        if (request.To is { } to)
+        {
+            var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            query = query.Where(s => s.Date < end);
+        }
+
+        if (request.HasReportPdf is { } hasReport)
+        {
+            query = query.Where(s => (s.ReportPdfPath != null) == hasReport);
+        }
+
+        return await query.ToPageAsync(request, ListSort, ToListItem, cancellationToken);
+    }
+
+    public async Task<List<ScheduledInstallationDto>> GetCalendarAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new BusinessRuleException("The calendar window ends before it starts.");
+        }
+
+        if ((to - from).TotalDays > MaxCalendarDays)
+        {
+            throw new BusinessRuleException($"The calendar window is at most {MaxCalendarDays} days.");
+        }
+
+        var installations = await context.ScheduledInstallations
             .Include(s => s.Quote).ThenInclude(q => q.Client)
             .Include(s => s.Installers).ThenInclude(i => i.Installer)
-            .AsQueryable();
-
-        if (from is not null)
-        {
-            query = query.Where(s => s.Date >= from);
-        }
-        if (to is not null)
-        {
-            query = query.Where(s => s.Date <= to);
-        }
-
-        var installations = await query.OrderBy(s => s.Date).ToListAsync(cancellationToken);
+            .Where(s => s.Date >= from && s.Date <= to)
+            .OrderBy(s => s.Date).ThenBy(s => s.Id)
+            .ToListAsync(cancellationToken);
         return installations.Select(ToDto).ToList();
     }
 

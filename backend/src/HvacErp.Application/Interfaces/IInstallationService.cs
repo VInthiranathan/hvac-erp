@@ -1,3 +1,4 @@
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 
 namespace HvacErp.Application.Interfaces;
@@ -5,8 +6,14 @@ namespace HvacErp.Application.Interfaces;
 /// <summary>Installation scheduling use cases, including calendar fan-out.</summary>
 public interface IInstallationService
 {
-    /// <summary>Installations ordered by date, optionally within an inclusive window.</summary>
-    Task<List<ScheduledInstallationDto>> GetListAsync(DateTime? from = null, DateTime? to = null, CancellationToken cancellationToken = default);
+    /// <summary>One page of installations, searched, filtered and sorted in the database (latest date first by default).</summary>
+    Task<PagedResult<InstallationListItemDto>> ListAsync(InstallationListQuery request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The calendar's installations from <paramref name="from"/> to <paramref name="to"/> inclusive, by date;
+    /// the window is at most <see cref="Services.InstallationService.MaxCalendarDays"/> days (400 otherwise).
+    /// </summary>
+    Task<List<ScheduledInstallationDto>> GetCalendarAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default);
     /// <summary>Gets one installation.</summary>
     Task<ScheduledInstallationDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     /// <summary>Schedules a confirmed quote (one per quote, not in the past) and notifies calendar viewers.</summary>

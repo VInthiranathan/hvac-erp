@@ -11,6 +11,8 @@ public class QuoteConfiguration : IEntityTypeConfiguration<Quote>
     {
         // Quotes are numbered per store.
         builder.HasIndex(q => new { q.StoreId, q.Number, q.Version, q.Revision }).IsUnique();
+        // The quote list's default order (newest first, within the company), read a page at a time.
+        builder.HasIndex(q => new { q.TenantId, q.CreatedAt, q.Id });
 
         builder.Property(q => q.Department).HasMaxLength(30).IsRequired();
         builder.Property(q => q.Vat).HasMaxLength(30).IsRequired();

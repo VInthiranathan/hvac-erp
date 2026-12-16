@@ -48,6 +48,17 @@ Angular SPA (Vercel)  ──HTTPS──►  .NET API (Render)  ─────�
 
 **Real-time installation calendar** — `/installations` is a drag-and-drop scheduling calendar with a **week** view (a crew resource grid: crews as rows, days as columns; the **Morning** and **Afternoon** bands collapse to a single **Full day** row when that crew is booked all day — the day slots are lookup codes, labelled in the UI language) and a **month** view; both support drag-to-reschedule. It live-syncs across every connected user over a **SignalR** hub (`/hubs/installations`) — server→client fan-out of appointment changes, plus a presence roster so each viewer sees who else has the page open. A dead hub degrades to REST-only. Drags are optimistic and guarded by a per-row `ConcurrencyToken`; a racing edit surfaces as a 409 and refetches. Crews come from `Installer.Crew` (a `GET /api/lookups/installers` field); `DevDataSeeder` seeds eight of them.
 
+**Lists and paging** — a list endpoint returns one page at a time: `page` (from 1), `size` (1–100, default 25), `sort` (`field`, `field:asc` or `field:desc`, from the list's own whitelist — anything else is a 400), `search`, and the list's own filters; the answer is `{ items, total, page, size }`, with `total` counting every matching row. Rows without a value in the sorted column come last either way. The lists on it:
+
+| Endpoint | Sort (default first) | Filters | Search |
+| --- | --- | --- | --- |
+| `GET /api/clients` | `fullName`, `code`, `city`, `source` | `sourceId`, `city` | name, code, phone, mobile |
+| `GET /api/quotes` | `createdAt` (newest first), `number`, `client`, `department`, `status`, `finalPrice` | `clientId`, `status`, `department` | number, client name or code |
+| `GET /api/repairs` | `insertedAt` (newest first), `type`, `client`, `brand`, `status`, `total` | `clientId`, `status`, `type`, `urgent` | number, client, brand, description |
+| `GET /api/installations` | `date` (latest first), `client` | `from`, `to` (inclusive days, `yyyy-MM-dd`), `hasReportPdf` | quote number, client name or code |
+
+The installation calendar needs every appointment of the weeks it shows rather than a page: it reads `GET /api/installations/calendar?from=…&to=…` (both required, at most 93 days apart). In the app each list is an `hvac-data-table`: click a header to sort, page 25 / 50 / 100 rows at a time, search as you type, filter above the table (clients: source, and city as a whole name; quotes: status and department; repairs: status, type and priority; installations: from / to day and work order). Where you are is in the address (`/clients?page=2&sort=code:desc&sourceId=3`), so a view can be bookmarked, shared, reloaded and gone back to with the browser's Back button.
+
 **Lists on phones** — below 720 px wide, the clients, quotes, repairs, installations, stores and members lists swap their columns for two: a summary (the name in bold, then code, number, date or role in small type) and a trailing cell (status and amount, or the client's number as a tap-to-call link). The table then fits the screen instead of scrolling sideways; wider screens keep the full columns (`core/layout/compact-layout.ts`).
 
 **Tenants and stores** — a **tenant** is a company using the product; a **store** is one of its branches. A user works in a tenant because an administrator made them a **member** of it, with a role (`Admin` / `Sales` / `Warehouse`) and either every store or a list of stores. A person can belong to several tenants, with a different role in each. Someone who signs in without a membership gets a profile and nothing else — the app shows them a "no access yet" page.
@@ -80,6 +91,8 @@ backend/                         .NET 10 solution (HvacErp.sln)
   dotnet-tools.json              pins dotnet-ef (run `dotnet tool restore`)
 frontend/                        Angular 21 app (see frontend/README.md)
 .github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests
+.github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
+.github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
 frontend/scripts/write-env.mjs   writes the SPA's deployment settings from HVAC_* env vars at build time
 ```
 
@@ -165,6 +178,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to the def
 - an EF migration-drift check;
 - a build of the Render Docker image;
 - the Angular production build and Vitest.
+
+A second workflow, `.github/workflows/security.yml`, runs on the same events and every Monday:
+- **NuGet advisories** — `dotnet list package --vulnerable --include-transitive`; a high or critical advisory fails it.
+- **npm advisories** — `frontend/scripts/audit-check.mjs` over `npm audit`: a high or critical advisory in a production dependency always fails it; one in build or test tooling fails it unless the package is in `frontend/audit-allowlist.json` with a reason and an `until` date (past that date, the entry itself fails the check).
+- **Secret scan** — gitleaks (pinned, checksum-verified) over the whole git history; exceptions are single values in `.gitleaks.toml`. Locally: `gitleaks git --config .gitleaks.toml .`.
 
 Render and Vercel deploy the default branch themselves. After a push that adds an EF migration, the CI summary flags it. Apply it to Supabase by hand (Postgres 15 or later; the `MultiTenancy` migration and the release that contains it go together — neither works with the other's older half):
 

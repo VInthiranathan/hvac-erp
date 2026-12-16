@@ -2,12 +2,6 @@
   <header class="hvac-page__header">
     <h1>{{ 'nav.clients' | transloco }}</h1>
     <div class="hvac-page__actions">
-      <mat-form-field appearance="outline" class="clients__search" subscriptSizing="dynamic">
-        <mat-label>{{ 'clients.search' | transloco }}</mat-label>
-        <mat-icon matPrefix>search</mat-icon>
-        <input matInput [formControl]="searchControl" />
-      </mat-form-field>
-
       <button mat-flat-button color="primary" (click)="openCreateDialog()">
         <mat-icon>add</mat-icon>
         {{ 'clients.new' | transloco }}
@@ -15,59 +9,40 @@
     </div>
   </header>
 
-  @if (loading()) {
-    <div class="hvac-loading">
-      <mat-spinner diameter="32" />
-    </div>
-  } @else if (clients().length === 0) {
-    <p class="hvac-empty">{{ 'clients.empty' | transloco }}</p>
-  } @else {
-    <table mat-table [dataSource]="clients()" class="hvac-table">
-      <ng-container matColumnDef="code">
-        <th mat-header-cell *matHeaderCellDef>{{ 'clients.code' | transloco }}</th>
-        <td mat-cell *matCellDef="let client">{{ client.code }}</td>
-      </ng-container>
+  <hvac-data-table
+    label="nav.clients"
+    searchLabel="clients.search"
+    emptyText="clients.empty"
+    [columns]="columns"
+    [summary]="summary"
+    [query]="query"
+    [list]="clients"
+    (rowClick)="openEditDialog($event)"
+  >
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'clients.source' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.sourceId ?? null"
+        (selectionChange)="setSource($event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (source of sources(); track source.id) {
+          <mat-option [value]="source.id">{{ source.description }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
 
-      <ng-container matColumnDef="fullName">
-        <th mat-header-cell *matHeaderCellDef>{{ 'clients.fullName' | transloco }}</th>
-        <td mat-cell *matCellDef="let client">{{ client.fullName }}</td>
-      </ng-container>
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'clients.city' | transloco }}</mat-label>
+      <input matInput [value]="query.state().filters.city ?? ''" (change)="setCity($event)" />
+    </mat-form-field>
 
-      <ng-container matColumnDef="city">
-        <th mat-header-cell *matHeaderCellDef>{{ 'clients.city' | transloco }}</th>
-        <td mat-cell *matCellDef="let client">{{ client.city }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="contact">
-        <th mat-header-cell *matHeaderCellDef>{{ 'clients.contact' | transloco }}</th>
-        <td mat-cell *matCellDef="let client">{{ client.mobile || client.phone }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="source">
-        <th mat-header-cell *matHeaderCellDef>{{ 'clients.source' | transloco }}</th>
-        <td mat-cell *matCellDef="let client">{{ client.sourceDescription }}</td>
-      </ng-container>
-
-      <!-- Compact layout (narrow screens): name with code and city, then a tap-to-call number. -->
-      <ng-container matColumnDef="summary">
-        <th mat-header-cell *matHeaderCellDef>{{ 'clients.fullName' | transloco }}</th>
-        <td mat-cell *matCellDef="let client" class="hvac-table__summary">
-          <span class="hvac-table__primary">{{ client.fullName }}</span>
-          <span class="hvac-table__secondary">{{ details(client) }}</span>
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="call">
-        <th mat-header-cell *matHeaderCellDef class="hvac-table__trailing">{{ 'clients.contact' | transloco }}</th>
-        <td mat-cell *matCellDef="let client" class="hvac-table__trailing">
-          @if (client.mobile || client.phone; as number) {
-            <a class="hvac-table__link" [href]="'tel:' + number" (click)="$event.stopPropagation()">{{ number }}</a>
-          }
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
-      <tr mat-row *matRowDef="let client; columns: displayedColumns()" (click)="openEditDialog(client)"></tr>
-    </table>
-  }
+    <ng-template hvacCell="call" let-client>
+      @if (client.mobile || client.phone; as number) {
+        <a class="hvac-table__link" [href]="'tel:' + number" (click)="$event.stopPropagation()">{{
+          number
+        }}</a>
+      }
+    </ng-template>
+  </hvac-data-table>
 </div>

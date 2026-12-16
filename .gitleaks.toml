@@ -1,0 +1,11 @@
+# Secret scan of the whole git history (CI's Security job): gitleaks' default rules, plus the
+# exceptions below. Each exception names one exact value, never a folder: a real key pasted into a
+# test is still caught. Run locally with `gitleaks git --config .gitleaks.toml .`.
+title = "HVAC ERP"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The fixed key TestSecrets gives the real secret protector in the test suites; no deployment uses it"
+regexes = ['''^test-encryption-key-of-at-least-32-chars$''']

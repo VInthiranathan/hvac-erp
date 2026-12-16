@@ -6,8 +6,19 @@
  * plain calendar dates (e.g. rejecting a same-day booking as "in the past").
  */
 export function toLocalDateTimeIso(date: Date): string {
+  return `${toLocalDateIso(date)}T00:00:00`;
+}
+
+/** The local calendar day of a `Date` as `yyyy-MM-dd` (a date-only query value), never shifted to UTC. */
+export function toLocalDateIso(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}T00:00:00`;
+  return `${year}-${month}-${day}`;
+}
+
+/** Local midnight of a `yyyy-MM-dd` day, for a datepicker; null when absent or malformed. */
+export function fromLocalDateIso(value: string | null | undefined): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
 }

@@ -17,19 +17,50 @@ public class QuoteService(
     IErpExportService? erp = null,
     IFileStorageService? storage = null) : IQuoteService
 {
-    public async Task<List<QuoteListItemDto>> GetListAsync(int? clientId = null, CancellationToken cancellationToken = default)
+    // Built per instance: the status order reads the lookup table through this request's context. A
+    // number sorts its versions and revisions by id, which is their creation order.
+    private readonly ListSort<Quote> listSort = new ListSort<Quote>(q => q.Id, "createdAt", defaultDescending: true)
+        .Add("createdAt", q => q.CreatedAt)
+        .Add("number", q => q.Number)
+        .Add("client", q => q.Client.FullName)
+        .Add("department", q => q.Department)
+        .Add("status", q => context.QuoteStatuses.Where(s => s.Code == q.CurrentStatus).Select(s => s.SortOrder).FirstOrDefault())
+        .Add("finalPrice", q => q.FinalPrice);
+
+    private static readonly System.Linq.Expressions.Expression<Func<Quote, QuoteListItemDto>> ToListItem = q => new QuoteListItemDto(
+        q.Id, q.Number, q.Version, q.Revision, q.ClientId, q.Client.FullName, q.Client.Code,
+        q.Department, q.CreatedAt, q.CurrentStatus, q.FinalPrice);
+
+    public async Task<PagedResult<QuoteListItemDto>> ListAsync(QuoteListQuery request, CancellationToken cancellationToken = default)
     {
-        var query = context.Quotes.Include(q => q.Client).AsQueryable();
-        if (clientId is not null)
+        var query = context.Quotes.AsQueryable();
+
+        if (request.SearchTerm is { } search)
+        {
+            var term = search.ToLower();
+            var number = int.TryParse(search, out var parsed) ? parsed : (int?)null;
+            query = query.Where(q =>
+                q.Number == number ||
+                q.Client.FullName.ToLower().Contains(term) ||
+                q.Client.Code.ToLower().Contains(term));
+        }
+
+        if (request.ClientId is { } clientId)
         {
             query = query.Where(q => q.ClientId == clientId);
         }
 
-        var quotes = await query
-            .OrderByDescending(q => q.CreatedAt)
-            .ToListAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            query = query.Where(q => q.CurrentStatus == request.Status);
+        }
 
-        return quotes.Select(q => q.ToListItemDto()).ToList();
+        if (!string.IsNullOrWhiteSpace(request.Department))
+        {
+            query = query.Where(q => q.Department == request.Department);
+        }
+
+        return await query.ToPageAsync(request, listSort, ToListItem, cancellationToken);
     }
 
     public async Task<QuoteDetailDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -46,7 +77,6 @@ public class QuoteService(
         // The store is decided first: without one there is nothing to price or number against.
         var quote = new Quote { ClientId = request.ClientId, StoreId = context.Tenant.RequireStoreId() };
         await ApplyRequestAsync(quote, request, cancellationToken);
-
         await pricing.PriceAsync(quote, cancellationToken);
 
         // Numbering reads the store's series (the next free number, the client's versions and

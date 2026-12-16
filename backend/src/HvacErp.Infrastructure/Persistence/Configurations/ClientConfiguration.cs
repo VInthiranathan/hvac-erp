@@ -11,6 +11,8 @@ public class ClientConfiguration : IEntityTypeConfiguration<Client>
     {
         // Client codes are unique within a company.
         builder.HasIndex(c => new { c.TenantId, c.Code }).IsUnique();
+        // The client list's default order (by name, within the company), read a page at a time.
+        builder.HasIndex(c => new { c.TenantId, c.FullName, c.Id });
         builder.Property(c => c.Code).HasMaxLength(20).IsRequired();
         builder.Property(c => c.FullName).HasMaxLength(200).IsRequired();
         builder.Property(c => c.TaxCode).HasMaxLength(20);

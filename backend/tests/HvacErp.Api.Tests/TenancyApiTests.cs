@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
@@ -66,8 +67,8 @@ public class TenancyApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             .Content.ReadFromJsonAsync<ClientDto>();
         Assert.NotNull(created);
 
-        Assert.Contains(await alfa.GetFromJsonAsync<List<ClientDto>>("/api/clients?search=ISO-1") ?? [], c => c.Id == created.Id);
-        Assert.Empty(await beta.GetFromJsonAsync<List<ClientDto>>("/api/clients?search=ISO-1") ?? []);
+        Assert.Contains((await alfa.GetFromJsonAsync<PagedResult<ClientDto>>("/api/clients?search=ISO-1"))!.Items, c => c.Id == created.Id);
+        Assert.Empty((await beta.GetFromJsonAsync<PagedResult<ClientDto>>("/api/clients?search=ISO-1"))!.Items);
         Assert.Equal(HttpStatusCode.NotFound, (await beta.GetAsync($"/api/clients/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
             (await beta.PutAsJsonAsync($"/api/clients/{created.Id}", NewClient("ISO-1", "Taken over"))).StatusCode);
@@ -167,7 +168,7 @@ public class TenancyApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
 
         async Task<string[]> ClientNames(HttpClient client) =>
-            [.. (await client.GetFromJsonAsync<List<ClientDto>>("/api/clients"))!.Select(c => c.FullName)];
+            [.. (await client.GetFromJsonAsync<PagedResult<ClientDto>>("/api/clients"))!.Items.Select(c => c.FullName)];
 
         // No selection: her first tenant, every store, none active because there are two.
         var first = await As().GetFromJsonAsync<CurrentUserDto>("/api/me");

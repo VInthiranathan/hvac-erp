@@ -1,0 +1,199 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  contentChildren,
+  effect,
+  input,
+  output,
+  signal,
+  TemplateRef,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSortModule, Sort } from '@angular/material/sort';
+import { MatTableModule } from '@angular/material/table';
+import { TranslocoModule } from '@jsverse/transloco';
+import { debounceTime, map } from 'rxjs';
+import { injectCompactLayout } from '../../core/layout/compact-layout';
+import {
+  DataTableCellContext,
+  DataTableCellDirective,
+  DataTableSummaryCellDirective,
+} from './data-table-cell.directive';
+import { DataTableColumn, DataTableSummary } from './data-table.model';
+import { DataTablePaginatorIntl } from './data-table-paginator-intl';
+import { ListQueryControls } from './list-query';
+import { PagedList } from './paged-list';
+
+/** The column id and sort-header id of the compact rows' summary cell. */
+export const SUMMARY_COLUMN = '-summary';
+
+/** How long the search box waits after the last keystroke before it searches. */
+export const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * The list grid every list screen uses: server-side paging, sorting and search driven by a
+ * {@link ListQueryControls} (kept in the URL), rows from a {@link PagedList}, compact rows on narrow
+ * screens, and loading, empty and error states. Filters go in as content marked `hvacTableFilters`;
+ * custom cells as `<ng-template hvacCell="key" let-row>`, a custom summary cell as
+ * `<ng-template hvacSummaryCell let-row>`.
+ */
+@Component({
+  selector: 'hvac-data-table',
+  imports: [
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatPaginatorModule,
+    MatProgressBarModule,
+    MatProgressSpinnerModule,
+    MatSortModule,
+    MatTableModule,
+    TranslocoModule,
+  ],
+  providers: [{ provide: MatPaginatorIntl, useClass: DataTablePaginatorIntl }],
+  templateUrl: './data-table.component.html',
+  styleUrl: './data-table.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DataTableComponent<T> {
+  /** The columns, in order; see {@link DataTableColumn.layout} for narrow screens. */
+  readonly columns = input.required<readonly DataTableColumn<T>[]>();
+  /** The stacked cell of narrow screens; without it they get the full columns. */
+  readonly summary = input<DataTableSummary<T>>();
+  /** The list's paging, sort and search state. */
+  readonly query = input.required<ListQueryControls>();
+  /** The rows. */
+  readonly list = input.required<PagedList<T>>();
+  /** Transloco key naming the table for screen readers. */
+  readonly label = input.required<string>();
+  /** Transloco key of the search box's label; no search box without it. */
+  readonly searchLabel = input<string>();
+  /** Transloco key of the text shown when the list is empty and nothing narrows it. */
+  readonly emptyText = input('table.empty');
+  /** What identifies a row across reloads. */
+  readonly trackBy = input<(row: T) => unknown>((row) => (row as { id?: unknown }).id ?? row);
+
+  /** A row was clicked or opened with the keyboard. */
+  readonly rowClick = output<T>();
+
+  protected readonly compact = injectCompactLayout();
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
+  /** The search box's text as a signal: the clear button follows it under OnPush, URL changes included. */
+  protected readonly searchText = signal('');
+  protected readonly summaryColumn = SUMMARY_COLUMN;
+
+  private readonly cells = contentChildren(DataTableCellDirective);
+  protected readonly summaryCell = contentChild(DataTableSummaryCellDirective);
+  protected readonly cellTemplates = computed(() => {
+    const templates = new Map<string, TemplateRef<DataTableCellContext>>();
+    for (const cell of this.cells()) {
+      templates.set(cell.key(), cell.template);
+    }
+    return templates;
+  });
+
+  protected readonly result = computed(() => this.list().result());
+  protected readonly rows = computed(() => this.result()?.items ?? []);
+  protected readonly showSummary = computed(() => this.compact() && !!this.summary());
+  protected readonly displayedColumns = computed(() => {
+    const columns = this.columns();
+    if (this.showSummary()) {
+      return [SUMMARY_COLUMN, ...columns.filter((c) => c.layout === 'compact').map((c) => c.key)];
+    }
+    return columns.filter((c) => (c.layout ?? 'wide') === 'wide').map((c) => c.key);
+  });
+
+  /** The sort header showing the arrow: the summary's when it sorts by the current field. */
+  protected readonly sortActive = computed(() => {
+    const field = this.query().state().sort.field;
+    return this.showSummary() && this.summary()?.sort === field ? SUMMARY_COLUMN : field;
+  });
+  protected readonly sortDirection = computed(() => this.query().state().sort.direction);
+
+  protected readonly trackRow = (_: number, row: T) => this.trackBy()(row);
+
+  /** The search term last sent to the query, so its own echo from the URL does not overwrite typing. */
+  private sentSearch = '';
+
+  constructor() {
+    effect(() => {
+      const search = this.query().state().search;
+      if (search !== this.sentSearch) {
+        this.sentSearch = search;
+        this.searchControl.setValue(search, { emitEvent: false });
+        this.searchText.set(search);
+      }
+    });
+
+    this.searchControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((value) => this.searchText.set(value));
+    this.searchControl.valueChanges
+      .pipe(
+        map((value) => value.trim()),
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        takeUntilDestroyed(),
+      )
+      // `search` skips a term already sent; no distinctUntilChanged, which would also skip a term
+      // typed again after the URL (back button, clear) changed it in between.
+      .subscribe((term) => this.search(term));
+
+    // A page past the end (rows deleted, an old link): go to the last page there is.
+    effect(() => {
+      const result = this.result();
+      if (result && result.items.length === 0 && result.total > 0 && result.page > 1) {
+        this.query().setPage(Math.ceil(result.total / result.size), result.size, {
+          replaceUrl: true,
+        });
+      }
+    });
+  }
+
+  /** The sort-header id of a column: its API sort field, or a non-sortable id of its own. */
+  protected sortId(column: DataTableColumn<T>): string {
+    return column.sort ?? `-${column.key}`;
+  }
+
+  protected onSort(sort: Sort): void {
+    const field = sort.active === SUMMARY_COLUMN ? this.summary()?.sort : sort.active;
+    if (field) {
+      this.query().setSort({ field, direction: sort.direction === 'desc' ? 'desc' : 'asc' });
+    }
+  }
+
+  protected onPage(event: PageEvent): void {
+    this.query().setPage(event.pageIndex + 1, event.pageSize);
+  }
+
+  protected clearSearch(): void {
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchText.set('');
+    this.search('');
+  }
+
+  protected open(row: T, event?: Event): void {
+    event?.preventDefault();
+    this.rowClick.emit(row);
+  }
+
+  private search(term: string): void {
+    if (term !== this.sentSearch) {
+      this.sentSearch = term;
+      this.query().setSearch(term);
+    }
+  }
+}

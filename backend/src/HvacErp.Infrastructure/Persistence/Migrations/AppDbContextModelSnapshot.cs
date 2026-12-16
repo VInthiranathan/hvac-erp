@@ -147,6 +147,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_clients_tenant_id_code");
 
+                    b.HasIndex("TenantId", "FullName", "Id")
+                        .HasDatabaseName("ix_clients_tenant_id_full_name_id");
+
                     b.ToTable("clients", (string)null);
                 });
 
@@ -1335,6 +1338,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "StoreId")
                         .HasDatabaseName("ix_quotes_tenant_id_store_id");
 
+                    b.HasIndex("TenantId", "CreatedAt", "Id")
+                        .HasDatabaseName("ix_quotes_tenant_id_created_at_id");
+
                     b.HasIndex("StoreId", "Number", "Version", "Revision")
                         .IsUnique()
                         .HasDatabaseName("ix_quotes_store_id_number_version_revision");
@@ -1809,6 +1815,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "StoreId")
                         .HasDatabaseName("ix_repairs_tenant_id_store_id");
 
+                    b.HasIndex("TenantId", "InsertedAt", "Id")
+                        .HasDatabaseName("ix_repairs_tenant_id_inserted_at_id");
+
                     b.ToTable("repairs", (string)null);
                 });
 
@@ -2066,6 +2075,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "StoreId")
                         .HasDatabaseName("ix_scheduled_installations_tenant_id_store_id");
+
+                    b.HasIndex("TenantId", "Date", "Id")
+                        .HasDatabaseName("ix_scheduled_installations_tenant_id_date_id");
 
                     b.ToTable("scheduled_installations", (string)null);
                 });

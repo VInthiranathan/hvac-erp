@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -7,10 +7,12 @@ import {
   QuoteAttachment,
   QuoteDetail,
   QuoteListItem,
+  QuoteListQuery,
   QuotePdfResponse,
   RecallQuoteRequest,
   UpsertQuoteRequest,
 } from '../models/quote.model';
+import { PagedResult, pageParams } from '../models/paging.model';
 import { DocumentUrl } from '../utils/open-document';
 
 @Injectable({ providedIn: 'root' })
@@ -18,10 +20,9 @@ export class QuotesService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/quotes`;
 
-  /** Quotes newest first, optionally for one client. */
-  getList(clientId?: number): Observable<QuoteListItem[]> {
-    const params = clientId ? new HttpParams().set('clientId', clientId) : undefined;
-    return this.http.get<QuoteListItem[]>(this.baseUrl, { params });
+  /** One page of quotes, searched, filtered and sorted on the server. */
+  list(query: QuoteListQuery = {}): Observable<PagedResult<QuoteListItem>> {
+    return this.http.get<PagedResult<QuoteListItem>>(this.baseUrl, { params: pageParams(query) });
   }
 
   /** Gets the full quote. */

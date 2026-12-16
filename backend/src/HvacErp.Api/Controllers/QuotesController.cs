@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HvacErp.Api.Authorization;
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Erp;
 using HvacErp.Application.Interfaces;
@@ -18,10 +19,17 @@ public class QuotesController(
     IQuoteAttachmentService attachments,
     IErpExportService erp) : ControllerBase
 {
-    /// <summary>Lists quotes newest first, optionally for one client.</summary>
+    /// <summary>
+    /// One page of quotes: <c>page</c> (from 1), <c>size</c> (1–100, default 25), <c>sort</c>
+    /// (<c>createdAt</c>, <c>number</c>, <c>client</c>, <c>department</c>, <c>status</c> or
+    /// <c>finalPrice</c>, optionally <c>:asc</c> / <c>:desc</c>; default newest first), <c>search</c>
+    /// (client name or code, case-insensitive, or the quote number), and the filters <c>clientId</c>,
+    /// <c>status</c> and <c>department</c>. Returns the rows with the total matching across every page;
+    /// 400 for a page or size out of range or a sort the list does not offer.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<List<QuoteListItemDto>>> GetList([FromQuery] int? clientId, CancellationToken cancellationToken) =>
-        Ok(await quotes.GetListAsync(clientId, cancellationToken));
+    public async Task<ActionResult<PagedResult<QuoteListItemDto>>> List([FromQuery] QuoteListQuery query, CancellationToken cancellationToken) =>
+        Ok(await quotes.ListAsync(query, cancellationToken));
 
     /// <summary>Gets the full quote: lines, ducted units, extras, status history and attachments.</summary>
     [HttpGet("{id:int}")]

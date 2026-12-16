@@ -1,0 +1,187 @@
+using Microsoft.EntityFrameworkCore;
+using HvacErp.Application.Common;
+using HvacErp.Application.Dtos;
+using HvacErp.Application.Services;
+using HvacErp.Application.Tests.Support;
+using HvacErp.Domain.Entities;
+using HvacErp.Domain.Enums;
+using HvacErp.Infrastructure.Persistence;
+
+namespace HvacErp.Application.Tests.Infrastructure;
+
+/// <summary>
+/// The quote, repair and installation lists on a real Postgres: every sort (the status order read from
+/// the lookup table, a repair's total summed from its lines), the search, the filters and the projections
+/// translate to SQL, and the totals count the caller's company only. Runs only when
+/// <c>POSTGRES_TEST_CONNECTION</c> is set.
+/// </summary>
+public class ListsPostgresTests
+{
+    private const int Rows = 60;
+    private const int OtherTenantId = 2;
+    private const int OtherStoreId = 2;
+    private static readonly DateTime Start = new(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly string? Server = Environment.GetEnvironmentVariable("POSTGRES_TEST_CONNECTION");
+    private static readonly string[] QuoteStatuses =
+        [QuoteStatusCodes.Draft, QuoteStatusCodes.SurveyDone, QuoteStatusCodes.Recalled, QuoteStatusCodes.Confirmed];
+
+    private static AppDbContext Open(string database, ITenantContext? tenant = null) =>
+        new(new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql($"{Server};Database={database}")
+            .UseSnakeCaseNamingConvention()
+            .Options, tenant ?? TestDb.DefaultTenant);
+
+    /// <summary>A company's clients, quotes (every fourth confirmed and scheduled), repairs with lines, and two installers.</summary>
+    private static async Task SeedCompanyAsync(AppDbContext db)
+    {
+        var clients = Enumerable.Range(1, 3).Select(i => new Client { Code = $"CL{i}", FullName = $"Client {i}", City = "Milano" }).ToList();
+        var labour = new ServiceItem { Name = "Labour" };
+        var crew = new[] { new Installer { Name = "Zeno", Crew = 1 }, new Installer { Name = "Anna", Crew = 1 } };
+        db.AddRange(clients);
+        db.Add(labour);
+        db.AddRange(crew);
+
+        for (var n = 1; n <= Rows; n++)
+        {
+            var client = clients[n % 3];
+            var quote = new Quote
+            {
+                Client = client, Number = n, Version = 1, CreatedAt = Start.AddHours(n),
+                CurrentStatus = QuoteStatuses[n % 4], Department = n % 2 == 0 ? QuoteDepartmentCodes.Field : QuoteDepartmentCodes.Store,
+                FinalPrice = 1000m + n,
+            };
+            db.Add(quote);
+
+            var repair = new Repair
+            {
+                Client = client, InsertedAt = Start.AddHours(n), Description = $"Repair {n}",
+                Brand = n % 5 == 0 ? null : $"Brand {n % 7}", Status = n % 2 == 0 ? RepairStatusCodes.Closed : RepairStatusCodes.New,
+                Type = n % 3 == 0 ? RepairType.Revision : RepairType.Repair, Urgent = n % 10 == 0, Rounding = -1m,
+            };
+            if (n % 4 != 0)
+            {
+                repair.ServiceItems.Add(new RepairServiceItem { ServiceItem = labour, Quantity = 2, UnitPrice = n });
+                repair.ServiceItems.Add(new RepairServiceItem { ServiceItem = labour, Quantity = 1, UnitPrice = 10 });
+            }
+            db.Add(repair);
+
+            if (quote.CurrentStatus == QuoteStatusCodes.Confirmed)
+            {
+                var installation = new ScheduledInstallation
+                {
+                    Quote = quote, Date = Start.AddDays(n), ReportPdfPath = n % 8 == 3 ? $"installations/{n}.pdf" : null,
+                };
+                foreach (var installer in crew)
+                {
+                    installation.Installers.Add(new InstallationInstaller { Installer = installer });
+                }
+                db.Add(installation);
+            }
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Quote_repair_and_installation_lists_translate_and_stay_in_the_company()
+    {
+        if (Server is null) return;
+
+        var database = $"hvac_erp_lists_{Guid.NewGuid():N}";
+        await using var db = Open(database);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await db.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO tenants (id, name, is_active, created_at) VALUES ({OtherTenantId}, 'Other company', true, now());
+                INSERT INTO stores (id, tenant_id, name, is_active, created_at) VALUES ({OtherStoreId}, {OtherTenantId}, 'Main', true, now());
+                """);
+            await SeedCompanyAsync(db);
+            await using (var other = Open(database, FixedTenantContext.For(OtherTenantId, OtherStoreId)))
+            {
+                await SeedCompanyAsync(other);
+            }
+
+            await QuotesAsync(new QuoteService(db, new QuoteNumberingService(db), new QuotePricingService(db), new FakeCurrentUser()));
+            await RepairsAsync(new RepairService(db, new FakeCurrentUser()));
+            await InstallationsAsync(new InstallationService(db, new FakeCurrentUser(), new RecordingCalendarNotifier()));
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private static async Task QuotesAsync(QuoteService sut)
+    {
+        var newest = await sut.ListAsync(new QuoteListQuery());
+        Assert.Equal((Rows, 25, Rows), (newest.Total, newest.Items.Count, newest.Items[0].Number));
+        Assert.Equal(("Client 1", "CL1"), (newest.Items[0].ClientName, newest.Items[0].ClientCode));
+
+        foreach (var sort in new[] { "number", "client:desc", "department", "finalPrice:desc", "createdAt" })
+        {
+            Assert.Equal(25, (await sut.ListAsync(new QuoteListQuery { Sort = sort })).Items.Count);
+        }
+
+        // The lookup's order (Draft … Confirmed), not the codes' alphabetical one.
+        Assert.Equal(QuoteStatusCodes.Draft, (await sut.ListAsync(new QuoteListQuery { Sort = "status" })).Items[0].CurrentStatus);
+        Assert.Equal(QuoteStatusCodes.Confirmed, (await sut.ListAsync(new QuoteListQuery { Sort = "status:desc" })).Items[0].CurrentStatus);
+
+        Assert.Equal(42, Assert.Single((await sut.ListAsync(new QuoteListQuery { Search = "42" })).Items).Number);
+        Assert.Equal(Rows / 3, (await sut.ListAsync(new QuoteListQuery { Search = "client 2" })).Total);
+        Assert.Equal(Rows / 4, (await sut.ListAsync(new QuoteListQuery { Status = QuoteStatusCodes.Confirmed })).Total);
+        Assert.Equal(Rows / 4, (await sut.ListAsync(new QuoteListQuery { Status = QuoteStatusCodes.Draft, Department = QuoteDepartmentCodes.Field })).Total);
+    }
+
+    private static async Task RepairsAsync(RepairService sut)
+    {
+        var newest = await sut.ListAsync(new RepairListQuery { Size = 4 });
+        Assert.Equal(Rows, newest.Total);
+        // Repair 60 has no lines (only the rounding), 59 has 2 × 59 + 10.
+        Assert.Equal([(60, -1m), (59, 127m)], newest.Items.Take(2).Select(r => (int.Parse(r.Description[7..]), r.Total)));
+
+        var dearest = (await sut.ListAsync(new RepairListQuery { Sort = "total:desc" })).Items[0];
+        Assert.Equal(("Repair 59", 127m), (dearest.Description, dearest.Total));
+
+        foreach (var sort in new[] { "brand", "brand:desc" })
+        {
+            var byBrand = await sut.ListAsync(new RepairListQuery { Sort = sort, Size = Rows });
+            Assert.All(byBrand.Items.Take(Rows - Rows / 5), r => Assert.NotNull(r.Brand));
+            Assert.All(byBrand.Items.Skip(Rows - Rows / 5), r => Assert.Null(r.Brand));
+        }
+
+        Assert.Equal(RepairStatusCodes.New, (await sut.ListAsync(new RepairListQuery { Sort = "status" })).Items[0].Status);
+        foreach (var sort in new[] { "type", "client" })
+        {
+            Assert.Equal(25, (await sut.ListAsync(new RepairListQuery { Sort = sort })).Items.Count);
+        }
+
+        Assert.Equal(Rows / 3, (await sut.ListAsync(new RepairListQuery { Type = RepairType.Revision })).Total);
+        Assert.Equal(Rows / 10, (await sut.ListAsync(new RepairListQuery { Urgent = true, Status = RepairStatusCodes.Closed })).Total);
+        Assert.Equal(1, (await sut.ListAsync(new RepairListQuery { Search = "repair 17" })).Total);
+    }
+
+    private static async Task InstallationsAsync(InstallationService sut)
+    {
+        var latest = await sut.ListAsync(new InstallationListQuery());
+        Assert.Equal(Rows / 4, latest.Total); // the confirmed quotes: 3, 7, 11 … 59
+        var first = latest.Items[0];
+        Assert.Equal(("59/1", Start.AddDays(59), "Milano"), (first.QuoteNumber, first.Date, first.City));
+        Assert.Equal(["Anna", "Zeno"], first.Installers.Select(i => i.Name));
+
+        Assert.Equal("3/1", (await sut.ListAsync(new InstallationListQuery { Sort = "date" })).Items[0].QuoteNumber);
+        Assert.Equal(Rows / 4, (await sut.ListAsync(new InstallationListQuery { Sort = "client:desc" })).Total);
+
+        var window = await sut.ListAsync(new InstallationListQuery
+        {
+            From = DateOnly.FromDateTime(Start.AddDays(7)), To = DateOnly.FromDateTime(Start.AddDays(15)),
+        });
+        Assert.Equal(["15/1", "11/1", "7/1"], window.Items.Select(i => i.QuoteNumber));
+        Assert.Equal(["59/1", "51/1", "43/1", "35/1", "27/1", "19/1", "11/1", "3/1"],
+            (await sut.ListAsync(new InstallationListQuery { HasReportPdf = true })).Items.Select(i => i.QuoteNumber));
+        Assert.Equal(1, (await sut.ListAsync(new InstallationListQuery { Search = "23" })).Total);
+
+        var calendar = await sut.GetCalendarAsync(Start.AddDays(7), Start.AddDays(15));
+        Assert.Equal(["7/1", "11/1", "15/1"], calendar.Select(i => i.QuoteNumber));
+    }
+}

@@ -48,10 +48,10 @@ items waiting on a deployment). It is generated: after editing this file run
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, private storage, upload and delete guards done; rate limiting, audit, invitations open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, CI dependency and secret scanning done; audit trail open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -402,10 +402,9 @@ Goal: every list screen (clients, quotes, repairs, installations, and later ince
 exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
-- The four lists use `mat-table` with fixed columns and no sorting, paging or column filters; only
-  clients has a search box.
-- The API has no paging: `GET /api/quotes` and `GET /api/repairs` return every row, and
-  `GET /api/clients` silently stops at the first 100 matches (`ClientService` `Take(100)`).
+- Clients, quotes, repairs and installations are on the paging contract and `hvac-data-table`
+  (below). The column chooser, saved views, export, bulk actions and global search are still to
+  come; incentive schemes, ERP exports and the administration lists join with their own work.
 
 **Target behaviour** (one shared component)
 - **Server-side paging, sorting and filtering**: page size 25 / 50 / 100 with a total count, sort on
@@ -433,21 +432,60 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   Playwright run per list.
 
 **Steps**
-- [ ] Backend paging contract + clients (removes the 100-row cap) + tests.
-- [ ] `hvac-data-table` component and the clients list on it.
-- [ ] Quotes, repairs, installations on the new contract and component; indexes.
+- [x] Backend paging contract + clients (removes the 100-row cap) + tests. `PageRequest` /
+  `PagedResult<T>` / `ListSort<T>` / `ToPageAsync` in `Application/Common/Paging.cs`: page from 1,
+  size 1–100 (default 25), sort `field[:asc|desc]` against a typed whitelist (400 naming the allowed
+  fields otherwise), every order ending with the id so pages never overlap; optional fields
+  (`AddOptional`) put rows without a value last both ways, which Postgres and the in-memory
+  provider otherwise disagree on. `GET /api/clients` takes `page`, `size`, `sort` (`fullName`,
+  `code`, `city`, `source`), `search`, `sourceId`, `city` and returns `{ items, total, page, size }`,
+  projected in SQL. Index `(tenant_id, full_name, id)` (migration `ClientListIndex`): the default
+  page is an index scan — 0.2 ms against 8 ms for a sort over 25,000 clients of one company. The
+  SPA's pickers ask for the first 20 matches (`ClientsService.search`).
+- [x] `hvac-data-table` component and the clients list on it. `shared/data-table/`:
+  `injectListQuery` (page, size, sort, search and typed filters in the query parameters — defaults
+  left out, anything malformed or not allowed falls back to the default, a new sort / search /
+  filter goes back to page 1, typing replaces the history entry instead of adding one),
+  `injectPagedList` (a newer request cancels the one in flight; the last page stays, dimmed under a
+  progress bar, while the next loads; a failed load offers Retry), and the component: columns as
+  config with `hvacCell` templates, `MatSort` on the API fields (asc / desc), `MatPaginator` 25 / 50
+  / 100 with the total in the UI language, debounced search box, projected filters, compact rows
+  below 720 px, rows opened by click or Enter, empty / "nothing matches" / error states, and a page
+  past the end (rows deleted, an old link) moves to the last page. `/clients` is on it with the
+  source and city filters (`/clients?sort=code:desc&sourceId=3`). Vitest covers the query, the
+  loader, the component and the screen; checked in Chromium against a mocked API, wide and phone.
+  Not yet: sticky header, remembering the last view per user (with saved views).
+- [x] Quotes, repairs, installations on the new contract and component; indexes.
+  `GET /api/quotes` (sort `createdAt` — the default, newest first — `number`, `client`,
+  `department`, `status` in the lookup's order, `finalPrice`; filters `clientId`, `status`,
+  `department`; search the number or the client), `GET /api/repairs` (sort `insertedAt`, `type`,
+  `client`, `brand`, `status`, `total` — summed in SQL with the rounding; filters `clientId`,
+  `status`, `type`, `urgent`; search the number, client, brand or description) and
+  `GET /api/installations` (sort `date`, latest first, or `client`; filters `from` / `to` as
+  inclusive days and `hasReportPdf`; search the quote number or the client), all projected in SQL.
+  The calendar keeps every row of its window through `GET /api/installations/calendar?from&to`,
+  both required and at most 93 days apart. Indexes `(tenant_id, created_at | inserted_at | date,
+  id)` (migration `ListIndexes`): the default quotes page is an index scan, 0.45 ms against 24 ms
+  without it over 100,000 quotes in two companies; repairs and installations likewise. The three
+  screens filter quotes by status and department, repairs by status, type and priority, and
+  installations by day range and work order; `injectListQuery` gained date, true/false and
+  value-set filters and `setFilters`, and the table a summary template (`hvacSummaryCell`).
+  Application, API contract, Postgres and Vitest tests; checked in Chromium, wide and phone.
 - [ ] Column chooser, saved views, CSV / Excel export, bulk actions.
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways
-  (`core/layout/compact-layout.ts`). `hvac-data-table` takes this over when it lands.
+  (`core/layout/compact-layout.ts`). `hvac-data-table` does it from a `summary` and `compact`
+  columns, or an `hvacSummaryCell` template when the lines need icons or translated labels.
 - [ ] Accessibility pass.
 - [ ] **Global search** in the toolbar (`Ctrl+K`): one endpoint over clients (name, code, phone,
   tax code), quotes (number), repairs (id, description) and, later, unit serials (§16). Today the
-  client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.SearchAsync`) — a
+  client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.ListAsync`) — a
   sequential scan; add `pg_trgm` GIN indexes in the same migration.
-- [ ] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
-  entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands.
+- [x] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
+  entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands
+  (clients done: `ToPageAsync` takes the projection). Done for every list: each list endpoint
+  selects its row DTO in SQL; only the calendar window and the detail pages load entities.
 
 ## 9. A proper README, quick start and docs
 
@@ -619,8 +657,14 @@ Found by reading the code against a live-deployment threat model. Each item name
   stays outside the lock. `QuoteNumberingPostgresTests`: eight first quotes at once get 1…8, eight
   quotes for one client and unit get revisions 0…7 (both fail without the lock). Later series (§13
   duplicates, §19 documents) take their own `ExclusiveScope`.
-- [ ] Dependency and secret scanning in CI (`dotnet list package --vulnerable`, `npm audit`,
-  secret scan), failing on high severity.
+- [x] Dependency and secret scanning in CI (`.github/workflows/security.yml`, also weekly): NuGet
+  advisories (`dotnet list package --vulnerable --include-transitive`), npm advisories
+  (`frontend/scripts/audit-check.mjs` — production dependencies without exceptions, tooling with
+  dated exceptions in `frontend/audit-allowlist.json`) and gitleaks over the whole history
+  (`.gitleaks.toml`), each failing on high / critical. To start green the Angular packages moved
+  to the latest 21.2 patch (router SSR advisories) and the vulnerable transitive tooling packages
+  to their fixed versions. One exception left: `tar`, reached only through `@angular/cli`'s
+  `pacote` (`ng add` / `ng update`), until 2027-03-31 — the Angular 22 upgrade (§20) clears it.
 
 ## 12. Administration — users, catalogue and reference data in-app
 
@@ -1043,6 +1087,9 @@ Not features; they keep the features above cheap to build and safe to run.
 - [ ] **More languages**: the Transloco and PDF-caption mechanism takes a third language as data;
   a CI check that every key exists in every language file.
 - [ ] `prettier --check` in CI once the existing files are tidied (from §21).
+- [ ] **Angular 22 upgrade** before 2027-03-31: removes the `tar` exception from
+  `frontend/audit-allowlist.json` (the Security workflow fails once it expires) and the moderate
+  advisories left in the CLI / build tooling. Then the allowlist should be empty.
 
 ## 21. Operations checklist for a deployment
 
