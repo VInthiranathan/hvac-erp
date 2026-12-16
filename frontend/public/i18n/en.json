@@ -54,6 +54,7 @@
     "repairs": "Repairs & Revisions",
     "installations": "Installations",
     "fgas": "F-Gas Records",
+    "erpExports": "ERP exports",
     "settings": "Branding",
     "pdfTemplates": "PDF templates",
     "comingSoon": "Coming soon",
@@ -95,6 +96,7 @@
     "awaitingConfirmation": "Awaiting confirmation",
     "confirmedLast30Days": "Confirmed in the last 30 days",
     "urgentRepairs": "Urgent open repairs",
+    "erpExportsFailed": "Orders not sent to the ERP",
     "weekInstallations": "This week's installations",
     "weekOf": "Week of {{date}}",
     "noInstallations": "No installations scheduled this week.",
@@ -378,6 +380,36 @@
       "created": "Company created.",
       "updated": "Company updated."
     }
+  },
+  "erpExports": {
+    "subtitle": "Confirmed orders on their way to the main ERP. A failed one needs someone: check the error, fix the quote or the connection, then put it back in the queue.",
+    "disabled": "No ERP connection is configured: nothing is being queued or sent.",
+    "filter": "Show",
+    "filters": {
+      "Failed": "Failed",
+      "Pending": "Queued",
+      "Sent": "Sent",
+      "All": "All"
+    },
+    "noneFailed": "Nothing needs attention: every order reached the ERP or is on its way.",
+    "empty": "No orders here.",
+    "quote": "Quote",
+    "client": "Client",
+    "status": "Status",
+    "detail": "Outcome",
+    "when": "When",
+    "attempts": "{{count}} attempt(s)",
+    "sentAt": "Sent {{date}}",
+    "nextAttempt": "Next try {{date}}",
+    "nextRun": "On the next run",
+    "queuedAt": "Queued {{date}}",
+    "select": "Select quote {{number}}",
+    "selectAll": "Select every failed order",
+    "retrySelected": "Retry selected ({{count}})",
+    "requeued": "{{count}} order(s) back in the queue: they are sent on the next run.",
+    "retryError": "Could not put the orders back in the queue.",
+    "loadError": "Could not load the orders sent to the ERP.",
+    "truncated": "Showing the 200 most recent."
   },
   "clients": {
     "search": "Search by name, code, or phone",

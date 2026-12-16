@@ -15,6 +15,7 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.repairs', icon: 'build', route: '/repairs' },
   { labelKey: 'nav.installations', icon: 'event', route: '/installations' },
   { labelKey: 'nav.fgas', icon: 'eco' },
+  { labelKey: 'nav.erpExports', icon: 'cloud_sync', route: '/settings/erp-exports', adminOnly: true },
   { labelKey: 'nav.settings', icon: 'palette', route: '/settings/branding', platformAdminOnly: true, withoutTenant: true },
   { labelKey: 'nav.pdfTemplates', icon: 'picture_as_pdf', route: '/settings/pdf-templates', adminOnly: true },
   { labelKey: 'nav.company', icon: 'business', route: '/settings/company', adminOnly: true },

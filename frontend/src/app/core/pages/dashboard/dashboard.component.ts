@@ -36,6 +36,7 @@ export class DashboardComponent {
   private dashboardService = inject(DashboardService);
   private prefs = inject(CalendarPrefsService);
 
+  protected readonly isAdmin = this.currentUser.isAdmin;
   protected loading = signal(true);
   protected failed = signal(false);
   protected data = signal<Dashboard | null>(null);

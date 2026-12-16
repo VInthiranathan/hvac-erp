@@ -33,6 +33,11 @@ export const SETTINGS_ROUTES: Routes = [
     loadComponent: () => import('./members/members.component').then((m) => m.MembersComponent),
   },
   {
+    path: 'erp-exports',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./erp-exports/erp-exports.component').then((m) => m.ErpExportsComponent),
+  },
+  {
     path: 'tenants',
     canActivate: [platformAdminGuard],
     loadComponent: () => import('./tenants/tenants.component').then((m) => m.TenantsComponent),

@@ -9,6 +9,7 @@ describe('visibleNavItems', () => {
     expect(sales).toContain('nav.quotes');
     expect(sales).not.toContain('nav.pdfTemplates');
     expect(sales).not.toContain('nav.company');
+    expect(sales).not.toContain('nav.erpExports');
     expect(sales).not.toContain('nav.stores');
     expect(sales).not.toContain('nav.members');
     expect(sales).not.toContain('nav.settings');
@@ -18,6 +19,7 @@ describe('visibleNavItems', () => {
     const admin = labels({ isAdmin: true, isPlatformAdmin: false });
     expect(admin).toContain('nav.pdfTemplates');
     expect(admin).toContain('nav.company');
+    expect(admin).toContain('nav.erpExports');
     expect(admin).toContain('nav.stores');
     expect(admin).toContain('nav.members');
     expect(admin).not.toContain('nav.settings');

@@ -8,6 +8,8 @@ export interface Dashboard {
   urgentOpenRepairs: number;
   weekInstallations: DashboardInstallation[];
   recentActivity: ActivityItem[];
+  /** Confirmed orders that did not reach the main ERP and need attention. */
+  erpExportsFailed: number;
 }
 
 export interface QuotePipeline {

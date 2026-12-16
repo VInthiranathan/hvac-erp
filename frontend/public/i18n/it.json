@@ -54,6 +54,7 @@
     "repairs": "Riparazioni e Revisioni",
     "installations": "Installazioni",
     "fgas": "Registro F-Gas",
+    "erpExports": "Invii all'ERP",
     "settings": "Personalizzazione",
     "pdfTemplates": "Modelli PDF",
     "comingSoon": "Prossimamente",
@@ -95,6 +96,7 @@
     "awaitingConfirmation": "In attesa di conferma",
     "confirmedLast30Days": "Confermati negli ultimi 30 giorni",
     "urgentRepairs": "Riparazioni urgenti aperte",
+    "erpExportsFailed": "Ordini non arrivati all'ERP",
     "weekInstallations": "Installazioni della settimana",
     "weekOf": "Settimana dal {{date}}",
     "noInstallations": "Nessuna installazione programmata questa settimana.",
@@ -378,6 +380,36 @@
       "created": "Azienda creata.",
       "updated": "Azienda aggiornata."
     }
+  },
+  "erpExports": {
+    "subtitle": "Ordini confermati in viaggio verso l'ERP principale. Quelli falliti richiedono un intervento: controlla l'errore, correggi il preventivo o la connessione, poi rimettili in coda.",
+    "disabled": "Nessuna connessione ERP configurata: non viene accodato né inviato nulla.",
+    "filter": "Mostra",
+    "filters": {
+      "Failed": "Falliti",
+      "Pending": "In coda",
+      "Sent": "Inviati",
+      "All": "Tutti"
+    },
+    "noneFailed": "Nulla da sistemare: ogni ordine è arrivato all'ERP o è in viaggio.",
+    "empty": "Nessun ordine.",
+    "quote": "Preventivo",
+    "client": "Cliente",
+    "status": "Stato",
+    "detail": "Esito",
+    "when": "Quando",
+    "attempts": "{{count}} tentativo/i",
+    "sentAt": "Inviato il {{date}}",
+    "nextAttempt": "Nuovo tentativo il {{date}}",
+    "nextRun": "Al prossimo giro",
+    "queuedAt": "Accodato il {{date}}",
+    "select": "Seleziona il preventivo {{number}}",
+    "selectAll": "Seleziona tutti gli ordini falliti",
+    "retrySelected": "Riprova selezionati ({{count}})",
+    "requeued": "{{count}} ordine/i di nuovo in coda: verranno inviati al prossimo giro.",
+    "retryError": "Impossibile rimettere in coda gli ordini.",
+    "loadError": "Impossibile caricare gli ordini inviati all'ERP.",
+    "truncated": "Sono mostrati i 200 più recenti."
   },
   "clients": {
     "search": "Cerca per nome, codice o telefono",
