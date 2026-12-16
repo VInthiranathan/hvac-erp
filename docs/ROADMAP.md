@@ -60,7 +60,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | F-Gas compliance register | ❌ | §17 — records exist, the register does not; Italian Banca Dati F-gas integration planned |
 | Notifications and document archive | ❌ | §18 |
 | Warehouse and purchasing | ❌ | §19 |
-| Platform and quality | ❌ | §20 |
+| Platform and quality | 🟡 | §20 — telemetry done |
 | Operations checklist for a deployment | — | §21 |
 | Open product questions | — | §22 |
 
@@ -1021,8 +1021,12 @@ Not features; they keep the features above cheap to build and safe to run.
 - [ ] **Module switches**: `enabled_modules` per deployment (later per tenant, §6) hiding
   navigation and refusing the endpoints of modules a company does not use — warehouse, F-Gas, ERP,
   field app.
-- [ ] **Telemetry**: OpenTelemetry traces and metrics (request, EF, outbox depth and age, job
-  outcomes) to any OTLP endpoint; alerts on outbox age and failed jobs.
+- [x] **Telemetry**: OpenTelemetry traces (requests except `/health`, outgoing HTTP, SQL) and
+  metrics (requests, HTTP, runtime, `hvac.jobs.*`, `hvac.erp.outbox.*` pending / failed / oldest
+  age) to any OTLP endpoint, on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`Observability/Telemetry.cs`,
+  `AppMetrics`). Query strings are redacted. Alerts are the collector's: suggested rules in the
+  README. EF spans come from Npgsql's instrumentation (SQL), not EF's own (still beta). The
+  §20 job runner should record its jobs through `AppMetrics.RecordJobRun` too.
 - [ ] **Performance budget**: `GET /api/lookups/products` returns the whole active catalogue with
   its tiers to every wizard; page and search it server-side past a few hundred rows. A seeded
   load test (the demo dataset × 10) with `EXPLAIN` checked for the list queries of §8.
@@ -1066,6 +1070,9 @@ Not code — settings each deployment should have. See the README's *Deployment*
   `Erp__AllowInsecureHttp` and `Erp__AllowPrivateNetworks` never set.
 - [ ] Render health-check path `/health/live`.
 - [ ] Optional: Sentry projects, `Sentry__Dsn` (API) and `HVAC_SENTRY_DSN` (SPA).
+- [ ] Optional: an OTLP collector (Grafana Cloud, Honeycomb, a self-hosted collector…):
+  `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (a secret), and the alerts the README
+  suggests on the outbox and job metrics.
 - [ ] Before running more than one API instance: Redis and `Redis__ConnectionString`, and the
   export-worker lock of §5.
 - [ ] Persist ASP.NET data-protection keys (today they live in the container; only matters for
