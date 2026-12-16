@@ -138,6 +138,12 @@ see it, and another instance only catches up when the entries expire.
   What comes back (an ERP order's state, its invoice number) is read through the same port by the
   same worker, claimed the same way, and kept in ERP-neutral terms (`ErpOrderStates`) with the
   remote system's own wording as a label.
+- **A number read from the table and then inserted is claimed under a lock.** `MAX + 1` (or "the
+  client's last revision + 1") followed by an insert races between requests. Read and save inside
+  `IAppDbContext.BeginExclusiveAsync(scope, key)` — a Postgres transaction-level advisory lock that
+  holds across API instances until the commit — with a new `ExclusiveScope` value per series, and
+  keep slow work (pricing, remote calls) outside it. See `QuoteService.CreateAsync` and
+  `QuoteNumberingPostgresTests`.
 - **A stored file is a path, never a URL.** Generated PDFs and attachments are private documents:
   the row keeps the object's path (`…Path` columns), and a browser reaches the file only through
   `IFileStorageService.CreateSignedUrlAsync` — a link that expires after `DocumentLinks.Lifetime`,
