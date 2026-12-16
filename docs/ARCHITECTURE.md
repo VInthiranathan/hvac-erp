@@ -127,6 +127,9 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   with retries; the business flow never waits on the remote system. A row is claimed before it is
   sent (`FOR UPDATE SKIP LOCKED`, see `ErpExportClaims`), never just read, so every API instance can
   run the worker; the remote side still deduplicates, since a crash mid-send repeats the send.
+  What comes back (an ERP order's state, its invoice number) is read through the same port by the
+  same worker, claimed the same way, and kept in ERP-neutral terms (`ErpOrderStates`) with the
+  remote system's own wording as a label.
 - **A stored file is a path, never a URL.** Generated PDFs and attachments are private documents:
   the row keeps the object's path (`…Path` columns), and a browser reaches the file only through
   `IFileStorageService.CreateSignedUrlAsync` — a link that expires after `DocumentLinks.Lifetime`,

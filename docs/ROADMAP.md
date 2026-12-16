@@ -194,7 +194,8 @@ and the connection is a deployment setting, not code.
 - **API / UI**: `GET/POST /api/quotes/{id}/erp-export`; the quote page shows status and order number
   with *Send to ERP* / *Retry*.
 - **Mock ERP** at `/mock-erp` (`MockErp:Enabled`, API key): numbers orders `ERP-yyyy-nnnnnn`,
-  deduplicates, optional `FailureRate`, lists received orders.
+  deduplicates, optional `FailureRate`, lists received orders, moves them through the order states
+  (buttons, or `AdvanceMinutes`) and answers status reads.
 
 **Steps**
 - [x] Contract + mapper, port, connector registry, `Http` connector.
@@ -217,8 +218,16 @@ and the connection is a deployment setting, not code.
   an export that ends `Failed` is logged as an error (ids only), so Sentry raises it when
   configured. An e-mail / in-app notification waits for §18 ("ERP export failed" staff event);
   server paging for the list waits for §8 (capped at 200 today).
-- [ ] Inbound: order status / invoice number back from the ERP (webhook or poll through the same
-  port), shown on the quote; customer and article code mapping tables once ownership is decided.
+- [x] Inbound order status / invoice number, polled through the same port
+  (`IErpConnector.GetOrderStatusAsync`; migration `ErpOrderStatus`). ERP-neutral states
+  (Open / InProgress / Fulfilled / Invoiced / Cancelled) plus the ERP's label and invoice number on
+  `erp_order_exports`; read right after the push, then every `Erp:StatusPollMinutes` (15) for
+  `Erp:StatusPollDays` (180) until invoiced or cancelled, each read claimed like a push. Shown on the
+  quote with *Check ERP status*, and in Settings → ERP exports. Polling rather than a webhook: it
+  works with any ERP that can be asked about an order and needs no public inbound endpoint (a
+  webhook would need per-tenant secrets and mapping the caller to a tenant). A webhook adapter can
+  feed the same columns later if an ERP only pushes. A cancellation is shown, not acted on.
+- [ ] Customer and article code mapping tables, once §22 decides who owns customer / article codes.
 
 ## 6. Multi-tenant and multi-store
 
