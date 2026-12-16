@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { TenantAdminService } from '../../../core/services/tenant-admin.service';
 import { CurrentUserService } from '../../../core/services/current-user.service';
@@ -13,8 +14,9 @@ import { StoreDetail } from '../../../core/models/admin.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { injectCompactLayout, joinDetails } from '../../../core/layout/compact-layout';
 import { StoreFormDialogComponent } from './store-form-dialog.component';
+import { storeSettingsLink } from '../settings-tree';
 
-/** The current company's stores, for its Admin. */
+/** The current company's stores, for its Admin; each row drills down to the store's own page. */
 @Component({
   selector: 'hvac-stores',
   imports: [
@@ -32,6 +34,7 @@ export class StoresComponent {
   private admin = inject(TenantAdminService);
   private currentUser = inject(CurrentUserService);
   private dialog = inject(MatDialog);
+  private router = inject(Router);
   private snackbar = inject(SnackbarService);
   private transloco = inject(TranslocoService);
 
@@ -52,17 +55,14 @@ export class StoresComponent {
     return joinDetails(store.city, store.phone || store.email);
   }
 
+  /** Opens the store's page: its details, who works there and what it takes from the company. */
+  open(store: StoreDetail): void {
+    void this.router.navigateByUrl(storeSettingsLink(store.id));
+  }
+
   openCreateDialog(): void {
-    this.openDialog(undefined);
-  }
-
-  openEditDialog(store: StoreDetail): void {
-    this.openDialog(store);
-  }
-
-  private openDialog(store: StoreDetail | undefined): void {
     this.dialog
-      .open(StoreFormDialogComponent, { data: { store } })
+      .open(StoreFormDialogComponent, { data: {} })
       .afterClosed()
       .subscribe((saved) => {
         if (saved) {

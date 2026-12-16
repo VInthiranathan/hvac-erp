@@ -55,10 +55,7 @@
     "installations": "Installations",
     "fgas": "F-Gas Records",
     "erpExports": "ERP exports",
-    "branding": "Branding",
-    "portalBranding": "Portal branding",
     "erpConnection": "ERP connection",
-    "pdfTemplates": "PDF templates",
     "comingSoon": "Coming soon",
     "role": "Role",
     "language": "Language",
@@ -73,9 +70,9 @@
     "collapseMenu": "Collapse menu",
     "expandMenu": "Expand menu",
     "company": "Company",
-    "stores": "Stores",
     "members": "Members",
-    "companies": "Companies"
+    "companies": "Companies",
+    "settings": "Settings"
   },
   "workspace": {
     "switch": "Switch company or store",
@@ -169,6 +166,86 @@
     "companyFaviconHint": "The browser tab icon. PNG or ICO.",
     "removeImage": "Remove",
     "assetRemoved": "Image removed"
+  },
+  "settingsTree": {
+    "title": "Settings",
+    "subtitle": "From the whole installation down to one store. Each level uses what the level above sets, unless it sets its own.",
+    "trail": "Where you are in the settings",
+    "levels": {
+      "deployment": {
+        "title": "Deployment",
+        "subtitle": "This installation and every company on it. Platform administrators only."
+      },
+      "company": {
+        "title": "Company",
+        "subtitle": "What the company's stores share. To administer another company, switch to it from the toolbar."
+      },
+      "store": {
+        "title": "Store"
+      }
+    },
+    "groups": {
+      "identity": "Identity",
+      "tenancy": "Companies",
+      "people": "People",
+      "erp": "Main ERP",
+      "stores": "Stores"
+    },
+    "sections": {
+      "deploymentLook": {
+        "title": "Portal look",
+        "hint": "The login page's colours, logo and title, and those of every company without its own."
+      },
+      "companies": {
+        "title": "Companies",
+        "hint": "Create, edit and suspend companies, each with its first store and Admin."
+      },
+      "companyDetails": {
+        "title": "Company details",
+        "hint": "Name, legal name and VAT number."
+      },
+      "companyLook": {
+        "title": "Branding",
+        "hint": "Colours, logo and title the company's members see once signed in."
+      },
+      "pdfTemplates": {
+        "title": "PDF templates",
+        "hint": "Headers, footers and texts of the documents the company issues."
+      },
+      "members": {
+        "title": "Members",
+        "hint": "Who works here, with which role and in which stores."
+      },
+      "erpConnection": {
+        "title": "ERP connection",
+        "hint": "Where confirmed orders are sent, and with which key."
+      },
+      "erpExports": {
+        "title": "ERP exports",
+        "hint": "Orders sent, waiting and failed; retry the failed ones."
+      }
+    },
+    "stores": {
+      "hint": "Open a store to see who works there and what it takes from the company.",
+      "manage": "Manage stores",
+      "empty": "No stores yet."
+    },
+    "store": {
+      "subtitle": "A store of {{company}}.",
+      "edit": "Edit store",
+      "details": "Details",
+      "noDetails": "No address or contacts yet.",
+      "people": "Who works here",
+      "peopleHint": "Members given every store, and those given this one.",
+      "peopleEmpty": "Nobody can work in this store yet.",
+      "allStores": "every store",
+      "manageMembers": "Manage members",
+      "inherits": "From the company",
+      "inheritsHint": "This store uses the settings of {{company}}: a store cannot override them yet.",
+      "fromCompany": "company setting",
+      "notFound": "This store does not belong to the current company.",
+      "back": "Back to the stores"
+    }
   },
   "pdfTemplates": {
     "title": "PDF templates",

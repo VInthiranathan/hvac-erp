@@ -1,47 +1,36 @@
-import { visibleNavItems } from './nav-items';
+import { LANDING_WITHOUT_TENANT, openWithoutTenant, visibleNavItems } from './nav-items';
 
 const labels = (user: { isAdmin: boolean; isPlatformAdmin: boolean; hasTenant?: boolean }) =>
   visibleNavItems({ hasTenant: true, ...user }).map((item) => item.labelKey);
 
 describe('visibleNavItems', () => {
-  it('hides tenant settings from non-admins and shared settings from everyone but platform administrators', () => {
+  it('gathers every setting under one entry, hidden from those who administer nothing', () => {
     const sales = labels({ isAdmin: false, isPlatformAdmin: false });
     expect(sales).toContain('nav.quotes');
-    expect(sales).not.toContain('nav.pdfTemplates');
-    expect(sales).not.toContain('nav.company');
-    expect(sales).not.toContain('nav.erpExports');
-    expect(sales).not.toContain('nav.stores');
-    expect(sales).not.toContain('nav.members');
-    expect(sales).not.toContain('nav.branding');
-    expect(sales).not.toContain('nav.erpConnection');
-    expect(sales).not.toContain('nav.portalBranding');
+    expect(sales).not.toContain('nav.settings');
   });
 
-  it("shows a tenant's Admin their own settings, look included, but not the deployment's look", () => {
-    const admin = labels({ isAdmin: true, isPlatformAdmin: false });
-    expect(admin).toContain('nav.pdfTemplates');
-    expect(admin).toContain('nav.company');
-    expect(admin).toContain('nav.erpExports');
-    expect(admin).toContain('nav.stores');
-    expect(admin).toContain('nav.members');
-    expect(admin).toContain('nav.branding');
-    expect(admin).toContain('nav.erpConnection');
-    expect(admin).not.toContain('nav.portalBranding');
+  it("shows the settings to a company's Admin and to a platform administrator", () => {
+    expect(labels({ isAdmin: true, isPlatformAdmin: false })).toContain('nav.settings');
+    expect(labels({ isAdmin: false, isPlatformAdmin: true })).toContain('nav.settings');
   });
 
-  it("shows a platform administrator the deployment's look", () => {
-    expect(labels({ isAdmin: true, isPlatformAdmin: true })).toContain('nav.portalBranding');
-  });
-
-  it('shows the companies list to platform administrators only', () => {
-    expect(labels({ isAdmin: true, isPlatformAdmin: false })).not.toContain('nav.companies');
-    expect(labels({ isAdmin: false, isPlatformAdmin: true })).toContain('nav.companies');
-  });
-
-  it('leaves a platform administrator outside every company only what needs no company', () => {
+  it('leaves a platform administrator outside every company only the settings', () => {
     expect(labels({ isAdmin: false, isPlatformAdmin: true, hasTenant: false })).toEqual([
-      'nav.portalBranding',
-      'nav.companies',
+      'nav.settings',
     ]);
+  });
+});
+
+describe('openWithoutTenant', () => {
+  it('opens the overview and the deployment level, nothing of a company', () => {
+    expect(openWithoutTenant('/settings')).toBe(true);
+    expect(openWithoutTenant('/settings/deployment')).toBe(true);
+    expect(openWithoutTenant(LANDING_WITHOUT_TENANT)).toBe(true);
+    expect(openWithoutTenant('/settings/deployment/look')).toBe(true);
+    expect(openWithoutTenant('/settings/company')).toBe(false);
+    expect(openWithoutTenant('/settings/company/members')).toBe(false);
+    expect(openWithoutTenant('/settings/deploymentX')).toBe(false);
+    expect(openWithoutTenant('/')).toBe(false);
   });
 });

@@ -1,0 +1,109 @@
+/**
+ * Settings, organised the way the product is: the **deployment** (every company, run by a platform
+ * administrator) → a **company** (the current tenant, run by its Admins) → its **stores**. Each
+ * level lists what is set there; what a lower level does not set, it takes from the one above
+ * (a company without its own look uses the deployment's; a store uses its company's look, PDF
+ * templates and ERP connection).
+ *
+ * Routes mirror the tree (`/settings/deployment/…`, `/settings/company/…`,
+ * `/settings/company/stores/:id`), so the address, the breadcrumb trail and the screen agree.
+ */
+
+export type SettingsLevelKey = 'deployment' | 'company';
+
+export interface SettingsSection {
+  /** Path under the level, e.g. `look` → `/settings/company/look`. */
+  path: string;
+  icon: string;
+  /** Translation keys under `settingsTree.sections.<key>`: `title`, `hint`. */
+  key: string;
+}
+
+export interface SettingsGroup {
+  /** Translation key under `settingsTree.groups`. */
+  key: string;
+  sections: SettingsSection[];
+}
+
+export interface SettingsLevel {
+  key: SettingsLevelKey;
+  icon: string;
+  /** `/settings/<key>` */
+  route: string;
+  groups: SettingsGroup[];
+}
+
+export const SETTINGS_ROOT = '/settings';
+
+export const SETTINGS_LEVELS: readonly SettingsLevel[] = [
+  {
+    key: 'deployment',
+    icon: 'dns',
+    route: `${SETTINGS_ROOT}/deployment`,
+    groups: [
+      {
+        key: 'identity',
+        sections: [{ path: 'look', icon: 'format_paint', key: 'deploymentLook' }],
+      },
+      {
+        key: 'tenancy',
+        sections: [{ path: 'companies', icon: 'domain', key: 'companies' }],
+      },
+    ],
+  },
+  {
+    key: 'company',
+    icon: 'business',
+    route: `${SETTINGS_ROOT}/company`,
+    groups: [
+      {
+        key: 'identity',
+        sections: [
+          { path: 'details', icon: 'badge', key: 'companyDetails' },
+          { path: 'look', icon: 'palette', key: 'companyLook' },
+          { path: 'pdf-templates', icon: 'picture_as_pdf', key: 'pdfTemplates' },
+        ],
+      },
+      {
+        key: 'people',
+        sections: [{ path: 'members', icon: 'group', key: 'members' }],
+      },
+      {
+        key: 'erp',
+        sections: [
+          { path: 'erp-connection', icon: 'settings_ethernet', key: 'erpConnection' },
+          { path: 'erp-exports', icon: 'cloud_sync', key: 'erpExports' },
+        ],
+      },
+    ],
+  },
+];
+
+/** Where a company's stores are listed; each one drills down to `…/stores/:storeId`. */
+export const COMPANY_STORES = `${SETTINGS_ROOT}/company/stores`;
+
+/** The store-level settings screen of one store. */
+export function storeSettingsLink(storeId: number): string {
+  return `${COMPANY_STORES}/${storeId}`;
+}
+
+/**
+ * The levels a user may open: the deployment for a platform administrator, the company for an
+ * Admin of the current one. Being a platform administrator is not a pass into a company: that
+ * still takes an Admin membership.
+ */
+export function visibleSettingsLevels(user: {
+  isAdmin: boolean;
+  isPlatformAdmin: boolean;
+}): SettingsLevel[] {
+  return SETTINGS_LEVELS.filter((level) =>
+    level.key === 'deployment' ? user.isPlatformAdmin : user.isAdmin,
+  );
+}
+
+/** What a store takes from its company today (no per-store override exists yet). */
+export const STORE_INHERITS: readonly SettingsSection[] = [
+  { path: 'look', icon: 'palette', key: 'companyLook' },
+  { path: 'pdf-templates', icon: 'picture_as_pdf', key: 'pdfTemplates' },
+  { path: 'erp-connection', icon: 'settings_ethernet', key: 'erpConnection' },
+];
