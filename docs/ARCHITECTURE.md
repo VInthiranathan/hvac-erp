@@ -130,16 +130,22 @@ see it, and another instance only catches up when the entries expire.
 - **Every public type and member has a `<summary>`** — enforced by `XmlDocumentationCoverageTests`,
   surfaced in Swagger.
 - **A list endpoint returns a page.** Its query derives from `PageRequest` (page, size ≤ 100, sort,
-  search) and adds typed filters; the service filters, then calls `ToPageAsync` with a static
-  `ListSort<T>` whitelist and a DTO projection. Sort keys are expressions, never column names from
-  the request; use `AddOptional` for a nullable column so empty values come last on every provider.
-  No list endpoint returns an unbounded array or a silent `Take(n)`.
+  search) and adds typed filters; the service filters, then calls `ToPageAsync` with a
+  `ListSort<T>` whitelist (static, or one per service when a key reads a lookup through the
+  context, e.g. a status's `sort_order`) and a DTO projection. Sort keys are expressions, never
+  column names from the request; use `AddOptional` for a nullable column so empty values come last
+  on every provider. The default order has an index `(tenant_id, <column>, id)`. No list endpoint
+  returns an unbounded array or a silent `Take(n)`; a view that needs a whole window (the
+  installation calendar) gets its own endpoint with required, bounded parameters.
 - **A list screen is an `hvac-data-table`** (`shared/data-table/`): `injectListQuery` keeps page,
   size, sort, search and the list's filters in the route's query parameters (the URL is the state:
   links, reloads and the back button work), `injectPagedList` loads the page it asks for, and the
   component takes column definitions — `hvacCell` templates for links and chips, a `summary` and
-  `layout: 'compact'` columns for narrow screens. Filters are form fields projected as
-  `hvacTableFilters` that call `setFilter`; never page, sort or filter in the browser.
+  `layout: 'compact'` columns for narrow screens (an `hvacSummaryCell` template when the summary
+  needs icons or translated labels). Filters are form fields projected as `hvacTableFilters` that
+  call `setFilter` / `setFilters`; each declares its kind (`int`, `text`, `date`, `bool`, or the
+  values it may take) so a hand-edited URL cannot send anything else. Never page, sort or filter in
+  the browser.
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a

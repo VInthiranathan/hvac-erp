@@ -48,7 +48,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) and per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table` and clients done; quotes, repairs, installations, export, global search open |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, CI dependency and secret scanning done; rate limiting, audit trail open |
@@ -396,9 +396,9 @@ Goal: every list screen (clients, quotes, repairs, installations, and later ince
 exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
-- Clients is on `hvac-data-table` (below). Quotes, repairs and installations still use `mat-table`
-  with fixed columns and no sorting, paging or column filters, and `GET /api/quotes` and
-  `GET /api/repairs` still return every row.
+- Clients, quotes, repairs and installations are on the paging contract and `hvac-data-table`
+  (below). The column chooser, saved views, export, bulk actions and global search are still to
+  come; incentive schemes, ERP exports and the administration lists join with their own work.
 
 **Target behaviour** (one shared component)
 - **Server-side paging, sorting and filtering**: page size 25 / 50 / 100 with a total count, sort on
@@ -449,21 +449,37 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   source and city filters (`/clients?sort=code:desc&sourceId=3`). Vitest covers the query, the
   loader, the component and the screen; checked in Chromium against a mocked API, wide and phone.
   Not yet: sticky header, remembering the last view per user (with saved views).
-- [ ] Quotes, repairs, installations on the new contract and component; indexes.
+- [x] Quotes, repairs, installations on the new contract and component; indexes.
+  `GET /api/quotes` (sort `createdAt` — the default, newest first — `number`, `client`,
+  `department`, `status` in the lookup's order, `finalPrice`; filters `clientId`, `status`,
+  `department`; search the number or the client), `GET /api/repairs` (sort `insertedAt`, `type`,
+  `client`, `brand`, `status`, `total` — summed in SQL with the rounding; filters `clientId`,
+  `status`, `type`, `urgent`; search the number, client, brand or description) and
+  `GET /api/installations` (sort `date`, latest first, or `client`; filters `from` / `to` as
+  inclusive days and `hasReportPdf`; search the quote number or the client), all projected in SQL.
+  The calendar keeps every row of its window through `GET /api/installations/calendar?from&to`,
+  both required and at most 93 days apart. Indexes `(tenant_id, created_at | inserted_at | date,
+  id)` (migration `ListIndexes`): the default quotes page is an index scan, 0.45 ms against 24 ms
+  without it over 100,000 quotes in two companies; repairs and installations likewise. The three
+  screens filter quotes by status and department, repairs by status, type and priority, and
+  installations by day range and work order; `injectListQuery` gained date, true/false and
+  value-set filters and `setFilters`, and the table a summary template (`hvacSummaryCell`).
+  Application, API contract, Postgres and Vitest tests; checked in Chromium, wide and phone.
 - [ ] Column chooser, saved views, CSV / Excel export, bulk actions.
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways
   (`core/layout/compact-layout.ts`). `hvac-data-table` does it from a `summary` and `compact`
-  columns (clients); the other lists move with their step.
+  columns, or an `hvacSummaryCell` template when the lines need icons or translated labels.
 - [ ] Accessibility pass.
 - [ ] **Global search** in the toolbar (`Ctrl+K`): one endpoint over clients (name, code, phone,
   tax code), quotes (number), repairs (id, description) and, later, unit serials (§16). Today the
   client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.ListAsync`) — a
   sequential scan; add `pg_trgm` GIN indexes in the same migration.
-- [ ] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
+- [x] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
   entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands
-  (clients done: `ToPageAsync` takes the projection).
+  (clients done: `ToPageAsync` takes the projection). Done for every list: each list endpoint
+  selects its row DTO in SQL; only the calendar window and the detail pages load entities.
 
 ## 9. A proper README, quick start and docs
 

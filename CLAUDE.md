@@ -55,3 +55,15 @@ npm run build              # production build (needs the HVAC_* variables)
 - Update the README and `docs/ROADMAP.md` in the same change when behaviour or status changes, then
   regenerate the dashboard: `node docs/dashboard/build.mjs` (CI's `--check` fails on a stale page).
 - Migrations are not applied by CI; note in the commit when a deployment needs one.
+
+## Pull requests
+
+- Open them against `main` with the body laid out as
+  [`.github/pull_request_template.md`](.github/pull_request_template.md) (GitHub pre-fills it in
+  the browser; through the API, start the body from that file). Keep its headings, fill every
+  section or write "n/a", and tick only what was actually run. When the layout needs to change,
+  change the template in its own commit rather than improvising one PR at a time.
+- The *Deployment* section lists every migration the PR adds; CI does not apply them.
+- Merge only when every check is green: CI (backend, API image, frontend, roadmap dashboard) and
+  Security (NuGet, npm, secrets). If `main` moved, merge it into the branch and run the checks again
+  first.
