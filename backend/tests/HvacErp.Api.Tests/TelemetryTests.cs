@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,10 +6,38 @@ using OpenTelemetry.Trace;
 
 namespace HvacErp.Api.Tests;
 
+/// <summary>
+/// The spans the in-memory exporter collects. The exporter adds them from the server's threads while
+/// a test reads them, so every access takes the same lock and enumerating walks a copy.
+/// </summary>
+public sealed class SpanLog : ICollection<Activity>
+{
+    private readonly List<Activity> items = [];
+    private readonly Lock gate = new();
+
+    public int Count { get { lock (gate) { return items.Count; } } }
+    public bool IsReadOnly => false;
+
+    public void Add(Activity item) { lock (gate) { items.Add(item); } }
+    public void Clear() { lock (gate) { items.Clear(); } }
+    public bool Contains(Activity item) { lock (gate) { return items.Contains(item); } }
+    public void CopyTo(Activity[] array, int arrayIndex) { lock (gate) { items.CopyTo(array, arrayIndex); } }
+    public bool Remove(Activity item) { lock (gate) { return items.Remove(item); } }
+
+    public IEnumerator<Activity> GetEnumerator()
+    {
+        Activity[] copy;
+        lock (gate) { copy = [.. items]; }
+        return ((IEnumerable<Activity>)copy).GetEnumerator();
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 /// <summary>Telemetry switched on with an in-memory exporter in place of the OTLP collector.</summary>
 public sealed class TelemetryApiFactory : ApiFactory
 {
-    public List<Activity> Spans { get; } = [];
+    public SpanLog Spans { get; } = new();
 
     protected override IEnumerable<(string Key, string Value)> ExtraSettings => [("Telemetry:Enabled", "true")];
 
@@ -24,13 +53,10 @@ public sealed class TelemetryApiFactory : ApiFactory
     {
         for (var i = 0; i < 50; i++)
         {
-            lock (Spans)
+            var span = Spans.LastOrDefault(s => s.Kind == ActivityKind.Server && (s.GetTagItem("url.path") as string) == path);
+            if (span is not null)
             {
-                var span = Spans.LastOrDefault(s => s.Kind == ActivityKind.Server && (s.GetTagItem("url.path") as string) == path);
-                if (span is not null)
-                {
-                    return span;
-                }
+                return span;
             }
             await Task.Delay(20);
         }
@@ -57,10 +83,7 @@ public class TelemetryTests(TelemetryApiFactory factory) : IClassFixture<Telemet
 
         var span = await factory.ServerSpanAsync("/api/branding");
         Assert.NotNull(span);
-        lock (factory.Spans)
-        {
-            Assert.DoesNotContain(factory.Spans.SelectMany(s => s.TagObjects), t => t.Value?.ToString()?.Contains("secret-token-value") == true);
-        }
+        Assert.DoesNotContain(factory.Spans.SelectMany(s => s.TagObjects), t => t.Value?.ToString()?.Contains("secret-token-value") == true);
     }
 
     [Fact]
@@ -69,10 +92,7 @@ public class TelemetryTests(TelemetryApiFactory factory) : IClassFixture<Telemet
         using var response = await factory.CreateClient().GetAsync("/health/live");
         await factory.ServerSpanAsync("/api/does-not-exist-just-wait");
 
-        lock (factory.Spans)
-        {
-            Assert.DoesNotContain(factory.Spans, s => (s.GetTagItem("url.path") as string)?.StartsWith("/health") == true);
-        }
+        Assert.DoesNotContain(factory.Spans, s => (s.GetTagItem("url.path") as string)?.StartsWith("/health") == true);
     }
 }
 
