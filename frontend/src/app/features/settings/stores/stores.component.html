@@ -1,7 +1,7 @@
 <div class="hvac-page">
   <header class="hvac-page__header">
     <div>
-      <h1>{{ 'nav.stores' | transloco }}</h1>
+      <h1>{{ 'settingsTree.groups.stores' | transloco }}</h1>
       <p class="hvac-page__subtitle">
         {{ 'admin.stores.subtitle' | transloco: { company: companyName() } }}
       </p>
@@ -62,11 +62,7 @@
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
-      <tr
-        mat-row
-        *matRowDef="let store; columns: displayedColumns()"
-        (click)="openEditDialog(store)"
-      ></tr>
+      <tr mat-row *matRowDef="let store; columns: displayedColumns()" (click)="open(store)"></tr>
     </table>
   }
 </div>

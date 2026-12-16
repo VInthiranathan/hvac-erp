@@ -1,0 +1,123 @@
+<div class="hvac-page">
+  @if (loading()) {
+    <div class="hvac-loading">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else if (store(); as store) {
+    <header class="hvac-page__header">
+      <div>
+        <h1>
+          {{ store.name }}
+          <mat-chip
+            class="status-chip store-settings__status"
+            [class.status-chip--ready]="store.isActive"
+            [class.status-chip--on-hold]="!store.isActive"
+          >
+            {{ (store.isActive ? 'admin.active' : 'admin.inactive') | transloco }}
+          </mat-chip>
+        </h1>
+        <p class="hvac-page__subtitle">
+          {{ 'settingsTree.store.subtitle' | transloco: { company: companyName() } }}
+        </p>
+      </div>
+      <div class="hvac-page__actions">
+        <button mat-flat-button color="primary" (click)="edit()">
+          <mat-icon>edit</mat-icon>
+          {{ 'settingsTree.store.edit' | transloco }}
+        </button>
+      </div>
+    </header>
+
+    <div class="store-settings__grid">
+      <section class="hvac-card">
+        <h2 class="hvac-card__title">{{ 'settingsTree.store.details' | transloco }}</h2>
+        @if (store.address || store.city || store.phone || store.email) {
+          <dl class="store-settings__details">
+            @if (store.address) {
+              <dt>{{ 'admin.stores.address' | transloco }}</dt>
+              <dd>{{ store.address }}</dd>
+            }
+            @if (store.city) {
+              <dt>{{ 'admin.stores.city' | transloco }}</dt>
+              <dd>{{ store.city }}</dd>
+            }
+            @if (store.phone) {
+              <dt>{{ 'admin.stores.phone' | transloco }}</dt>
+              <dd>{{ store.phone }}</dd>
+            }
+            @if (store.email) {
+              <dt>{{ 'admin.stores.email' | transloco }}</dt>
+              <dd>{{ store.email }}</dd>
+            }
+          </dl>
+        } @else {
+          <p class="hvac-card__hint">{{ 'settingsTree.store.noDetails' | transloco }}</p>
+        }
+      </section>
+
+      <section class="hvac-card">
+        <div class="store-settings__card-header">
+          <h2 class="hvac-card__title">{{ 'settingsTree.store.people' | transloco }}</h2>
+          <a mat-button [routerLink]="membersLink">{{
+            'settingsTree.store.manageMembers' | transloco
+          }}</a>
+        </div>
+        <p class="hvac-card__hint">{{ 'settingsTree.store.peopleHint' | transloco }}</p>
+        @if (people().length === 0) {
+          <p class="hvac-card__hint">{{ 'settingsTree.store.peopleEmpty' | transloco }}</p>
+        } @else {
+          <ul class="store-settings__people">
+            @for (member of people(); track member.id) {
+              <li [class.store-settings__person--disabled]="!member.isActive">
+                <span class="store-settings__person-name">
+                  {{ member.displayName || member.email }}
+                  @if (member.isYou) {
+                    <span class="store-settings__muted"
+                      >({{ 'admin.members.you' | transloco }})</span
+                    >
+                  }
+                </span>
+                <span class="store-settings__muted">
+                  {{ 'admin.roles.' + member.role | transloco }}
+                  @if (member.allStores) {
+                    · {{ 'settingsTree.store.allStores' | transloco }}
+                  }
+                  @if (!member.isActive) {
+                    · {{ 'admin.disabled' | transloco }}
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="hvac-card store-settings__wide">
+        <h2 class="hvac-card__title">{{ 'settingsTree.store.inherits' | transloco }}</h2>
+        <p class="hvac-card__hint">
+          {{ 'settingsTree.store.inheritsHint' | transloco: { company: companyName() } }}
+        </p>
+        <ul class="store-settings__inherits">
+          @for (section of inherits; track section.path) {
+            <li>
+              <a [routerLink]="companyRoute + '/' + section.path">
+                <mat-icon>{{ section.icon }}</mat-icon>
+                <span>{{ 'settingsTree.sections.' + section.key + '.title' | transloco }}</span>
+                <span class="store-settings__muted">{{
+                  'settingsTree.store.fromCompany' | transloco
+                }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  } @else {
+    <p class="hvac-empty">{{ 'settingsTree.store.notFound' | transloco }}</p>
+    <p class="store-settings__back">
+      <a mat-stroked-button [routerLink]="storesLink">{{
+        'settingsTree.store.back' | transloco
+      }}</a>
+    </p>
+  }
+</div>

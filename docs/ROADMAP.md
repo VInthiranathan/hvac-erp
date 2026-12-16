@@ -46,7 +46,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Company-agnostic product, English defaults | ✅ | §3 |
 | Incentive schemes as data | ✅ | §4 — admin screen in §12 |
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
-| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) and per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
+| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | ❌ | §9 |
@@ -112,8 +112,9 @@ Condensed, in delivery order.
   append-only status events + denormalised current status); business enums became lookup tables;
   VAT fully data-driven; DB CHECK / UNIQUE constraints.
 - **White-label branding** — one-row `PortalBranding` (3 M3 seeds + title + logo / favicon /
-  login background), `GET /api/branding` (anonymous, first paint), editor at `/settings/branding`
-  with live preview; seeds → 51 `--mat-sys-*` tokens at bootstrap and into the PDF headers.
+  login background), `GET /api/branding` (anonymous, first paint), editor at
+  `/settings/deployment/look` with live preview; seeds → 51 `--mat-sys-*` tokens at bootstrap and
+  into the PDF headers.
 - **Real-time installation calendar** — drag-and-drop week (crew resource grid) / month calendar,
   live-synced over SignalR (`/hubs/installations`) with presence avatars;
   `PATCH /api/installations/{id}/schedule` with optimistic concurrency (stale row version → 409 →
@@ -342,6 +343,11 @@ users, roles and store access, per-store numbering and overrides.
   (`ErpNetworkGuard`). The deployment-wide `Erp:Provider` / `BaseUrl` / `ApiKey` are gone.
 - [ ] *Test connection* button on the ERP connection screen (needs a harmless call every ERP
   answers; the `Http` contract has none yet).
+- [x] **Settings as a tree** (deployment → company → store): one *Settings* entry in the side menu
+  instead of one per screen; `/settings` shows every level the user may open, each level its
+  sections, each store its own page (details, who works there, the company settings it uses) with
+  a breadcrumb trail. Old `/settings/…` addresses redirect. Per-store overrides, when they come,
+  appear on the store page.
 - [ ] Per-store overrides of the look and the PDF templates (on request).
 - [ ] Per-tenant look on the login page by host name, if tenants ever get their own domains (§22).
 - [ ] Store shown as a column / filter in the lists when the user works in several (§8); installers
