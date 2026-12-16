@@ -18,7 +18,8 @@ Frontend (`frontend/`, Angular 21): standalone components, SCSS, no SSR, zone-ba
 (lazy-loaded areas with their own `*.routes.ts`), `shared/` (reusable components such as the F-Gas
 section and the floor-plan sketch). Transloco i18n, English default, Italian available; labels of
 server-driven options are keyed by lookup `code`. The Material 3 theme is generated at runtime from
-the branding seeds.
+the branding seeds: the deployment's before sign-in (the login page cannot know the company), the
+company's own once someone is signed in (`BrandingService`).
 
 ## Tenancy
 
@@ -31,8 +32,8 @@ or a list of them. Nothing else grants access: signing in creates a profile and 
 | Ownership | Marker | Tables |
 |---|---|---|
 | A store of a tenant | `IStoreOwned` (`tenant_id` + `store_id`) | quotes, repairs, scheduled installations, F-Gas records, ERP exports |
-| A tenant | `ITenantOwned` (`tenant_id`) | clients, the catalogue (products, price lists, service items, extra types, installers, operators…), incentive schemes, PDF templates, and every line / history row of a store record |
-| Everyone | — | the six structural lookups (statuses, VAT options, day slots, departments, duct types), portal branding, `users`, `tenants` |
+| A tenant | `ITenantOwned` (`tenant_id`) | clients, the catalogue (products, price lists, service items, extra types, installers, operators…), incentive schemes, PDF templates, its own look (`tenant_brandings`), its ERP connection (`tenant_erp_connections`, server-only), and every line / history row of a store record |
+| Everyone | — | the six structural lookups (statuses, VAT options, day slots, departments, duct types), the deployment's look (`portal_brandings`), `users`, `tenants` |
 
 **The request** carries `X-Tenant-Id` and `X-Store-Id` (query `tenant` / `store` for SignalR). Both
 are optional: without them a user works in their first tenant across every store they may use.
@@ -61,7 +62,9 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
 - **Never filter or stamp by hand.** No `Where(x => x.TenantId == …)` and no `TenantId = …` in a
   service: the context does both. The exception is a record that must live in its *parent's* store
   rather than the caller's selected one (an installation, an F-Gas record, an ERP export): set
-  `StoreId` from the parent.
+  `StoreId` from the parent. A tenant's one-row settings (its look, its ERP connection) are also
+  picked by `TenantId`: the same reads run in the worker's system context and in PDF rendering,
+  where the filter may be off, and the wrong row there would be another company's key or logo.
 - **Reach lines through their parent.** Line tables are filtered by tenant only; the store rule
   lives on the parent. Query `context.Quotes.Include(...)`, or put the parent in the predicate
   (`a.Quote.Id == quoteId`), never a bare `context.QuoteAttachments.Where(a => a.Id == …)`.
@@ -135,10 +138,22 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   `IFileStorageService.CreateSignedUrlAsync` — a link that expires after `DocumentLinks.Lifetime`,
   issued by an endpoint that first loads the owning record through the tenant / store filters.
   Never put a document link in a list or detail DTO (say `HasPdf` and let the client ask), never
-  log one, never store one. Only what is shown before sign-in (logo, favicon, login background)
-  goes to the public bucket with `UploadPublicAsync`.
+  log one, never store one. Only branding images (the deployment's, shown before sign-in, and a
+  company's logo and favicon) go to the public bucket with `UploadPublicAsync`.
 - **Uploads are identified by their bytes** (`UploadedFileInspector`), never by the content type
   the client sent; a storage object is deleted with the row that points at it.
+- **A secret a tenant gives the server is encrypted and server-only.** An ERP API key goes through
+  `ISecretProtector` (AES-256-GCM under a key derived from `Secrets:EncryptionKey`, with a purpose
+  naming the tenant as associated data, so it decrypts for that tenant only). Its table has RLS on
+  and no grant at all to `anon` / `authenticated` (a migration's `ServerOnlyTables`); the API takes
+  it but never returns it (the DTO says `HasApiKey`), and the settings record that carries it
+  redacts it from `ToString`. Never log one. A server without the key refuses to store secrets
+  rather than storing them in clear.
+- **A call to an address a tenant chose is guarded** (`ErpNetworkGuard`): `https` only, public IP
+  addresses only — checked when the address is saved and again when each connection is opened,
+  after DNS, so a host that re-resolves to a private address is refused — no redirects, no proxy,
+  a timeout and a capped response. `Erp:AllowInsecureHttp` / `Erp:AllowPrivateNetworks` exist for
+  the mock ERP on localhost and are never set in deployment.
 - **Tests with every change**: Application tests for logic, API tests for endpoints and policies,
   Vitest for frontend services and components.
 
@@ -162,7 +177,8 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   check between parents must hold.
 - **Document columns hold storage paths** (`quotes.pdf_path`, `repairs.pdf_path`,
   `scheduled_installations.report_pdf_path`, `quote_attachments.file_path`). Branding columns
-  (`portal_brandings.*_url`) hold real public URLs, because those assets are public.
+  (`portal_brandings.*_url`, `tenant_brandings.*_url`) hold real public URLs, because those assets
+  are public.
 - **Sketches are vector JSON** (`FloorPlanSketchJson`, validated by `FloorPlanSketchValidator`);
   `Quote.FloorPlanImageUrl` (raster) is unused.
 - **Incentives are rule kinds plus parameters**, not columns: `QuoteAmount` (fixed € or % of the

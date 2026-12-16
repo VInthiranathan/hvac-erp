@@ -39,7 +39,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | Company-agnostic product, English defaults | ✅ | §3 |
 | Incentive schemes as data | ✅ | §4 — admin screen in §12 |
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
-| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher and admin screens (company, stores, members, companies, set password) done; per-tenant settings open |
+| Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) and per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
 | Proper README, quick start and docs | ❌ | §9 |
@@ -62,9 +62,10 @@ here; the detail lives in git history, the [README](../README.md) and
 1. **§11 Security and access hardening** — closes exposures that exist on a live deployment today.
    *Access model and private storage done; what is left needs deployment input or §12's screens.*
 2. **§5** end-to-end check — small, proves the outbox on a real deployment.
-3. **§6 multi-tenancy** — decided yes; steps 1–2 and the switcher are done, so §13–§19 create
-   their tables with `tenant_id` and a tenant policy from the start. *Next: tenant / store /
-   member administration (with §12) and per-tenant settings.*
+3. **§6 multi-tenancy** — decided yes; the model, the switcher, the administration screens and the
+   per-tenant look and ERP connection are done, so §13–§19 create their tables with `tenant_id` and
+   a tenant policy from the start. *Next: onboard a second tenant; the store column in lists comes
+   with §8.*
 4. **§8 paging contract + §12 administration** — every later module needs real grids and in-app
    reference data; this also ends the "edit it in SQL" steps.
 5. **§18 notification outbox** — §13, §14, §16 and §17 all send reminders through it.
@@ -182,11 +183,11 @@ and the connection is a deployment setting, not code.
   header (number, revision, dates, agent, department, VAT option, currency), customer, installation
   site, lines (`Product` units with list / net price, `Service` items, `Extra` work, `Incentive`
   amounts, ducted outlets) and totals.
-- **Port** `IErpConnector` (`Name`, `PushOrderAsync(ErpOrder) → ErpPushResult{Success,
-  ErpOrderNumber, Error, Retryable}`), chosen at runtime from `Erp:Provider`: `None` (off), `Http`
-  (JSON over HTTPS, `Erp:BaseUrl`, API-key header); later dedicated adapters (e.g. SAP Business One,
-  Odoo, Danea, TeamSystem) behind the same port. Field mapping that differs per ERP lives in the
-  adapter, never in the domain.
+- **Port** `IErpConnector` (`Name`, `PushOrderAsync(connection, ErpOrder) → ErpPushResult{Success,
+  ErpOrderNumber, Error, Retryable}`), picked by the provider of the company's own connection
+  (`tenant_erp_connections`, §6): `Http` today (JSON over HTTPS to the company's address, API-key
+  header); later dedicated adapters (e.g. SAP Business One, Odoo, Danea, TeamSystem) behind the
+  same port. Field mapping that differs per ERP lives in the adapter, never in the domain.
 - **Outbox** `erp_order_exports`: confirming a quote enqueues it in the same transaction; a
   background worker sends due rows with back-off (1, 2, 4… minutes, capped at an hour) and gives up
   to `Failed` after 8 attempts. One export per quote; `externalReference = quote-{id}` lets the ERP
@@ -310,7 +311,7 @@ users, roles and store access, per-store numbering and overrides.
     reloads the profile and leaves the admin screens when it is gone.
   - [x] Screen for the platform administrator: **Companies** (list, create with first store and
     first Admin, edit, suspend / resume — not the one being worked in). A platform administrator
-    who belongs to no company lands there, with Branding, instead of on the no-access page.
+    who belongs to no company lands there, with Portal branding, instead of on the no-access page.
   - [x] A tenant's Admin edits its own company data: **Company** screen and
     `GET`/`PUT /api/admin/company` (name, legal name, VAT number of the company being worked in).
     The name rule — required, unique across companies — is shared with Companies; suspending stays
@@ -319,9 +320,23 @@ users, roles and store access, per-store numbering and overrides.
   (the coded service items, extra types, default incentive schemes, a PDF template per document).
   Its catalogue — products, price lists, installers — starts empty until the screens of §12 exist;
   `dotnet run -- seed --tenant <id>` loads the sample one.
-- [ ] **Per-tenant settings**: branding (the login page is anonymous, so the tenant has to come
-  from the host name — §22), ERP connection per tenant (the worker already runs across tenants),
-  per-store overrides of branding / PDF templates.
+- [x] **Per-tenant look** (migration `TenantSettings`; §22 decided: shared login, own look after
+  sign-in). `tenant_brandings` (seeds, title, logo, dark logo, favicon; RLS like the catalogue)
+  edited by the company's Admin under **Branding** (`/api/admin/branding`, images by their bytes,
+  no SVG); the deployment's look moved to **Portal branding** (platform administrator). The login
+  page keeps the deployment's look; after sign-in the SPA loads `GET /api/branding/current` and
+  switches to the company's, and back on sign-out. PDFs use the company's title and logo.
+- [x] **ERP connection per tenant** (same migration): `tenant_erp_connections` (on/off, address, key
+  header, API key encrypted with AES-256-GCM under `Secrets:EncryptionKey`, bound to the tenant;
+  server-only table: RLS on, no grants). **ERP connection** screen for the company's Admin
+  (`/api/admin/erp-connection`, the key write-only). The worker claims only the orders of
+  companies whose connection is on and which are active; the others wait without spending attempts.
+  The address must be https and public, checked on save and on every connection after DNS
+  (`ErpNetworkGuard`). The deployment-wide `Erp:Provider` / `BaseUrl` / `ApiKey` are gone.
+- [ ] *Test connection* button on the ERP connection screen (needs a harmless call every ERP
+  answers; the `Http` contract has none yet).
+- [ ] Per-store overrides of the look and the PDF templates (on request).
+- [ ] Per-tenant look on the login page by host name, if tenants ever get their own domains (§22).
 - [ ] Store shown as a column / filter in the lists when the user works in several (§8); installers
   and crews assignable to a store (today they are tenant-wide).
 - [ ] Cache sign-in resolution for a few seconds per user (two indexed queries per request today).
@@ -1021,6 +1036,9 @@ Not code — settings each deployment should have. See the README's *Deployment*
   no outage window, and no protection either.
 - [ ] Supabase Auth **leaked password protection** on (Dashboard → Auth → Password security).
 - [ ] `MockErp__Enabled` unset in production.
+- [ ] `Secrets__EncryptionKey` set (32+ random characters, e.g. `openssl rand -base64 32`) before
+  any company saves an ERP API key, and kept: changing it makes every stored key unreadable.
+  `Erp__AllowInsecureHttp` and `Erp__AllowPrivateNetworks` never set.
 - [ ] Render health-check path `/health/live`.
 - [ ] Optional: Sentry projects, `Sentry__Dsn` (API) and `HVAC_SENTRY_DSN` (SPA).
 - [ ] Before running more than one API instance: Redis and `Redis__ConnectionString`, and the
@@ -1037,8 +1055,9 @@ Not code — settings each deployment should have. See the README's *Deployment*
 Each needs a business decision, not just code.
 
 - ~~Multi-tenancy: yes or no~~ — **decided: yes**, built in §6. What it left open:
-  - **How the login page finds its tenant** for per-tenant branding: by host name (a domain or
-    sub-domain per tenant), or one shared look for every tenant?
+  - ~~How the login page finds its tenant for per-tenant branding~~ — **decided: shared login,
+    own look after sign-in.** The login page shows the deployment's look; a company's own look
+    applies once its members sign in. No DNS per tenant; host-name lookup can be added later (§6).
   - **Shared lookups**: statuses, VAT options, day slots and departments are one set for every
     tenant. Is that enough, or does a tenant need its own labels, colours or VAT set (another
     country)?
