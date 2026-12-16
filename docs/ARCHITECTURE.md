@@ -40,6 +40,11 @@ are optional: without them a user works in their first tenant across every store
 `TenantAccessResolver` checks the selection against the memberships and writes the answer as
 claims; a selection that cannot be honoured grants *nothing* — it never falls back to another
 tenant. Roles are per tenant, so the role claim is the role in the tenant of this request.
+Answers are reused for a few seconds per user and selection (`AccessCache`); any save that touches
+users, memberships, store access, stores or tenants clears that cache through
+`AccessChangeInterceptor`, which every `AppDbContext` registration must carry. Do not change those
+tables with `ExecuteUpdate` / `ExecuteDelete` or raw SQL from the API: the interceptor would not
+see it, and another instance only catches up when the entries expire.
 
 **Three layers enforce it**, each sufficient on its own:
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using HvacErp.Application.Common;
 using HvacErp.Application.Erp;
 using HvacErp.Application.Interfaces;
@@ -20,15 +21,36 @@ namespace HvacErp.Infrastructure;
 /// <summary>Composition-root helpers for the Infrastructure layer.</summary>
 public static class DependencyInjection
 {
+    /// <summary>
+    /// Sign-in resolution answers are reused for a few seconds (<c>Auth:AccessCacheSeconds</c>, 0 = off);
+    /// <see cref="AccessChangeInterceptor"/> must be on every <see cref="AppDbContext"/> registration so
+    /// access changes clear them at once.
+    /// </summary>
+    public static IServiceCollection AddAccessCache(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<AccessCacheOptions>()
+            .Bind(configuration.GetSection(AccessCacheOptions.Section))
+            .Validate(
+                o => o.AccessCacheSeconds is >= 0 and <= AccessCacheOptions.MaxSeconds,
+                $"Auth:AccessCacheSeconds must be between 0 and {AccessCacheOptions.MaxSeconds}.")
+            .ValidateOnStart();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<AccessCache>();
+        services.TryAddSingleton<AccessChangeInterceptor>();
+        return services;
+    }
+
     /// <summary>Registers EF Core (Npgsql, snake_case), Supabase Storage, the QuestPDF generators and the Supabase claims transformation.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Postgres")
             ?? throw new InvalidOperationException("Missing 'ConnectionStrings:Postgres' configuration value.");
 
-        services.AddDbContext<AppDbContext>(options =>
+        AddAccessCache(services, configuration);
+        services.AddDbContext<AppDbContext>((sp, options) =>
             options.UseNpgsql(connectionString)
-                .UseSnakeCaseNamingConvention());
+                .UseSnakeCaseNamingConvention()
+                .AddInterceptors(sp.GetRequiredService<AccessChangeInterceptor>()));
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<TenantAccessResolver>();

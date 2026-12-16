@@ -346,7 +346,10 @@ users, roles and store access, per-store numbering and overrides.
 - [ ] Per-tenant look on the login page by host name, if tenants ever get their own domains (§22).
 - [ ] Store shown as a column / filter in the lists when the user works in several (§8); installers
   and crews assignable to a store (today they are tenant-wide).
-- [ ] Cache sign-in resolution for a few seconds per user (two indexed queries per request today).
+- [x] Cache sign-in resolution for a few seconds per user: `AccessCache` keyed by user, tenant and
+  store (`Auth:AccessCacheSeconds`, default 5, 0 = off); `AccessChangeInterceptor` clears it on any
+  save touching users, memberships, store access, stores or tenants, so revoking access is immediate
+  on the instance that made the change and takes at most the TTL on the others.
 - [ ] Onboard a second tenant on a deployment.
 
 ## 7. Statistics

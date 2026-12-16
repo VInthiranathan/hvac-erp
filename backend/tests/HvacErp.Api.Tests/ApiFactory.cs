@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using HvacErp.Application.Common;
+using HvacErp.Infrastructure.Auth;
 using HvacErp.Infrastructure.Health;
 using HvacErp.Infrastructure.Persistence;
 using System.Net;
@@ -54,7 +55,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(_databaseName));
+            // Keep the access-cache invalidation the real registration has.
+            services.AddDbContext<AppDbContext>((sp, options) => options.UseInMemoryDatabase(_databaseName)
+                .AddInterceptors(sp.GetRequiredService<AccessChangeInterceptor>()));
 
             services.AddAuthentication(options =>
                 {
