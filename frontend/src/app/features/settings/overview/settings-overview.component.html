@@ -1,0 +1,105 @@
+<div class="hvac-page">
+  @if (only === null) {
+    <header class="hvac-page__header">
+      <div>
+        <h1>{{ 'settingsTree.title' | transloco }}</h1>
+        <p class="hvac-page__subtitle">{{ 'settingsTree.subtitle' | transloco }}</p>
+      </div>
+    </header>
+  }
+
+  @for (level of levels(); track level.key) {
+    <section class="settings-level" [attr.aria-labelledby]="'settings-level-' + level.key">
+      <header class="settings-level__header">
+        <mat-icon class="settings-level__icon">{{ level.icon }}</mat-icon>
+        <div class="settings-level__titles">
+          <!-- A heading of the page on a level's own page, of its section in the whole tree. -->
+          <div
+            class="settings-level__title"
+            role="heading"
+            [attr.aria-level]="only ? 1 : 2"
+            [id]="'settings-level-' + level.key"
+          >
+            @if (only) {
+              <span>{{ 'settingsTree.levels.' + level.key + '.title' | transloco }}</span>
+            } @else {
+              <a [routerLink]="level.route">{{
+                'settingsTree.levels.' + level.key + '.title' | transloco
+              }}</a>
+            }
+            @if (level.key === 'company') {
+              <span class="settings-level__name">· {{ companyName() }}</span>
+            }
+          </div>
+          <p class="hvac-page__subtitle">
+            {{ 'settingsTree.levels.' + level.key + '.subtitle' | transloco }}
+          </p>
+        </div>
+      </header>
+
+      @for (group of level.groups; track group.key) {
+        <div class="settings-level__group" role="heading" [attr.aria-level]="only ? 2 : 3">
+          {{ 'settingsTree.groups.' + group.key | transloco }}
+        </div>
+        <div class="settings-grid">
+          @for (section of group.sections; track section.path) {
+            <a class="settings-tile" [routerLink]="level.route + '/' + section.path">
+              <mat-icon>{{ section.icon }}</mat-icon>
+              <span class="settings-tile__text">
+                <span class="settings-tile__title">{{
+                  'settingsTree.sections.' + section.key + '.title' | transloco
+                }}</span>
+                <span class="settings-tile__hint">{{
+                  'settingsTree.sections.' + section.key + '.hint' | transloco
+                }}</span>
+              </span>
+              <mat-icon class="settings-tile__chevron" aria-hidden="true">chevron_right</mat-icon>
+            </a>
+          }
+        </div>
+      }
+
+      @if (level.key === 'company') {
+        <div class="settings-level__split">
+          <span class="settings-level__group" role="heading" [attr.aria-level]="only ? 2 : 3">{{
+            'settingsTree.groups.stores' | transloco
+          }}</span>
+          <a mat-button [routerLink]="storesLink">
+            <mat-icon>storefront</mat-icon>
+            {{ 'settingsTree.stores.manage' | transloco }}
+          </a>
+        </div>
+        <p class="settings-level__hint">{{ 'settingsTree.stores.hint' | transloco }}</p>
+        @if (stores(); as stores) {
+          @if (stores.length === 0) {
+            <p class="settings-level__hint">{{ 'settingsTree.stores.empty' | transloco }}</p>
+          } @else {
+            <div class="settings-grid">
+              @for (store of stores; track store.id) {
+                <a
+                  class="settings-tile"
+                  [class.settings-tile--muted]="!store.isActive"
+                  [routerLink]="storeLink(store)"
+                >
+                  <mat-icon>store</mat-icon>
+                  <span class="settings-tile__text">
+                    <span class="settings-tile__title">{{ store.name }}</span>
+                    <span class="settings-tile__hint">
+                      {{ store.city || ('settingsTree.levels.store.title' | transloco) }}
+                      @if (!store.isActive) {
+                        · {{ 'admin.inactive' | transloco }}
+                      }
+                    </span>
+                  </span>
+                  <mat-icon class="settings-tile__chevron" aria-hidden="true"
+                    >chevron_right</mat-icon
+                  >
+                </a>
+              }
+            </div>
+          }
+        }
+      }
+    </section>
+  }
+</div>

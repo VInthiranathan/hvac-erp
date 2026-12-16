@@ -2,10 +2,10 @@ export interface NavItem {
   labelKey: string;
   icon: string;
   route?: string; // undefined until the module's phase ships
-  adminOnly?: boolean; // hidden unless the signed-in user is an Admin of the current tenant
-  platformAdminOnly?: boolean; // hidden unless the signed-in user is a platform administrator
   /** Works without a company: open to a platform administrator who is a member of none. */
   withoutTenant?: boolean;
+  /** Hidden unless the user administers something: their company, or the deployment. */
+  settings?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -15,22 +15,8 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.repairs', icon: 'build', route: '/repairs' },
   { labelKey: 'nav.installations', icon: 'event', route: '/installations' },
   { labelKey: 'nav.fgas', icon: 'eco' },
-  { labelKey: 'nav.erpExports', icon: 'cloud_sync', route: '/settings/erp-exports', adminOnly: true },
-  { labelKey: 'nav.erpConnection', icon: 'settings_ethernet', route: '/settings/erp-connection', adminOnly: true },
-  { labelKey: 'nav.branding', icon: 'palette', route: '/settings/branding', adminOnly: true },
-  { labelKey: 'nav.pdfTemplates', icon: 'picture_as_pdf', route: '/settings/pdf-templates', adminOnly: true },
-  { labelKey: 'nav.company', icon: 'business', route: '/settings/company', adminOnly: true },
-  { labelKey: 'nav.stores', icon: 'storefront', route: '/settings/stores', adminOnly: true },
-  { labelKey: 'nav.members', icon: 'group', route: '/settings/members', adminOnly: true },
-  // The deployment's look: the login page's, and every company's without its own.
-  {
-    labelKey: 'nav.portalBranding',
-    icon: 'format_paint',
-    route: '/settings/portal-branding',
-    platformAdminOnly: true,
-    withoutTenant: true,
-  },
-  { labelKey: 'nav.companies', icon: 'domain', route: '/settings/tenants', platformAdminOnly: true, withoutTenant: true },
+  // Every setting, drilled down from the deployment to a company to one of its stores.
+  { labelKey: 'nav.settings', icon: 'settings', route: '/settings', settings: true, withoutTenant: true },
 ];
 
 /**
@@ -41,16 +27,21 @@ export const NAV_ITEMS: NavItem[] = [
 export function visibleNavItems(user: { isAdmin: boolean; isPlatformAdmin: boolean; hasTenant: boolean }): NavItem[] {
   return NAV_ITEMS.filter(
     (item) =>
-      (!item.adminOnly || user.isAdmin) &&
-      (!item.platformAdminOnly || user.isPlatformAdmin) &&
+      (!item.settings || user.isAdmin || user.isPlatformAdmin) &&
       (user.hasTenant || item.withoutTenant),
   );
 }
 
-/** The routes a platform administrator outside every company may open. */
-export const ROUTES_WITHOUT_TENANT: string[] = NAV_ITEMS.flatMap((item) =>
-  item.withoutTenant && item.route ? [item.route] : [],
-);
+/** The settings of the whole deployment: the only ones that need no company. */
+export const DEPLOYMENT_SETTINGS = '/settings/deployment';
+
+/**
+ * Whether a platform administrator outside every company may open `path` (no query string): the
+ * settings overview, which then shows the deployment level alone, and everything under it.
+ */
+export function openWithoutTenant(path: string): boolean {
+  return path === '/settings' || path === DEPLOYMENT_SETTINGS || path.startsWith(`${DEPLOYMENT_SETTINGS}/`);
+}
 
 /** Where a platform administrator outside every company lands: the companies list. */
-export const LANDING_WITHOUT_TENANT = '/settings/tenants';
+export const LANDING_WITHOUT_TENANT = `${DEPLOYMENT_SETTINGS}/companies`;

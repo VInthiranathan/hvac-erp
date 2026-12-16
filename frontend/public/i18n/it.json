@@ -55,10 +55,7 @@
     "installations": "Installazioni",
     "fgas": "Registro F-Gas",
     "erpExports": "Invii all'ERP",
-    "branding": "Personalizzazione",
-    "portalBranding": "Aspetto del portale",
     "erpConnection": "Connessione ERP",
-    "pdfTemplates": "Modelli PDF",
     "comingSoon": "Prossimamente",
     "role": "Ruolo",
     "language": "Lingua",
@@ -73,9 +70,9 @@
     "collapseMenu": "Comprimi menu",
     "expandMenu": "Espandi menu",
     "company": "Azienda",
-    "stores": "Negozi",
     "members": "Membri",
-    "companies": "Aziende"
+    "companies": "Aziende",
+    "settings": "Impostazioni"
   },
   "workspace": {
     "switch": "Cambia azienda o negozio",
@@ -169,6 +166,86 @@
     "companyFaviconHint": "L'icona della scheda del browser. PNG o ICO.",
     "removeImage": "Rimuovi",
     "assetRemoved": "Immagine rimossa"
+  },
+  "settingsTree": {
+    "title": "Impostazioni",
+    "subtitle": "Dall'intera installazione fino al singolo negozio. Ogni livello usa le impostazioni del livello superiore, se non ne ha di proprie.",
+    "trail": "Posizione nelle impostazioni",
+    "levels": {
+      "deployment": {
+        "title": "Installazione",
+        "subtitle": "Questa installazione e tutte le sue aziende. Solo per gli amministratori della piattaforma."
+      },
+      "company": {
+        "title": "Azienda",
+        "subtitle": "Ciò che i negozi dell'azienda condividono. Per amministrare un'altra azienda, selezionala dalla barra in alto."
+      },
+      "store": {
+        "title": "Negozio"
+      }
+    },
+    "groups": {
+      "identity": "Identità",
+      "tenancy": "Aziende",
+      "people": "Persone",
+      "erp": "ERP principale",
+      "stores": "Negozi"
+    },
+    "sections": {
+      "deploymentLook": {
+        "title": "Aspetto del portale",
+        "hint": "Colori, logo e titolo della pagina di accesso e di ogni azienda senza un aspetto proprio."
+      },
+      "companies": {
+        "title": "Aziende",
+        "hint": "Crea, modifica e sospendi le aziende, ognuna con il primo negozio e il primo Admin."
+      },
+      "companyDetails": {
+        "title": "Dati aziendali",
+        "hint": "Nome, ragione sociale e partita IVA."
+      },
+      "companyLook": {
+        "title": "Personalizzazione",
+        "hint": "Colori, logo e titolo che i membri dell'azienda vedono dopo l'accesso."
+      },
+      "pdfTemplates": {
+        "title": "Modelli PDF",
+        "hint": "Intestazioni, piè di pagina e testi dei documenti emessi dall'azienda."
+      },
+      "members": {
+        "title": "Membri",
+        "hint": "Chi lavora qui, con quale ruolo e in quali negozi."
+      },
+      "erpConnection": {
+        "title": "Connessione ERP",
+        "hint": "Dove vengono inviati gli ordini confermati, e con quale chiave."
+      },
+      "erpExports": {
+        "title": "Invii all'ERP",
+        "hint": "Ordini inviati, in attesa e non riusciti; riprova quelli non riusciti."
+      }
+    },
+    "stores": {
+      "hint": "Apri un negozio per vedere chi ci lavora e cosa prende dall'azienda.",
+      "manage": "Gestisci negozi",
+      "empty": "Nessun negozio."
+    },
+    "store": {
+      "subtitle": "Un negozio di {{company}}.",
+      "edit": "Modifica negozio",
+      "details": "Dati",
+      "noDetails": "Nessun indirizzo o contatto.",
+      "people": "Chi lavora qui",
+      "peopleHint": "I membri abilitati a tutti i negozi e quelli abilitati a questo.",
+      "peopleEmpty": "Nessuno può ancora lavorare in questo negozio.",
+      "allStores": "tutti i negozi",
+      "manageMembers": "Gestisci membri",
+      "inherits": "Dall'azienda",
+      "inheritsHint": "Questo negozio usa le impostazioni di {{company}}: per ora non può sostituirle.",
+      "fromCompany": "impostazione aziendale",
+      "notFound": "Questo negozio non appartiene all'azienda corrente.",
+      "back": "Torna ai negozi"
+    }
   },
   "pdfTemplates": {
     "title": "Modelli PDF",

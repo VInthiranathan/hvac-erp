@@ -1,60 +1,127 @@
 import { Routes } from '@angular/router';
-import { adminGuard, platformAdminGuard } from '../../core/guards/admin.guard';
+import { adminGuard, platformAdminGuard, settingsGuard } from '../../core/guards/admin.guard';
+import { SettingsLayoutComponent } from './layout/settings-layout.component';
 
+const overview = () =>
+  import('./overview/settings-overview.component').then((m) => m.SettingsOverviewComponent);
+const branding = () =>
+  import('./branding-settings/branding-settings.component').then(
+    (m) => m.BrandingSettingsComponent,
+  );
+
+/**
+ * Settings as a tree: `/settings` → `deployment` (platform administrators) and `company` (the
+ * current company's Admins) → `company/stores/:storeId`. `data.crumb` names a step of the
+ * breadcrumb trail; see `settings-tree.ts`.
+ */
 export const SETTINGS_ROUTES: Routes = [
-  { path: '', redirectTo: 'branding', pathMatch: 'full' },
   {
-    // The current company's own look, which its members see once signed in.
-    path: 'branding',
-    canActivate: [adminGuard],
-    data: { scope: 'company' },
-    loadComponent: () =>
-      import('./branding-settings/branding-settings.component').then((m) => m.BrandingSettingsComponent),
-  },
-  {
-    // The deployment's look: the login page's, and every company's without its own.
-    path: 'portal-branding',
-    canActivate: [platformAdminGuard],
-    data: { scope: 'deployment' },
-    loadComponent: () =>
-      import('./branding-settings/branding-settings.component').then((m) => m.BrandingSettingsComponent),
-  },
-  {
-    path: 'pdf-templates',
-    canActivate: [adminGuard],
-    loadComponent: () =>
-      import('./pdf-templates/pdf-templates.component').then((m) => m.PdfTemplatesComponent),
-  },
-  {
-    path: 'company',
-    canActivate: [adminGuard],
-    loadComponent: () =>
-      import('./company/company-settings.component').then((m) => m.CompanySettingsComponent),
-  },
-  {
-    path: 'stores',
-    canActivate: [adminGuard],
-    loadComponent: () => import('./stores/stores.component').then((m) => m.StoresComponent),
-  },
-  {
-    path: 'members',
-    canActivate: [adminGuard],
-    loadComponent: () => import('./members/members.component').then((m) => m.MembersComponent),
-  },
-  {
-    path: 'erp-connection',
-    canActivate: [adminGuard],
-    loadComponent: () =>
-      import('./erp-connection/erp-connection.component').then((m) => m.ErpConnectionComponent),
-  },
-  {
-    path: 'erp-exports',
-    canActivate: [adminGuard],
-    loadComponent: () => import('./erp-exports/erp-exports.component').then((m) => m.ErpExportsComponent),
-  },
-  {
-    path: 'tenants',
-    canActivate: [platformAdminGuard],
-    loadComponent: () => import('./tenants/tenants.component').then((m) => m.TenantsComponent),
+    path: '',
+    component: SettingsLayoutComponent,
+    canActivate: [settingsGuard],
+    data: { crumb: 'settingsTree.title' },
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: overview },
+      {
+        path: 'deployment',
+        canActivate: [platformAdminGuard],
+        data: { crumb: 'settingsTree.levels.deployment.title' },
+        children: [
+          { path: '', pathMatch: 'full', loadComponent: overview, data: { level: 'deployment' } },
+          {
+            // The deployment's look: the login page's, and every company's without its own.
+            path: 'look',
+            data: { crumb: 'settingsTree.sections.deploymentLook.title', scope: 'deployment' },
+            loadComponent: branding,
+          },
+          {
+            path: 'companies',
+            data: { crumb: 'settingsTree.sections.companies.title' },
+            loadComponent: () =>
+              import('./tenants/tenants.component').then((m) => m.TenantsComponent),
+          },
+        ],
+      },
+      {
+        path: 'company',
+        canActivate: [adminGuard],
+        data: { crumb: 'settingsTree.levels.company.title' },
+        children: [
+          { path: '', pathMatch: 'full', loadComponent: overview, data: { level: 'company' } },
+          {
+            path: 'details',
+            data: { crumb: 'settingsTree.sections.companyDetails.title' },
+            loadComponent: () =>
+              import('./company/company-settings.component').then(
+                (m) => m.CompanySettingsComponent,
+              ),
+          },
+          {
+            // The current company's own look, which its members see once signed in.
+            path: 'look',
+            data: { crumb: 'settingsTree.sections.companyLook.title', scope: 'company' },
+            loadComponent: branding,
+          },
+          {
+            path: 'pdf-templates',
+            data: { crumb: 'settingsTree.sections.pdfTemplates.title' },
+            loadComponent: () =>
+              import('./pdf-templates/pdf-templates.component').then(
+                (m) => m.PdfTemplatesComponent,
+              ),
+          },
+          {
+            path: 'members',
+            data: { crumb: 'settingsTree.sections.members.title' },
+            loadComponent: () =>
+              import('./members/members.component').then((m) => m.MembersComponent),
+          },
+          {
+            path: 'erp-connection',
+            data: { crumb: 'settingsTree.sections.erpConnection.title' },
+            loadComponent: () =>
+              import('./erp-connection/erp-connection.component').then(
+                (m) => m.ErpConnectionComponent,
+              ),
+          },
+          {
+            path: 'erp-exports',
+            data: { crumb: 'settingsTree.sections.erpExports.title' },
+            loadComponent: () =>
+              import('./erp-exports/erp-exports.component').then((m) => m.ErpExportsComponent),
+          },
+          {
+            path: 'stores',
+            data: { crumb: 'settingsTree.groups.stores' },
+            children: [
+              {
+                path: '',
+                pathMatch: 'full',
+                loadComponent: () =>
+                  import('./stores/stores.component').then((m) => m.StoresComponent),
+              },
+              {
+                path: ':storeId',
+                data: { crumb: 'settingsTree.levels.store.title', crumbDetail: true },
+                loadComponent: () =>
+                  import('./store-settings/store-settings.component').then(
+                    (m) => m.StoreSettingsComponent,
+                  ),
+              },
+            ],
+          },
+        ],
+      },
+      // Addresses from before the tree, kept for bookmarks and links in old e-mails.
+      { path: 'branding', redirectTo: 'company/look' },
+      { path: 'portal-branding', redirectTo: 'deployment/look' },
+      { path: 'tenants', redirectTo: 'deployment/companies' },
+      { path: 'pdf-templates', redirectTo: 'company/pdf-templates' },
+      { path: 'stores', redirectTo: 'company/stores' },
+      { path: 'members', redirectTo: 'company/members' },
+      { path: 'erp-connection', redirectTo: 'company/erp-connection' },
+      { path: 'erp-exports', redirectTo: 'company/erp-exports' },
+      { path: '**', redirectTo: '' },
+    ],
   },
 ];
