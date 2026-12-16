@@ -147,6 +147,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_clients_tenant_id_code");
 
+                    b.HasIndex("TenantId", "FullName", "Id")
+                        .HasDatabaseName("ix_clients_tenant_id_full_name_id");
+
                     b.ToTable("clients", (string)null);
                 });
 

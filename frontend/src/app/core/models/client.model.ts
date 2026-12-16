@@ -1,3 +1,5 @@
+import { PageQuery } from './paging.model';
+
 export interface Client {
   id: number;
   code: string;
@@ -28,4 +30,10 @@ export interface UpsertClientRequest {
   shippingCity?: string;
   sourceId?: number;
   referredByClientId?: number;
+}
+
+/** A page of the client registry: `search` matches name, code, phone or mobile; sortable by `fullName`, `code`, `city`, `source`. */
+export interface ClientListQuery extends PageQuery {
+  sourceId?: number;
+  city?: string;
 }

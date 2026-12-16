@@ -124,6 +124,11 @@ tenant. Roles are per tenant, so the role claim is the role in the tenant of thi
   when the model changed without a migration (`has-pending-model-changes`).
 - **Every public type and member has a `<summary>`** — enforced by `XmlDocumentationCoverageTests`,
   surfaced in Swagger.
+- **A list endpoint returns a page.** Its query derives from `PageRequest` (page, size ≤ 100, sort,
+  search) and adds typed filters; the service filters, then calls `ToPageAsync` with a static
+  `ListSort<T>` whitelist and a DTO projection. Sort keys are expressions, never column names from
+  the request; use `AddOptional` for a nullable column so empty values come last on every provider.
+  No list endpoint returns an unbounded array or a silent `Take(n)`.
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a

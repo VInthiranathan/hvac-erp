@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HvacErp.Api.Authorization;
+using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
 
@@ -12,10 +13,16 @@ namespace HvacErp.Api.Controllers;
 [Route("api/clients")]
 public class ClientsController(IClientService clients) : ControllerBase
 {
-    /// <summary>Searches clients by name, code, phone or mobile (case-insensitive, max 100 rows). No term lists the first 100 alphabetically.</summary>
+    /// <summary>
+    /// One page of clients: <c>page</c> (from 1), <c>size</c> (1–100, default 25), <c>sort</c>
+    /// (<c>fullName</c>, <c>code</c>, <c>city</c> or <c>source</c>, optionally <c>:asc</c> / <c>:desc</c>;
+    /// default by name), <c>search</c> (name, code, phone or mobile, case-insensitive), and the filters
+    /// <c>sourceId</c> and <c>city</c>. Returns the rows with the total matching across every page;
+    /// 400 for an unknown sort field or a page / size out of range.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<List<ClientDto>>> Search([FromQuery] string? search, CancellationToken cancellationToken) =>
-        Ok(await clients.SearchAsync(search, cancellationToken));
+    public async Task<ActionResult<PagedResult<ClientDto>>> List([FromQuery] ClientListQuery query, CancellationToken cancellationToken) =>
+        Ok(await clients.ListAsync(query, cancellationToken));
 
     /// <summary>Gets one client by id. 404 when missing.</summary>
     [HttpGet("{id:int}")]

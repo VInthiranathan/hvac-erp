@@ -11,6 +11,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { ClientsService } from '../../../core/services/clients.service';
 import { Client } from '../../../core/models/client.model';
+import { MAX_PAGE_SIZE } from '../../../core/models/paging.model';
 import { ClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
 import { injectCompactLayout, joinDetails } from '../../../core/layout/compact-layout';
 
@@ -45,9 +46,11 @@ export class ClientsListComponent {
   constructor() {
     this.runSearch();
 
-    this.searchControl.valueChanges.pipe(debounceTime(300), distinctUntilChanged()).subscribe((term) => {
-      this.runSearch(term ?? undefined);
-    });
+    this.searchControl.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged())
+      .subscribe((term) => {
+        this.runSearch(term ?? undefined);
+      });
   }
 
   /** The compact row's second line: code and city. */
@@ -75,8 +78,8 @@ export class ClientsListComponent {
 
   private runSearch(term?: string): void {
     this.loading.set(true);
-    this.clientsService.search(term).subscribe((clients) => {
-      this.clients.set(clients);
+    this.clientsService.list({ search: term, size: MAX_PAGE_SIZE }).subscribe((page) => {
+      this.clients.set(page.items);
       this.loading.set(false);
     });
   }

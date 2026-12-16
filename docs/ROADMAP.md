@@ -41,7 +41,7 @@ here; the detail lives in git history, the [README](../README.md) and
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) and per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | ❌ | §8 |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract and clients done; grid component, other lists, export, global search open |
 | Proper README, quick start and docs | ❌ | §9 |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, CI dependency and secret scanning done; rate limiting, audit trail open |
@@ -388,8 +388,9 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 **Today**
 - The four lists use `mat-table` with fixed columns and no sorting, paging or column filters; only
   clients has a search box.
-- The API has no paging: `GET /api/quotes` and `GET /api/repairs` return every row, and
-  `GET /api/clients` silently stops at the first 100 matches (`ClientService` `Take(100)`).
+- The API pages clients only (`GET /api/clients`, below); `GET /api/quotes` and `GET /api/repairs`
+  still return every row. The clients screen still shows its first 100 rows until it moves onto
+  `hvac-data-table`.
 
 **Target behaviour** (one shared component)
 - **Server-side paging, sorting and filtering**: page size 25 / 50 / 100 with a total count, sort on
@@ -417,7 +418,16 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   Playwright run per list.
 
 **Steps**
-- [ ] Backend paging contract + clients (removes the 100-row cap) + tests.
+- [x] Backend paging contract + clients (removes the 100-row cap) + tests. `PageRequest` /
+  `PagedResult<T>` / `ListSort<T>` / `ToPageAsync` in `Application/Common/Paging.cs`: page from 1,
+  size 1–100 (default 25), sort `field[:asc|desc]` against a typed whitelist (400 naming the allowed
+  fields otherwise), every order ending with the id so pages never overlap; optional fields
+  (`AddOptional`) put rows without a value last both ways, which Postgres and the in-memory
+  provider otherwise disagree on. `GET /api/clients` takes `page`, `size`, `sort` (`fullName`,
+  `code`, `city`, `source`), `search`, `sourceId`, `city` and returns `{ items, total, page, size }`,
+  projected in SQL. Index `(tenant_id, full_name, id)` (migration `ClientListIndex`): the default
+  page is an index scan — 0.2 ms against 8 ms for a sort over 25,000 clients of one company. The
+  SPA's pickers ask for the first 20 matches (`ClientsService.search`).
 - [ ] `hvac-data-table` component and the clients list on it.
 - [ ] Quotes, repairs, installations on the new contract and component; indexes.
 - [ ] Column chooser, saved views, CSV / Excel export, bulk actions.
@@ -428,10 +438,11 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 - [ ] Accessibility pass.
 - [ ] **Global search** in the toolbar (`Ctrl+K`): one endpoint over clients (name, code, phone,
   tax code), quotes (number), repairs (id, description) and, later, unit serials (§16). Today the
-  client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.SearchAsync`) — a
+  client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.ListAsync`) — a
   sequential scan; add `pg_trgm` GIN indexes in the same migration.
 - [ ] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
-  entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands.
+  entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands
+  (clients done: `ToPageAsync` takes the projection).
 
 ## 9. A proper README, quick start and docs
 
