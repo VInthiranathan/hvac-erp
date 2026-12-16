@@ -210,7 +210,13 @@ and the connection is a deployment setting, not code.
   is pushing that quote. A manual send saves a new export before pushing it. A process that dies
   mid-push rolls back and the row is due again, so the ERP may still see an order twice —
   `externalReference` stays its deduplication key. Postgres test with two concurrent senders.
-- [ ] Alert when an export ends `Failed` (§18), and an admin list of exports with bulk retry (§8).
+- [x] Failed exports surface and can be retried in bulk: **Settings → ERP exports** (Admin;
+  `GET /api/erp-exports`, `POST /api/erp-exports/retry`) lists Failed / Queued / Sent with counts
+  and puts ticked failed orders back in the queue from the first attempt (each claimed, so a manual
+  send is never overwritten). The dashboard shows Admins an alert tile while any order failed, and
+  an export that ends `Failed` is logged as an error (ids only), so Sentry raises it when
+  configured. An e-mail / in-app notification waits for §18 ("ERP export failed" staff event);
+  server paging for the list waits for §8 (capped at 200 today).
 - [ ] Inbound: order status / invoice number back from the ERP (webhook or poll through the same
   port), shown on the quote; customer and article code mapping tables once ownership is decided.
 
