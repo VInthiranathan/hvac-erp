@@ -60,7 +60,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | F-Gas compliance register | ❌ | §17 — records exist, the register does not; Italian Banca Dati F-gas integration planned |
 | Notifications and document archive | ❌ | §18 |
 | Warehouse and purchasing | ❌ | §19 |
-| Platform and quality | ❌ | §20 |
+| Platform and quality | 🟡 | §20 — telemetry done |
 | Operations checklist for a deployment | — | §21 |
 | Open product questions | — | §22 |
 
@@ -551,9 +551,10 @@ Found by reading the code against a live-deployment threat model. Each item name
   requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - **No audit trail beyond status events**: who changed a price, a client's data or a role is not
   recorded; there is no way to export or erase one customer's personal data on request.
-- **Quote numbers race**: `QuoteNumberingService` takes `MAX(number) + 1` in application code. Two
-  simultaneous first quotes collide on the unique index and one user gets a 409 for a number they
-  never typed.
+- ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` takes `MAX(number) + 1` in
+  application code, so two simultaneous first quotes collided on the unique index and one user got a
+  409 for a number they never typed; two quotes for one client at once could collide on the revision
+  the same way. Now numbering and the insert run under the store's lock.
 
 **Design**
 - **Access is granted, never assumed.** `users.status` (`Invited` / `Active` / `Disabled`); the
@@ -580,8 +581,9 @@ Found by reading the code against a live-deployment threat model. Each item name
   written by a `SaveChanges` interceptor for a whitelist of entities, append-only, Admin-read;
   `GET /api/clients/{id}/export` (everything held about one person) and an anonymise action that
   blanks identity fields while keeping the fiscal records the law requires.
-- **Numbering**: a Postgres sequence for new quote numbers (per store once §6 lands); version and
-  revision computed under a per-client advisory lock.
+- **Numbering**: number, version and revision are read and claimed under one per-store lock, a
+  Postgres transaction-level advisory lock: a failed insert skips no number (a sequence would) and
+  it needs no table or migration.
 
 **Steps**
 - [ ] §21 today, no code: sign-ups off; Data API off or `public` removed from its exposed schemas
@@ -611,7 +613,12 @@ Found by reading the code against a live-deployment threat model. Each item name
   anonymous ones per client address (120 / min); `/health` never. HSTS outside Development. The
   mock ERP answers 404 in Production unless `MockErp:AllowInProduction` is also set.
 - [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
-- [ ] Quote number sequence per store; concurrency test in the Postgres suite.
+- [x] Quote numbering per store without races: `QuoteService.CreateAsync` numbers and inserts inside
+  `IAppDbContext.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, storeId)` — a transaction holding
+  `pg_advisory_xact_lock`, which waits across API instances and is released by the commit. Pricing
+  stays outside the lock. `QuoteNumberingPostgresTests`: eight first quotes at once get 1…8, eight
+  quotes for one client and unit get revisions 0…7 (both fail without the lock). Later series (§13
+  duplicates, §19 documents) take their own `ExclusiveScope`.
 - [ ] Dependency and secret scanning in CI (`dotnet list package --vulnerable`, `npm audit`,
   secret scan), failing on high severity.
 
@@ -1020,8 +1027,12 @@ Not features; they keep the features above cheap to build and safe to run.
 - [ ] **Module switches**: `enabled_modules` per deployment (later per tenant, §6) hiding
   navigation and refusing the endpoints of modules a company does not use — warehouse, F-Gas, ERP,
   field app.
-- [ ] **Telemetry**: OpenTelemetry traces and metrics (request, EF, outbox depth and age, job
-  outcomes) to any OTLP endpoint; alerts on outbox age and failed jobs.
+- [x] **Telemetry**: OpenTelemetry traces (requests except `/health`, outgoing HTTP, SQL) and
+  metrics (requests, HTTP, runtime, `hvac.jobs.*`, `hvac.erp.outbox.*` pending / failed / oldest
+  age) to any OTLP endpoint, on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`Observability/Telemetry.cs`,
+  `AppMetrics`). Query strings are redacted. Alerts are the collector's: suggested rules in the
+  README. EF spans come from Npgsql's instrumentation (SQL), not EF's own (still beta). The
+  §20 job runner should record its jobs through `AppMetrics.RecordJobRun` too.
 - [ ] **Performance budget**: `GET /api/lookups/products` returns the whole active catalogue with
   its tiers to every wizard; page and search it server-side past a few hundred rows. A seeded
   load test (the demo dataset × 10) with `EXPLAIN` checked for the list queries of §8.
@@ -1065,6 +1076,9 @@ Not code — settings each deployment should have. See the README's *Deployment*
   `Erp__AllowInsecureHttp` and `Erp__AllowPrivateNetworks` never set.
 - [ ] Render health-check path `/health/live`.
 - [ ] Optional: Sentry projects, `Sentry__Dsn` (API) and `HVAC_SENTRY_DSN` (SPA).
+- [ ] Optional: an OTLP collector (Grafana Cloud, Honeycomb, a self-hosted collector…):
+  `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (a secret), and the alerts the README
+  suggests on the outbox and job metrics.
 - [ ] Before running more than one API instance: Redis and `Redis__ConnectionString`, and the
   export-worker lock of §5.
 - [ ] Persist ASP.NET data-protection keys (today they live in the container; only matters for

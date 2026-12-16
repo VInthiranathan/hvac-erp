@@ -67,4 +67,11 @@ public interface IAppDbContext
 
     /// <summary>Persists tracked changes.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Begins a transaction that holds the lock on <paramref name="scope"/> and <paramref name="key"/>,
+    /// waiting while someone else holds it. Save inside it, then commit. Keep it short: every caller
+    /// for the same key queues behind it.
+    /// </summary>
+    Task<IExclusiveTransaction> BeginExclusiveAsync(ExclusiveScope scope, int key, CancellationToken cancellationToken = default);
 }

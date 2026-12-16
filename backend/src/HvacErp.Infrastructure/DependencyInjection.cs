@@ -14,6 +14,7 @@ using HvacErp.Infrastructure.Persistence;
 using HvacErp.Infrastructure.Security;
 using HvacErp.Infrastructure.Services.Pdf;
 using HvacErp.Infrastructure.Services.Storage;
+using HvacErp.Infrastructure.Telemetry;
 using HvacErp.Infrastructure.Tenancy;
 
 namespace HvacErp.Infrastructure;
@@ -101,6 +102,9 @@ public static class DependencyInjection
         services.AddTransient<IErpConnector>(sp => sp.GetRequiredService<HttpJsonErpConnector>());
         services.AddScoped<IErpConnectorResolver, ErpConnectorResolver>();
         services.AddScoped<IErpExportClaims, ErpExportClaims>();
+        // The worker's job and outbox metrics; exported only when the API configures telemetry.
+        services.AddMetrics();
+        services.TryAddSingleton<AppMetrics>();
         services.AddHostedService<ErpExportWorker>();
         services.AddScoped<MockErpService>();
 

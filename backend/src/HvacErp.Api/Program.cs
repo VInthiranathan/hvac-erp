@@ -44,6 +44,9 @@ if (!string.IsNullOrWhiteSpace(sentryDsn))
     });
 }
 
+// Traces and metrics to an OTLP collector when OTEL_EXPORTER_OTLP_ENDPOINT is set (see the README).
+builder.Services.AddAppTelemetry(builder.Configuration, builder.Environment);
+
 builder.Services.AddControllers()
     // Enums as strings ("Standard22", "ExternalUnit") over the wire instead of raw ints —
     // self-documenting in Swagger and avoids the frontend needing to hardcode magic numbers.
