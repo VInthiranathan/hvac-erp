@@ -238,6 +238,7 @@ if (args.Length > 0 && string.Equals(args[0], "import", StringComparison.Ordinal
 // (the one the migration creates) unless `--tenant <id>` names another.
 // `seed-demo` layers a large, interlinked demo/test dataset (clients, quotes, repairs,
 // installations, F-Gas records) on top of the lookup seed. Idempotent — see DemoDataSeeder.
+// `seed-demo --scale 10` multiplies it (1–20) for the performance budget's load test.
 var seedDemo = args.Contains("seed-demo", StringComparer.OrdinalIgnoreCase);
 if (seedDemo || args.Contains("seed", StringComparer.OrdinalIgnoreCase))
 {
@@ -248,7 +249,9 @@ if (seedDemo || args.Contains("seed", StringComparer.OrdinalIgnoreCase))
     await using var context = await SeedContext.CreateAsync(scope.ServiceProvider, seedTenantId);
     if (seedDemo)
     {
-        await DemoDataSeeder.SeedAsync(context);
+        var scaleArg = Array.FindIndex(args, a => string.Equals(a, "--scale", StringComparison.OrdinalIgnoreCase));
+        var scale = scaleArg >= 0 && scaleArg + 1 < args.Length && int.TryParse(args[scaleArg + 1], out var parsedScale) ? parsedScale : 1;
+        await DemoDataSeeder.SeedAsync(context, scale);
     }
     else
     {

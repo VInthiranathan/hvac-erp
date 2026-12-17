@@ -79,7 +79,14 @@ describe('QuoteFormComponent', () => {
           provide: LookupsService,
           useValue: {
             getOperators: () => of([]),
-            getProducts: (kind: string) => of(kind === 'Outdoor' ? [external] : [internal]),
+            getProducts: (query: { category?: string; ids?: number[] }) =>
+              of(
+                query.ids
+                  ? [external, internal].filter((p) => query.ids!.includes(p.id))
+                  : query.category === 'Outdoor'
+                    ? [external]
+                    : [internal],
+              ),
             getServiceItems: () => of([{ id: 1, code: 'BASE_SYSTEM_1', name: 'Single split', price: 400 }]),
             getVatOptions: () => of(vatOptions),
             getQuoteDepartments: () => of([]),
@@ -112,14 +119,24 @@ describe('QuoteFormComponent', () => {
   it('previews the price live from the form and the server-provided lookups', () => {
     const component = setup();
     component['form'].controls.vat.setValue('Standard22');
+    // What the pickers do on a pick: set the id and hand the unit to the form.
+    component['rememberProduct'](external);
     component['form'].controls.externalUnit.controls.productId.setValue(1);
     component['addInternalUnit']();
+    component['rememberProduct'](internal);
     component['form'].controls.internalUnits.at(0).controls.productId.setValue(2);
 
     const estimate = component['estimate']();
     expect(estimate.machinesPrice).toBe(1300);
     expect(estimate.installationPrice).toBe(400);
     expect(estimate.finalPrice).toBeCloseTo(1978, 6);
+  });
+
+  it("loads a saved quote's units by id, so it is priced without the catalogue", () => {
+    const component = setup({ id: '5' });
+
+    expect([...component['knownProducts']().keys()]).toEqual([1]);
+    expect(component['estimate']().machinesPrice).toBeGreaterThan(0);
   });
 
   it('does not submit without a selected client', async () => {
@@ -190,6 +207,7 @@ describe('QuoteFormComponent', () => {
   it('previews the warranty live: % of the equipment list, or a fixed amount once per quote', () => {
     const component = setup();
     const unit = component['form'].controls.externalUnit;
+    component['rememberProduct'](external);
     unit.controls.productId.setValue(1);
     unit.controls.quantity.setValue(2);
     const warranty = component['form'].controls.incentives.at(2);

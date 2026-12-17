@@ -70,7 +70,7 @@ public class TenantIsolationTests
         Assert.Equal(["Bruno Beta"], (await new ClientService(_b).ListAsync(new())).Items.Select(c => c.FullName));
         Assert.Equal([quoteA.Id], (await Quotes(_a1).ListAsync(new())).Items.Select(q => q.Id));
         Assert.Equal([quoteB.Id], (await Quotes(_b).ListAsync(new())).Items.Select(q => q.Id));
-        Assert.Equal([_productA.Id], (await new LookupService(_a1).GetProductsAsync()).Select(p => p.Id));
+        Assert.Equal([_productA.Id], (await new LookupService(_a1).GetProductsAsync(new())).Select(p => p.Id));
     }
 
     [Fact]

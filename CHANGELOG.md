@@ -43,6 +43,11 @@ same pull request as the change.
   `GET {address}/ping` (new in the `Http` contract; the mock ERP answers it) and says whether the ERP
   answered, accepted the key, or could not be reached.
 
+- **Performance budget**: the quote wizard's unit fields search the catalogue as you type
+  (`GET /api/lookups/products` now takes `search`, `limit` and `ids`; without `limit` it answers the
+  first 50 rather than the whole catalogue). `seed-demo --scale N` builds a load-test dataset, and
+  `LoadBudgetPostgresTests` holds the lists and searches to 300 ms on ten times the demo. No migration.
+
 ### Fixed
 - The API refused nothing when a client, quote, installation, repair visit or member was given a
   retired installer, operator or client source (only the pickers hid them): such a newly chosen entry
