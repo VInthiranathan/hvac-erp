@@ -71,3 +71,9 @@ npm run build              # production build (needs the HVAC_* variables)
 - Merge only when every check is green: CI (backend, API image, frontend, roadmap dashboard) and
   Security (NuGet, npm, secrets). If `main` moved, merge it into the branch and run the checks again
   first.
+- After the merge, when the PR changed `docs/ROADMAP.md`, update the owner's **"HVAC ERP roadmap
+  dashboard"** artifact from the merged `main`: find it by that title (`list_artifacts`), then
+  replace its `index.html` with `docs/dashboard/index.html` (`publish_files`, `base_version` from
+  `get_artifact`, label `main <short sha>`). It is a copy of the generated page that CI cannot reach,
+  so it goes stale unless the merging session does this. Without the artifact tools in the session,
+  say so in the hand-off instead of skipping it silently.
