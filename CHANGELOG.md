@@ -15,6 +15,8 @@ same pull request as the change.
   this changelog.
 - CI checks every relative link and `#anchor` in the repository's Markdown files
   (`.github/scripts/check-links.mjs`).
+- The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
+  ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
 
 ## 2026-12-17
 
