@@ -2,3 +2,40 @@
 .reference-dialog__delete {
   margin-right: auto;
 }
+
+.reference-dialog__toggle {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+}
+
+// A code is stored in capitals: type it as it will read.
+.reference-dialog__code {
+  text-transform: uppercase;
+}
+
+// The discount ladder: its steps side by side, wrapping.
+.reference-dialog__tiers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 8px;
+    font: var(--mat-sys-body-medium);
+  }
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  // Nested to outrank the dialog grid's full-width fields (`styles.scss`).
+  .reference-dialog__step {
+    width: 160px;
+  }
+}

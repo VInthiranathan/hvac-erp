@@ -29,8 +29,7 @@ export interface ProductType {
   description?: string;
 }
 
-export interface ServiceItem {
-  id: number;
+export interface ServiceItem extends ReferenceEntry {
   /** Stable key of the rows the pricing engine reads (`BASE_SYSTEM_n`, `DUCTED_*`); absent on ordinary line items. */
   code?: string | null;
   name: string;
@@ -39,8 +38,7 @@ export interface ServiceItem {
   productTypeId?: number;
 }
 
-export interface ExtraType {
-  id: number;
+export interface ExtraType extends ReferenceEntry {
   code: string;
   label: string;
   description?: string;

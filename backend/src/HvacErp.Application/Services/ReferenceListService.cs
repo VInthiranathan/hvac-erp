@@ -1,9 +1,9 @@
-using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
 using HvacErp.Domain.Entities;
+using static HvacErp.Application.Services.AdminInput;
 
 namespace HvacErp.Application.Services;
 
@@ -262,44 +262,5 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
             throw new BusinessRuleException(
                 $"Deleting checks every store, and {missing} of the company's {stores.Count} stores are outside your current view. Work across all stores, with access to each, or retire the entry instead.");
         }
-    }
-
-    private static void EnsureUnused(string name, int uses)
-    {
-        if (uses > 0)
-        {
-            throw new ConflictException(
-                $"'{name}' is named on {uses} record(s), so it cannot be deleted. Mark it inactive instead: it stays on those records and is no longer offered.");
-        }
-    }
-
-    private static string Required(string? value, int maxLength, string message)
-    {
-        var trimmed = value?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            throw new BusinessRuleException(message);
-        }
-        return trimmed.Length > maxLength
-            ? throw new BusinessRuleException($"'{trimmed[..20]}…' is longer than {maxLength} characters.")
-            : trimmed;
-    }
-
-    private static string? Optional(string? value, int maxLength, string what)
-    {
-        var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        return trimmed is { Length: var length } && length > maxLength
-            ? throw new BusinessRuleException($"The {what} is longer than {maxLength} characters.")
-            : trimmed;
-    }
-
-    private static string? Email(string? value)
-    {
-        var email = Optional(value, 150, "e-mail address");
-        if (email is not null && (!MailAddress.TryCreate(email, out var parsed) || parsed.Address != email))
-        {
-            throw new BusinessRuleException($"'{email}' is not a valid e-mail address.");
-        }
-        return email;
     }
 }

@@ -12,10 +12,13 @@ public record ClientSourceDto(int Id, string Description, bool Active);
 /// <summary>A product type.</summary>
 public record ProductTypeDto(int Id, string Name, string? Description);
 
-/// <summary>A labour / consumables price-list item.</summary>
-public record ServiceItemDto(int Id, string? Code, string Name, string? Description, decimal Price, int? ProductTypeId);
+/// <summary>
+/// A labour / consumables price-list item. <paramref name="Code"/> marks a row the pricing engine
+/// reads; <paramref name="Active"/> false, a retired one, kept on the records that name it.
+/// </summary>
+public record ServiceItemDto(int Id, string? Code, string Name, string? Description, decimal Price, int? ProductTypeId, bool Active);
 
-/// <summary>An extra-work line type with its default price and pricing flags.</summary>
+/// <summary>An extra-work line type with its default price and pricing flags; <c>Active</c> false once retired.</summary>
 public record ExtraTypeDto(
     int Id,
     string Code,
@@ -24,7 +27,8 @@ public record ExtraTypeDto(
     decimal DefaultPrice,
     bool QuantityBased,
     bool ExcludedFromVat,
-    int SortOrder);
+    int SortOrder,
+    bool Active);
 
 /// <summary>
 /// An incentive scheme with its calculation (<see cref="Domain.Entities.IncentiveScheme"/>). The quote

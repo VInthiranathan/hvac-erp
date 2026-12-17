@@ -731,7 +731,8 @@ export class QuoteFormComponent {
     const saved = new Map(this.pendingExtras.map((e) => [e.extraTypeId, e]));
     this.form.controls.extras.clear({ emitEvent: false });
 
-    for (const type of types) {
+    // A retired extra is offered only on the quotes that already include it.
+    for (const type of types.filter((t) => t.active !== false || saved.has(t.id))) {
       const line = saved.get(type.id);
       this.form.controls.extras.push(
         new FormGroup({

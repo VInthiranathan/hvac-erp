@@ -3,43 +3,133 @@
 <form [formGroup]="form" (ngSubmit)="submit()">
   <mat-dialog-content class="form-grid">
     @for (field of config.fields; track field.key; let first = $first) {
-      <mat-form-field appearance="outline" [class.span-2]="field.wide">
-        <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
-        @if (field.type === 'int') {
-          <input
-            matInput
-            type="number"
-            inputmode="numeric"
-            [formControlName]="field.key"
-            [min]="field.min ?? null"
-            [max]="field.max ?? null"
-            [attr.cdkFocusInitial]="first ? '' : null"
-          />
-        } @else {
-          <input
-            matInput
-            [type]="field.type === 'email' ? 'email' : 'text'"
-            [formControlName]="field.key"
-            [maxlength]="field.maxLength ?? null"
-            [required]="!!field.required"
-            autocomplete="off"
-            [attr.cdkFocusInitial]="first ? '' : null"
-          />
+      @switch (field.type) {
+        @case ('bool') {
+          <div class="reference-dialog__toggle">
+            <mat-slide-toggle [formControlName]="field.key">
+              {{ 'referenceLists.fields.' + field.key | transloco }}
+            </mat-slide-toggle>
+          </div>
         }
-        @if (form.controls[field.key].invalid && form.controls[field.key].touched) {
-          <mat-error>{{ 'referenceLists.invalid' | transloco }}</mat-error>
+        @case ('tiers') {
+          <fieldset class="span-2 reference-dialog__tiers" [formArrayName]="field.key">
+            <legend>{{ 'referenceLists.fields.' + field.key | transloco }}</legend>
+            @for (step of tiers(field.key).controls; track step; let i = $index) {
+              <mat-form-field appearance="outline" class="reference-dialog__step">
+                <mat-label>{{ 'referenceLists.step' | transloco: { n: i + 1 } }}</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  inputmode="decimal"
+                  step="any"
+                  [formControlName]="i"
+                  [min]="field.min ?? null"
+                  [max]="field.max ?? null"
+                />
+                <span matTextSuffix>%</span>
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  [attr.aria-label]="'referenceLists.removeStep' | transloco"
+                  (click)="removeStep(field.key, i)"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+                @if (step.invalid && step.touched) {
+                  <mat-error>{{ 'referenceLists.invalid' | transloco }}</mat-error>
+                }
+              </mat-form-field>
+            }
+            @if (tiers(field.key).length < maxTiers) {
+              <button mat-stroked-button type="button" (click)="addStep(field.key)">
+                <mat-icon>add</mat-icon>
+                {{ 'referenceLists.addStep' | transloco }}
+              </button>
+            }
+            <p class="hvac-page__subtitle">{{ 'referenceLists.tiersHint' | transloco }}</p>
+          </fieldset>
         }
-      </mat-form-field>
+        @default {
+          <mat-form-field appearance="outline" [class.span-2]="field.wide">
+            <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
+            @switch (field.type) {
+              @case ('select') {
+                <mat-select [formControlName]="field.key">
+                  @if (!field.required) {
+                    <mat-option [value]="null">{{ 'referenceLists.none' | transloco }}</mat-option>
+                  }
+                  @for (option of options(field); track option.id) {
+                    <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                  }
+                </mat-select>
+              }
+              @case ('int') {
+                <input
+                  matInput
+                  type="number"
+                  inputmode="numeric"
+                  [formControlName]="field.key"
+                  [min]="field.min ?? null"
+                  [max]="field.max ?? null"
+                  [attr.cdkFocusInitial]="first ? '' : null"
+                />
+              }
+              @case ('decimal') {
+                <input
+                  matInput
+                  type="number"
+                  inputmode="decimal"
+                  step="any"
+                  [formControlName]="field.key"
+                  [min]="field.min ?? null"
+                  [max]="field.max ?? null"
+                  [attr.cdkFocusInitial]="first ? '' : null"
+                />
+              }
+              @default {
+                <input
+                  matInput
+                  [type]="field.type === 'email' ? 'email' : 'text'"
+                  [formControlName]="field.key"
+                  [maxlength]="field.maxLength ?? null"
+                  [required]="!!field.required"
+                  [class.reference-dialog__code]="field.upper"
+                  autocomplete="off"
+                  [attr.cdkFocusInitial]="first ? '' : null"
+                />
+              }
+            }
+            @if (field.suffix) {
+              <span matTextSuffix>{{ field.suffix }}</span>
+            }
+            @if (isEdit && field.fixedOnEdit) {
+              <mat-hint>{{ 'referenceLists.fixedHint' | transloco }}</mat-hint>
+            }
+            @if (form.controls[field.key].invalid && form.controls[field.key].touched) {
+              <mat-error>{{ 'referenceLists.invalid' | transloco }}</mat-error>
+            }
+          </mat-form-field>
+        }
+      }
     }
 
-    <div class="span-2">
-      <mat-slide-toggle formControlName="active">{{ 'admin.active' | transloco }}</mat-slide-toggle>
-      <p class="hvac-page__subtitle">{{ 'referenceLists.activeHint' | transloco }}</p>
-    </div>
+    @if (config.retire) {
+      <div class="span-2">
+        <mat-slide-toggle formControlName="active">{{
+          'admin.active' | transloco
+        }}</mat-slide-toggle>
+        <p class="hvac-page__subtitle">
+          {{ (locked ? 'referenceLists.' + locked : 'referenceLists.activeHint') | transloco }}
+        </p>
+      </div>
+    } @else if (locked) {
+      <p class="span-2 hvac-page__subtitle">{{ 'referenceLists.' + locked | transloco }}</p>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    @if (isEdit) {
+    @if (isEdit && !locked) {
       <button
         mat-button
         type="button"

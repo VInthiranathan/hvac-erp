@@ -17,14 +17,14 @@ function product(id: number, price: number, extra: Partial<Product> = {}): Produ
 }
 
 const serviceItems: ServiceItem[] = [
-  { id: 1, code: 'BASE_SYSTEM_1', name: 'Single split', price: 400 },
-  { id: 2, code: 'BASE_SYSTEM_2', name: 'Dual split', price: 600 },
-  { id: 3, code: 'BASE_SYSTEM_3', name: 'Trial split', price: 800 },
-  { id: 4, code: 'BASE_SYSTEM_4', name: 'Quad split', price: 1000 },
-  { id: 5, code: 'BASE_SYSTEM_5', name: 'Penta split', price: 1200 },
-  { id: 6, code: DUCTED_ACCESSORY_ITEMS.plenum, name: 'Ducted plenum', price: 120 },
-  { id: 7, code: DUCTED_ACCESSORY_ITEMS.flexibleHose, name: 'Flexible hose (m)', price: 22 },
-  { id: 8, name: 'Wall bracket', price: 40 },
+  { id: 1, code: 'BASE_SYSTEM_1', name: 'Single split', price: 400, active: true },
+  { id: 2, code: 'BASE_SYSTEM_2', name: 'Dual split', price: 600, active: true },
+  { id: 3, code: 'BASE_SYSTEM_3', name: 'Trial split', price: 800, active: true },
+  { id: 4, code: 'BASE_SYSTEM_4', name: 'Quad split', price: 1000, active: true },
+  { id: 5, code: 'BASE_SYSTEM_5', name: 'Penta split', price: 1200, active: true },
+  { id: 6, code: DUCTED_ACCESSORY_ITEMS.plenum, name: 'Ducted plenum', price: 120, active: true },
+  { id: 7, code: DUCTED_ACCESSORY_ITEMS.flexibleHose, name: 'Flexible hose (m)', price: 22, active: true },
+  { id: 8, name: 'Wall bracket', price: 40, active: true },
 ];
 
 const vatOptions: VatOptionLookup[] = [
@@ -124,9 +124,9 @@ describe('estimateQuotePrice', () => {
       }),
       catalog({
         extraTypes: [
-          { id: 10, code: 'WIRING', label: 'Wiring', defaultPrice: 20, quantityBased: true, excludedFromVat: false, sortOrder: 1 },
-          { id: 11, code: 'WIFI', label: 'WiFi', defaultPrice: 50, quantityBased: false, excludedFromVat: true, sortOrder: 2 },
-          { id: 12, code: 'LADDER', label: 'Ladder', defaultPrice: 999, quantityBased: false, excludedFromVat: false, sortOrder: 3 },
+          { id: 10, code: 'WIRING', label: 'Wiring', defaultPrice: 20, quantityBased: true, excludedFromVat: false, sortOrder: 1, active: true },
+          { id: 11, code: 'WIFI', label: 'WiFi', defaultPrice: 50, quantityBased: false, excludedFromVat: true, sortOrder: 2, active: true },
+          { id: 12, code: 'LADDER', label: 'Ladder', defaultPrice: 999, quantityBased: false, excludedFromVat: false, sortOrder: 3, active: true },
         ],
       }),
     );

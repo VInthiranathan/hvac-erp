@@ -31,13 +31,13 @@ public class LookupService(IAppDbContext context) : ILookupService
 
     public async Task<List<ServiceItemDto>> GetServiceItemsAsync(CancellationToken cancellationToken = default) =>
         await context.ServiceItems.OrderBy(s => s.Name)
-            .Select(s => new ServiceItemDto(s.Id, s.Code, s.Name, s.Description, s.Price, s.ProductTypeId))
+            .Select(s => new ServiceItemDto(s.Id, s.Code, s.Name, s.Description, s.Price, s.ProductTypeId, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<ExtraTypeDto>> GetExtraTypesAsync(CancellationToken cancellationToken = default) =>
-        await context.ExtraTypes.Where(e => e.Active).OrderBy(e => e.SortOrder).ThenBy(e => e.Label)
+        await context.ExtraTypes.OrderBy(e => e.SortOrder).ThenBy(e => e.Label)
             .Select(e => new ExtraTypeDto(
-                e.Id, e.Code, e.Label, e.Description, e.DefaultPrice, e.QuantityBased, e.ExcludedFromVat, e.SortOrder))
+                e.Id, e.Code, e.Label, e.Description, e.DefaultPrice, e.QuantityBased, e.ExcludedFromVat, e.SortOrder, e.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<ProductPriceListDto>> GetProductPriceListsAsync(CancellationToken cancellationToken = default) =>

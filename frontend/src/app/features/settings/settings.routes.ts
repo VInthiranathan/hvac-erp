@@ -11,6 +11,10 @@ const REFERENCE_LIST_ROUTES: Routes = [
   { path: 'installers', list: 'installers' },
   { path: 'operators', list: 'operators' },
   { path: 'client-sources', list: 'clientSources' },
+  { path: 'product-types', list: 'productTypes' },
+  { path: 'service-items', list: 'serviceItems' },
+  { path: 'extra-types', list: 'extraTypes' },
+  { path: 'price-lists', list: 'priceLists' },
 ].map(({ path, list }) => ({
   path,
   data: { crumb: `settingsTree.sections.${list}.title`, list },

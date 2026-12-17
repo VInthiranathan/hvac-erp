@@ -52,7 +52,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
-| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators and client sources done; catalogue, incentive schemes, structural lookups and crews board open (today: SQL) |
+| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types and price lists done; products, price history, incentive schemes, structural lookups and crews board open (today: SQL) |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
@@ -327,8 +327,9 @@ users, roles and store access, per-store numbering and overrides.
     with the platform administrator. Writes to `tenants` through the Data API stay platform-only.
 - [x] **Tenant provisioning**: creating a tenant seeds what the pricing engine and the PDFs need
   (the coded service items, extra types, default incentive schemes, a PDF template per document).
-  Its catalogue — products, price lists, installers — starts empty until the screens of §12 exist;
-  `dotnet run -- seed --tenant <id>` loads the sample one.
+  Its products, price lists and installers start empty: the Admin adds price lists and installers
+  under Settings, products come with the products screen of §12 or the CSV import, and
+  `dotnet run -- seed --tenant <id>` loads the sample catalogue.
 - [x] **Per-tenant look** (migration `TenantSettings`; §22 decided: shared login, own look after
   sign-in). `tenant_brandings` (seeds, title, logo, dark logo, favicon; RLS like the catalogue)
   edited by the company's Admin under **Branding** (`/api/admin/branding`, images by their bytes,
@@ -715,10 +716,10 @@ Found by reading the code against a live-deployment threat model. Each item name
 
 Goal: nothing a business changes in normal operation needs SQL or a release.
 
-**Today** — members, stores, companies, installers, operators and client sources have their
-screens (below). The API has no write endpoint for products, price lists, discount tiers, service
-items, extra types, incentive schemes or the lookup tables: `LookupsController` is read-only and
-`seed` is the only writer. RLS already limits these tables to Admin writes, so the screens add no
+**Today** — members, stores, companies, installers, operators, client sources, product types,
+service items, extra types and price lists (with their discount ladder) have their screens (below).
+The API has no write endpoint for products, incentive schemes or the lookup tables:
+`LookupsController` is read-only and `seed` and the CSV import are the only writers. RLS already limits these tables to Admin writes, so the screens add no
 new policy shape.
 
 **Screens** (all `AdminOnly`, all on the §8 data table)
@@ -759,7 +760,13 @@ new policy shape.
   statuses, VAT options, day slots, departments). They are shared by every company and the SPA
   translates them by code, so this is a platform administrator's screen.
 - [ ] Crews board: drag installers between crews (today: the crew number in the installer form).
-- [ ] Products, price lists and tiers, service items, extra types; price history.
+- [x] Product types, service items, extra types, price lists and their discount ladder. *Done:
+  Settings → Company → Catalogue, on `/api/admin/{product-types,service-items,extra-types,price-lists}`
+  (`AdminOnly`, migration `CatalogueAdmin`: `active` on service items, one index per list). Service
+  items and extra types are retired, not deleted, once a quote or repair names them; a coded service
+  item the pricing reads keeps its code and stays active; an extra type's code is fixed once added;
+  product types and price lists are deleted only when nothing names them.*
+- [ ] Products (every field, photo, active flag) on the same screens; price history.
 - [ ] Incentive schemes editor.
 - [ ] Price-list import / export; reprice policy.
 

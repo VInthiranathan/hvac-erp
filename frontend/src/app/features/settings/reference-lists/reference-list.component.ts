@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -8,8 +8,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoModule } from '@jsverse/transloco';
-import { ReferenceEntry } from '../../../core/models/lookup.model';
 import {
+  ListEntry,
   ReferenceListKind,
   ReferenceListsService,
 } from '../../../core/services/reference-lists.service';
@@ -26,12 +26,14 @@ import {
 import { REFERENCE_LISTS } from './reference-lists';
 
 /**
- * One of the company's reference lists (installers, operators, client sources; the route's
- * `data.list`), for its Admin: add, edit, retire and — while nothing names it — delete an entry.
+ * One of the company's lists (the route's `data.list`): a reference list (installers, operators,
+ * client sources) or part of the catalogue (product types, service items, extra types, price lists),
+ * for its Admin: add, edit, retire where the list allows, and — while nothing names it — delete.
  */
 @Component({
   selector: 'hvac-reference-list',
   imports: [
+    DecimalPipe,
     NgTemplateOutlet,
     DataTableComponent,
     DataTableCellDirective,
@@ -58,7 +60,7 @@ export class ReferenceListComponent {
     filters: { active: 'bool' },
   });
   protected readonly entries = injectPagedList(this.query.request, (request) =>
-    this.lists.list<ReferenceEntry>(this.config.kind, request),
+    this.lists.list<ListEntry>(this.config.kind, request),
   );
 
   protected setActive(active: boolean | null): void {
@@ -69,11 +71,11 @@ export class ReferenceListComponent {
     this.open(undefined);
   }
 
-  protected openEdit(entry: ReferenceEntry): void {
+  protected openEdit(entry: ListEntry): void {
     this.open(entry);
   }
 
-  private open(entry: ReferenceEntry | undefined): void {
+  private open(entry: ListEntry | undefined): void {
     this.dialog
       .open<ReferenceEntryDialogComponent, ReferenceEntryDialogData, ReferenceEntryDialogResult>(
         ReferenceEntryDialogComponent,
