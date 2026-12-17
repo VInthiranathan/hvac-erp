@@ -593,6 +593,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_extra_types_tenant_id_code");
 
+                    b.HasIndex("TenantId", "SortOrder", "Label", "Id")
+                        .HasDatabaseName("ix_extra_types_tenant_id_sort_order_label_id");
+
                     b.ToTable("extra_types", (string)null);
                 });
 
@@ -1257,6 +1260,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_product_price_lists");
 
+                    b.HasIndex("TenantId", "Description", "Id")
+                        .HasDatabaseName("ix_product_price_lists_tenant_id_description_id");
+
                     b.ToTable("product_price_lists", (string)null);
                 });
 
@@ -1285,6 +1291,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_product_types");
+
+                    b.HasIndex("TenantId", "Name", "Id")
+                        .HasDatabaseName("ix_product_types_tenant_id_name_id");
 
                     b.ToTable("product_types", (string)null);
                 });
@@ -2177,6 +2186,10 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
                     b.Property<string>("Code")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -2213,6 +2226,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique()
                         .HasDatabaseName("ix_service_items_tenant_id_code");
+
+                    b.HasIndex("TenantId", "Name", "Id")
+                        .HasDatabaseName("ix_service_items_tenant_id_name_id");
 
                     b.ToTable("service_items", (string)null);
                 });

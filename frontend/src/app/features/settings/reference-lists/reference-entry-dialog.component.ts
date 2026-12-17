@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
+  AbstractControl,
+  FormArray,
   FormControl,
   FormGroup,
   ReactiveFormsModule,
@@ -9,28 +12,43 @@ import {
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { Observable } from 'rxjs';
-import { ReferenceEntry } from '../../../core/models/lookup.model';
-import { ReferenceListsService } from '../../../core/services/reference-lists.service';
+import { Observable, of } from 'rxjs';
+import { LookupsService } from '../../../core/services/lookups.service';
+import { ListEntry, ReferenceListsService } from '../../../core/services/reference-lists.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { apiErrorMessage } from '../../../core/utils/api-error';
-import { ReferenceField, ReferenceListConfig, referenceBody } from './reference-lists';
+import {
+  MAX_DISCOUNT_TIERS,
+  ReferenceField,
+  ReferenceListConfig,
+  referenceBody,
+} from './reference-lists';
 
 export interface ReferenceEntryDialogData {
   config: ReferenceListConfig;
   /** The entry to edit; absent to add one. */
-  entry?: ReferenceEntry;
+  entry?: ListEntry;
 }
 
 export type ReferenceEntryDialogResult = 'saved' | 'deleted';
 
+/** One choice of a select field. */
+interface Option {
+  id: number;
+  name: string;
+}
+
 /**
- * Adds or edits one entry of a reference list, retires it (Active off) or deletes it. The API refuses
- * to delete an entry a record names (409, with the reason, shown as is): it is retired instead.
+ * Adds or edits one entry of a list, retires it (Active off, where the list retires entries) or
+ * deletes it. The API refuses to delete an entry a record names (409, with the reason, shown as is).
+ * An entry the config marks `locked` (a service item the pricing reads) keeps its Active flag and
+ * offers no Delete.
  */
 @Component({
   selector: 'hvac-reference-entry-dialog',
@@ -39,8 +57,10 @@ export type ReferenceEntryDialogResult = 'saved' | 'deleted';
     MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     MatSlideToggleModule,
     TranslocoModule,
   ],
@@ -53,6 +73,7 @@ export class ReferenceEntryDialogComponent {
     MatDialogRef<ReferenceEntryDialogComponent, ReferenceEntryDialogResult>,
   );
   private readonly lists = inject(ReferenceListsService);
+  private readonly lookups = inject(LookupsService);
   private readonly snackbar = inject(SnackbarService);
   private readonly transloco = inject(TranslocoService);
   protected readonly data = inject<ReferenceEntryDialogData>(MAT_DIALOG_DATA);
@@ -60,22 +81,68 @@ export class ReferenceEntryDialogComponent {
   protected readonly config = this.data.config;
   protected readonly texts = `referenceLists.${this.config.kind}`;
   protected readonly isEdit = !!this.data.entry;
+  protected readonly maxTiers = MAX_DISCOUNT_TIERS;
+  /** Why the entry can be neither retired nor deleted (a key under `referenceLists`), if so. */
+  protected readonly locked = this.data.entry
+    ? (this.config.locked?.(this.data.entry) ?? null)
+    : null;
   protected readonly busy = signal(false);
-  protected readonly form = new FormGroup<Record<string, FormControl>>({
-    ...Object.fromEntries(
-      this.config.fields.map((field) => [field.key, this.control(field)] as const),
-    ),
-    active: new FormControl<boolean>(this.data.entry?.active ?? true, { nonNullable: true }),
-  });
+  /** The product types, loaded only when a field picks one. */
+  protected readonly productTypes = toSignal<Option[], Option[]>(
+    this.config.fields.some((f) => f.options === 'productTypes')
+      ? this.lookups.getProductTypes()
+      : of([]),
+    { initialValue: [] },
+  );
+  protected readonly form = new FormGroup<Record<string, AbstractControl>>(
+    Object.fromEntries([
+      ...this.config.fields.map((field) => [field.key, this.control(field)] as const),
+      ...(this.config.retire
+        ? [
+            [
+              'active',
+              new FormControl<boolean>(
+                { value: this.data.entry?.active ?? true, disabled: !!this.locked },
+                { nonNullable: true },
+              ),
+            ] as const,
+          ]
+        : []),
+    ]),
+  );
+
+  protected options(field: ReferenceField): Option[] {
+    return field.options === 'productTypes' ? this.productTypes() : [];
+  }
+
+  protected tiers(key: string): FormArray<FormControl<number | null>> {
+    return this.form.controls[key] as FormArray<FormControl<number | null>>;
+  }
+
+  protected addStep(key: string): void {
+    const steps = this.tiers(key);
+    if (steps.length < this.maxTiers) {
+      steps.push(
+        this.step(
+          this.config.fields.find((f) => f.key === key)!,
+          null,
+        ),
+      );
+    }
+  }
+
+  protected removeStep(key: string, index: number): void {
+    this.tiers(key).removeAt(index);
+  }
 
   protected submit(): void {
     if (this.form.invalid || this.busy()) {
       this.form.markAllAsTouched();
       return;
     }
-    const body = referenceBody(this.config.fields, this.form.getRawValue());
+    const body = referenceBody(this.config, this.form.getRawValue());
     const { kind } = this.config;
-    const save$: Observable<ReferenceEntry> = this.isEdit
+    const save$: Observable<ListEntry> = this.isEdit
       ? this.lists.update(kind, this.data.entry!.id, body)
       : this.lists.create(kind, body);
     this.run(save$, this.isEdit ? 'updated' : 'created', 'saved');
@@ -113,15 +180,36 @@ export class ReferenceEntryDialogComponent {
     });
   }
 
-  private control(field: ReferenceField): FormControl {
-    const value = (this.data.entry as unknown as Record<string, unknown> | undefined)?.[field.key];
+  private control(field: ReferenceField): AbstractControl {
+    const saved = (this.data.entry as unknown as Record<string, unknown> | undefined)?.[field.key];
+    if (field.type === 'tiers') {
+      const steps = (saved as number[] | undefined) ?? [];
+      return new FormArray(steps.map((value) => this.step(field, value)));
+    }
+    const value = this.isEdit ? saved : field.initial;
+    if (field.type === 'bool') {
+      return new FormControl<boolean>(value === true, { nonNullable: true });
+    }
     const validators: ValidatorFn[] = [];
     if (field.required) validators.push(Validators.required);
     if (field.maxLength) validators.push(Validators.maxLength(field.maxLength));
+    if (field.pattern) validators.push(Validators.pattern(field.pattern));
     if (field.type === 'email') validators.push(Validators.email);
     if (field.type === 'int') validators.push(Validators.pattern(/^\d+$/));
     if (field.min !== undefined) validators.push(Validators.min(field.min));
     if (field.max !== undefined) validators.push(Validators.max(field.max));
-    return new FormControl(value ?? (field.type === 'int' ? null : ''), validators);
+    const numeric = field.type === 'int' || field.type === 'decimal' || field.type === 'select';
+    return new FormControl(
+      { value: value ?? (numeric ? null : ''), disabled: this.isEdit && !!field.fixedOnEdit },
+      validators,
+    );
+  }
+
+  /** One rung of a discount ladder. */
+  private step(field: ReferenceField, value: number | null): FormControl<number | null> {
+    const validators: ValidatorFn[] = [Validators.required];
+    if (field.min !== undefined) validators.push(Validators.min(field.min));
+    if (field.max !== undefined) validators.push(Validators.max(field.max));
+    return new FormControl<number | null>(value, validators);
   }
 }

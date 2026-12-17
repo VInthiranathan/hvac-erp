@@ -22,17 +22,23 @@
     [list]="entries"
     (rowClick)="openEdit($event)"
   >
-    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'admin.status' | transloco }}</mat-label>
-      <mat-select
-        [value]="query.state().filters.active ?? null"
-        (selectionChange)="setActive($event.value)"
-      >
-        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
-        <mat-option [value]="true">{{ 'admin.active' | transloco }}</mat-option>
-        <mat-option [value]="false">{{ 'referenceLists.retired' | transloco }}</mat-option>
-      </mat-select>
-    </mat-form-field>
+    @if (config.retire) {
+      <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'admin.status' | transloco }}</mat-label>
+        <mat-select
+          [value]="query.state().filters.active ?? null"
+          (selectionChange)="setActive($event.value)"
+        >
+          <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+          <mat-option [value]="true">{{ 'admin.active' | transloco }}</mat-option>
+          <mat-option [value]="false">{{ 'referenceLists.retired' | transloco }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    }
+
+    @for (key of config.amounts ?? []; track key) {
+      <ng-template [hvacCell]="key" let-entry>{{ entry[key] | number: '1.2-2' }} €</ng-template>
+    }
 
     <ng-template hvacCell="active" let-entry>
       <ng-container *ngTemplateOutlet="status; context: { $implicit: entry }" />

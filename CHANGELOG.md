@@ -24,6 +24,15 @@ same pull request as the change.
   `/client-sources`). An entry a record names cannot be deleted, only retired (`active` false), and the
   pickers stop offering it. Needs migration `ReferenceListsActive` (adds `active`, default true, and one
   index per list); the previous release keeps working on the migrated schema.
+- **Catalogue screens**: a company's Admin edits its product types, service items, extra types and price
+  lists, with the discount ladder, under Settings → Company → Catalogue (`/api/admin/product-types`,
+  `/service-items`, `/extra-types`, `/price-lists`). Service items and extra types a quote or repair names
+  are retired, not deleted; coded service items the pricing reads keep their code and stay active. The
+  lookups now return retired service items and extra types (`active` false), and the quote and repair
+  forms offer them only where already used (the API refuses one newly put on a quote or repair, 400).
+  Needs migration `CatalogueAdmin` (adds `active` to
+  `service_items`, default true, and one index per list); the previous release keeps working on the
+  migrated schema.
 - **Client data export**: for a data-access request, an Admin exports everything held about a client
   (registry entry, quotes, ERP orders, repairs, installations, F-Gas records) as one JSON file from the
   client dialog (`GET /api/clients/{id}/export`). Each export is logged in the audit log as *Exported*.

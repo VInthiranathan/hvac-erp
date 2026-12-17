@@ -268,7 +268,8 @@
       "erp": "Main ERP",
       "stores": "Stores",
       "history": "History",
-      "lists": "Reference lists"
+      "lists": "Reference lists",
+      "catalogue": "Catalogue"
     },
     "sections": {
       "deploymentLook": {
@@ -318,6 +319,22 @@
       "clientSources": {
         "title": "Client sources",
         "hint": "How clients heard of the company."
+      },
+      "productTypes": {
+        "title": "Product types",
+        "hint": "How products and service items are classified."
+      },
+      "serviceItems": {
+        "title": "Service items",
+        "hint": "Labour and materials priced on quotes and repairs."
+      },
+      "extraTypes": {
+        "title": "Extra types",
+        "hint": "The extra works a quote can add, with their default prices."
+      },
+      "priceLists": {
+        "title": "Price lists",
+        "hint": "VAT, markup, fees and the discount ladder products are sold on."
       }
     },
     "stores": {
@@ -698,6 +715,13 @@
     "updated": "Saved.",
     "deleted": "Deleted.",
     "deletePrompt": "Delete \"{{name}}\"? Only an entry no record names can be deleted; otherwise retire it.",
+    "engineRow": "The quote pricing reads this item by its code, so it stays active and cannot be deleted. Its name and price can change.",
+    "none": "None",
+    "step": "Step {{n}}",
+    "addStep": "Add step",
+    "removeStep": "Remove step",
+    "tiersHint": "Applied in order, each on what the previous ones leave: 10% then 5% takes 14.5% off.",
+    "fixedHint": "Fixed once the entry is added.",
     "fields": {
       "name": "Name",
       "crew": "Crew",
@@ -706,7 +730,24 @@
       "email": "E-mail",
       "code": "Code",
       "extension": "Extension",
-      "description": "Description"
+      "description": "Description",
+      "label": "Label",
+      "price": "Price",
+      "productTypeId": "Product type",
+      "sortOrder": "Order",
+      "defaultPrice": "Default price",
+      "quantityBased": "Priced per quantity",
+      "excludedFromVat": "Excluded from VAT",
+      "vat": "VAT",
+      "markup": "Markup",
+      "initialDiscount": "Initial discount",
+      "transportFee": "Transport fee",
+      "wasteDisposalFee": "Waste disposal fee",
+      "depositFee": "Deposit fee",
+      "coversExternalCode": "Covers products with an external code",
+      "discountTiers": "Discount ladder",
+      "serviceItemCount": "Service items",
+      "productCount": "Products"
     },
     "installers": {
       "subtitle": "The people who install and repair. Installers with the same crew number work as one crew on the calendar.",
@@ -728,6 +769,34 @@
       "newTitle": "New client source",
       "editTitle": "Edit client source",
       "empty": "No client sources yet."
+    },
+    "productTypes": {
+      "subtitle": "The classification products and service items share. A type in use cannot be deleted.",
+      "new": "New product type",
+      "newTitle": "New product type",
+      "editTitle": "Edit product type",
+      "empty": "No product types yet."
+    },
+    "serviceItems": {
+      "subtitle": "Labour and materials added to quotes and repairs at their list price. Items with a code are read by the quote pricing.",
+      "new": "New service item",
+      "newTitle": "New service item",
+      "editTitle": "Edit service item",
+      "empty": "No service items yet."
+    },
+    "extraTypes": {
+      "subtitle": "The extra works offered on every quote, in this order, with the price a quote starts from.",
+      "new": "New extra type",
+      "newTitle": "New extra type",
+      "editTitle": "Edit extra type",
+      "empty": "No extra types yet."
+    },
+    "priceLists": {
+      "subtitle": "Each product is sold on one price list: its VAT, markup, fees and discount ladder. A list in use cannot be deleted.",
+      "new": "New price list",
+      "newTitle": "New price list",
+      "editTitle": "Edit price list",
+      "empty": "No price lists yet."
     }
   },
   "clients": {

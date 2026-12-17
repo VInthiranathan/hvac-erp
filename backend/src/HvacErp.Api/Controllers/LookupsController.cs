@@ -31,12 +31,12 @@ public class LookupsController(ILookupService lookups) : ControllerBase
     public async Task<ActionResult<List<ProductTypeDto>>> GetProductTypes(CancellationToken cancellationToken) =>
         Ok(await lookups.GetProductTypesAsync(cancellationToken));
 
-    /// <summary>Labour / consumables price list.</summary>
+    /// <summary>Labour / consumables price list, retired items included (<c>active</c> false).</summary>
     [HttpGet("service-items")]
     public async Task<ActionResult<List<ServiceItemDto>>> GetServiceItems(CancellationToken cancellationToken) =>
         Ok(await lookups.GetServiceItemsAsync(cancellationToken));
 
-    /// <summary>Extra-work line types a quote can include, with default prices.</summary>
+    /// <summary>Extra-work line types a quote can include, with default prices; retired ones included (<c>active</c> false).</summary>
     [HttpGet("extra-types")]
     public async Task<ActionResult<List<ExtraTypeDto>>> GetExtraTypes(CancellationToken cancellationToken) =>
         Ok(await lookups.GetExtraTypesAsync(cancellationToken));

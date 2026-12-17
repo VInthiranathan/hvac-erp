@@ -119,6 +119,10 @@ public class QuoteService(
         context.QuoteExtras.RemoveRange(quote.Extras);
         // Customer acceptances are not part of the edit form: they survive a save.
         var previousIncentives = quote.Incentives.ToDictionary(i => i.IncentiveSchemeId);
+        // A retired service item or extra the quote already has may stay on it.
+        var previous = new QuoteLines(
+            quote.ServiceItems.Select(s => s.ServiceItemId).ToList(),
+            quote.Extras.Select(e => e.ExtraTypeId).ToList());
         context.QuoteIncentives.RemoveRange(quote.Incentives);
         quote.Products.Clear();
         quote.DuctedUnits.Clear();
@@ -126,7 +130,7 @@ public class QuoteService(
         quote.Extras.Clear();
         quote.Incentives.Clear();
 
-        await ApplyRequestAsync(quote, request, cancellationToken, previousIncentives);
+        await ApplyRequestAsync(quote, request, cancellationToken, previousIncentives, previous);
         await pricing.PriceAsync(quote, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
@@ -265,12 +269,17 @@ public class QuoteService(
         Quote quote,
         UpsertQuoteRequest request,
         CancellationToken cancellationToken,
-        IReadOnlyDictionary<int, QuoteIncentive>? previousIncentives = null)
+        IReadOnlyDictionary<int, QuoteIncentive>? previousIncentives = null,
+        QuoteLines? previousLines = null)
     {
         previousIncentives ??= new Dictionary<int, QuoteIncentive>();
         var schemes = await LoadRequestedSchemesAsync(request, previousIncentives, cancellationToken);
 
         await context.EnsureOfferedOperatorAsync(request.OperatorId, quote.OperatorId, cancellationToken);
+        await context.EnsureOfferedServiceItemsAsync(
+            request.ServiceItems.Select(s => s.ServiceItemId), previousLines?.ServiceItemIds ?? [], cancellationToken);
+        await context.EnsureOfferedExtraTypesAsync(
+            request.Extras.Select(e => e.ExtraTypeId), previousLines?.ExtraTypeIds ?? [], cancellationToken);
         quote.OperatorId = request.OperatorId;
         quote.ParentQuoteId = request.ParentQuoteId;
         quote.Department = request.Department;
@@ -427,4 +436,7 @@ public class QuoteService(
 
         return schemes;
     }
+
+    /// <summary>The service items and extra types a quote held before an edit.</summary>
+    private sealed record QuoteLines(IReadOnlyCollection<int> ServiceItemIds, IReadOnlyCollection<int> ExtraTypeIds);
 }

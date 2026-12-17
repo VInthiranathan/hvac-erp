@@ -4,7 +4,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { Operator } from '../../../core/models/lookup.model';
+import { ExtraType, Operator, ServiceItem } from '../../../core/models/lookup.model';
+import { PriceListAdmin } from '../../../core/models/catalogue.model';
+import { LookupsService } from '../../../core/services/lookups.service';
 import { ReferenceListsService } from '../../../core/services/reference-lists.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import {
@@ -14,6 +16,36 @@ import {
 import { REFERENCE_LISTS } from './reference-lists';
 
 const operator: Operator = { id: 5, code: 'OP1', name: 'Anna', extension: 12, active: true };
+const engineRow: ServiceItem = {
+  id: 7,
+  code: 'BASE_SYSTEM_1',
+  name: 'Single split',
+  price: 400,
+  active: true,
+};
+const wiring: ExtraType = {
+  id: 3,
+  code: 'WIRING',
+  label: 'Wiring',
+  defaultPrice: 20,
+  quantityBased: true,
+  excludedFromVat: false,
+  sortOrder: 1,
+  active: true,
+};
+const retail: PriceListAdmin = {
+  id: 4,
+  description: 'Retail',
+  vat: 22,
+  markup: 30,
+  initialDiscount: 0,
+  transportFee: 0,
+  wasteDisposalFee: 0,
+  depositFee: 0,
+  coversExternalCode: false,
+  discountTiers: [10, 5],
+  products: 2,
+};
 
 describe('ReferenceEntryDialogComponent', () => {
   let lists: {
@@ -45,13 +77,20 @@ describe('ReferenceEntryDialogComponent', () => {
         { provide: MatDialogRef, useValue: { close } },
         { provide: ReferenceListsService, useValue: lists },
         { provide: SnackbarService, useValue: snackbar },
+        {
+          provide: LookupsService,
+          useValue: { getProductTypes: () => of([{ id: 1, name: 'Split' }]) },
+        },
       ],
     });
     // The logic under test is form state and the request it sends, not the template.
     return TestBed.createComponent(ReferenceEntryDialogComponent).componentInstance as unknown as {
       form: ReferenceEntryDialogComponent['form'];
+      locked: string | null;
       submit(): void;
       remove(): void;
+      addStep(key: string): void;
+      removeStep(key: string, index: number): void;
     };
   }
 
@@ -116,5 +155,70 @@ describe('ReferenceEntryDialogComponent', () => {
     expect(lists.delete).toHaveBeenCalledWith('operators', 5);
     expect(snackbar.error).toHaveBeenCalledWith(expect.stringContaining('named on 2 record(s)'));
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('edits a price list ladder step by step, up to ten steps', () => {
+    const dialog = setup({ config: REFERENCE_LISTS.priceLists, entry: retail });
+    expect('active' in dialog.form.controls).toBe(false);
+    dialog.removeStep('discountTiers', 0);
+    dialog.addStep('discountTiers');
+    dialog.form.controls['discountTiers'].setValue([5, 2.5]);
+
+    dialog.submit();
+
+    expect(lists.update).toHaveBeenCalledWith(
+      'priceLists',
+      4,
+      expect.objectContaining({ vat: 22, markup: 30, discountTiers: [5, 2.5] }),
+    );
+    for (let i = 0; i < 12; i++) dialog.addStep('discountTiers');
+    expect(dialog.form.controls['discountTiers'].value).toHaveLength(10);
+  });
+
+  it('refuses a percentage above 100 on the ladder', () => {
+    const dialog = setup({ config: REFERENCE_LISTS.priceLists, entry: retail });
+    dialog.form.controls['discountTiers'].setValue([120, 5]);
+
+    dialog.submit();
+
+    expect(lists.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps a service item the pricing reads active, and offers no delete', () => {
+    const dialog = setup({ config: REFERENCE_LISTS.serviceItems, entry: engineRow });
+    expect(dialog.locked).toBe('engineRow');
+    expect(dialog.form.controls['active'].disabled).toBe(true);
+    dialog.form.patchValue({ price: 450 });
+
+    dialog.submit();
+
+    expect(lists.update).toHaveBeenCalledWith(
+      'serviceItems',
+      7,
+      expect.objectContaining({ price: 450, active: true }),
+    );
+  });
+
+  it('keeps an extra type code as it was added', () => {
+    const dialog = setup({ config: REFERENCE_LISTS.extraTypes, entry: wiring });
+    expect(dialog.form.controls['code'].disabled).toBe(true);
+
+    dialog.submit();
+
+    expect(lists.update).toHaveBeenCalledWith(
+      'extraTypes',
+      3,
+      expect.objectContaining({ code: 'WIRING', quantityBased: true, excludedFromVat: false }),
+    );
+  });
+
+  it('refuses a code with spaces or punctuation', () => {
+    const dialog = setup({ config: REFERENCE_LISTS.extraTypes });
+    dialog.form.patchValue({ code: 'two words', label: 'Two' });
+
+    dialog.submit();
+
+    expect(dialog.form.controls['code'].invalid).toBe(true);
+    expect(lists.create).not.toHaveBeenCalled();
   });
 });

@@ -322,7 +322,7 @@
                     <mat-form-field appearance="outline" class="grow">
                       <mat-label>{{ 'quotes.serviceItem' | transloco }}</mat-label>
                       <mat-select formControlName="serviceItemId">
-                        @for (s of serviceItemsList(); track s.id) {
+                        @for (s of serviceItemsList() | selectable: control.value.serviceItemId; track s.id) {
                           <mat-option [value]="s.id">{{ s.name }} ({{ s.price | number: '1.2-2' }} €)</mat-option>
                         }
                       </mat-select>

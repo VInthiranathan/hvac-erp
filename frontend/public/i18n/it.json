@@ -268,7 +268,8 @@
       "erp": "ERP principale",
       "stores": "Negozi",
       "history": "Storico",
-      "lists": "Elenchi"
+      "lists": "Elenchi",
+      "catalogue": "Catalogo"
     },
     "sections": {
       "deploymentLook": {
@@ -318,6 +319,22 @@
       "clientSources": {
         "title": "Provenienze clienti",
         "hint": "Come i clienti hanno conosciuto l'azienda."
+      },
+      "productTypes": {
+        "title": "Tipi prodotto",
+        "hint": "Come sono classificati prodotti e voci di servizio."
+      },
+      "serviceItems": {
+        "title": "Voci di servizio",
+        "hint": "Manodopera e materiali a prezzo su preventivi e riparazioni."
+      },
+      "extraTypes": {
+        "title": "Tipi di extra",
+        "hint": "I lavori extra che un preventivo può aggiungere, con il prezzo predefinito."
+      },
+      "priceLists": {
+        "title": "Listini",
+        "hint": "IVA, ricarico, spese e scala sconti con cui si vendono i prodotti."
       }
     },
     "stores": {
@@ -698,6 +715,13 @@
     "updated": "Salvato.",
     "deleted": "Eliminato.",
     "deletePrompt": "Eliminare \"{{name}}\"? Si può eliminare solo una voce che nessun record indica; altrimenti dismettila.",
+    "engineRow": "Il calcolo dei preventivi legge questa voce dal suo codice: resta attiva e non si può eliminare. Nome e prezzo si possono cambiare.",
+    "none": "Nessuno",
+    "step": "Sconto {{n}}",
+    "addStep": "Aggiungi sconto",
+    "removeStep": "Rimuovi sconto",
+    "tiersHint": "Applicati in ordine, ciascuno su quanto lasciano i precedenti: 10% e poi 5% tolgono il 14,5%.",
+    "fixedHint": "Fisso dopo l’inserimento.",
     "fields": {
       "name": "Nome",
       "crew": "Squadra",
@@ -706,7 +730,24 @@
       "email": "E-mail",
       "code": "Codice",
       "extension": "Interno",
-      "description": "Descrizione"
+      "description": "Descrizione",
+      "label": "Etichetta",
+      "price": "Prezzo",
+      "productTypeId": "Tipo prodotto",
+      "sortOrder": "Ordine",
+      "defaultPrice": "Prezzo predefinito",
+      "quantityBased": "Prezzo a quantità",
+      "excludedFromVat": "Esente IVA",
+      "vat": "IVA",
+      "markup": "Ricarico",
+      "initialDiscount": "Sconto iniziale",
+      "transportFee": "Spese di trasporto",
+      "wasteDisposalFee": "Smaltimento",
+      "depositFee": "Deposito",
+      "coversExternalCode": "Copre i prodotti con codice esterno",
+      "discountTiers": "Scala sconti",
+      "serviceItemCount": "Voci di servizio",
+      "productCount": "Prodotti"
     },
     "installers": {
       "subtitle": "Le persone che installano e riparano. Gli installatori con lo stesso numero di squadra lavorano come una squadra nel calendario.",
@@ -728,6 +769,34 @@
       "newTitle": "Nuova provenienza cliente",
       "editTitle": "Modifica provenienza cliente",
       "empty": "Nessuna provenienza."
+    },
+    "productTypes": {
+      "subtitle": "La classificazione comune a prodotti e voci di servizio. Un tipo in uso non si può eliminare.",
+      "new": "Nuovo tipo prodotto",
+      "newTitle": "Nuovo tipo prodotto",
+      "editTitle": "Modifica tipo prodotto",
+      "empty": "Nessun tipo prodotto."
+    },
+    "serviceItems": {
+      "subtitle": "Manodopera e materiali aggiunti a preventivi e riparazioni al prezzo di listino. Le voci con un codice sono lette dal calcolo dei preventivi.",
+      "new": "Nuova voce di servizio",
+      "newTitle": "Nuova voce di servizio",
+      "editTitle": "Modifica voce di servizio",
+      "empty": "Nessuna voce di servizio."
+    },
+    "extraTypes": {
+      "subtitle": "I lavori extra proposti su ogni preventivo, in quest’ordine, con il prezzo da cui parte il preventivo.",
+      "new": "Nuovo tipo di extra",
+      "newTitle": "Nuovo tipo di extra",
+      "editTitle": "Modifica tipo di extra",
+      "empty": "Nessun tipo di extra."
+    },
+    "priceLists": {
+      "subtitle": "Ogni prodotto si vende su un listino: IVA, ricarico, spese e scala sconti. Un listino in uso non si può eliminare.",
+      "new": "Nuovo listino",
+      "newTitle": "Nuovo listino",
+      "editTitle": "Modifica listino",
+      "empty": "Nessun listino."
     }
   },
   "clients": {

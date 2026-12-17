@@ -9,8 +9,9 @@ using HvacErp.Infrastructure.Persistence;
 namespace HvacErp.Application.Tests.Services;
 
 /// <summary>
-/// The server side of the pickers' rule: a retired installer, operator or client source stays on the
-/// records that already name it, but a record cannot be newly given one — whoever calls the API.
+/// The server side of the pickers' rule: a retired installer, operator, client source, service item or
+/// extra type stays on the records that already name it, but a record cannot be newly given one —
+/// whoever calls the API.
 /// </summary>
 public class OfferedReferencesTests
 {
@@ -118,5 +119,68 @@ public class OfferedReferencesTests
             repairs.AddScheduleEntryAsync(repair.Id, new AddRepairScheduleEntryRequest(gone.Id, DateTime.UtcNow, null)));
         var visit = await repairs.AddScheduleEntryAsync(repair.Id, new AddRepairScheduleEntryRequest(null, DateTime.UtcNow, "Anyone"));
         Assert.Null(visit.InstallerId);
+    }
+
+    [Fact]
+    public async Task A_quote_keeps_a_retired_service_item_or_extra_but_cannot_be_given_one()
+    {
+        TestDb.SeedVatOptions(_db);
+        TestDb.SeedBaseInstallationItems(_db);
+        var product = TestDb.AddProduct(_db, TestDb.AddPriceList(_db), 1000m);
+        var client = TestDb.AddClient(_db);
+        var bracket = new ServiceItem { Name = "Wall bracket", Price = 40m };
+        var oldHose = new ServiceItem { Name = "Old hose", Price = 10m, Active = false };
+        var wiring = new ExtraType { Code = "WIRING", Label = "Wiring", DefaultPrice = 20m };
+        var ladder = new ExtraType { Code = "LADDER", Label = "Ladder", DefaultPrice = 250m, Active = false };
+        _db.ServiceItems.AddRange(bracket, oldHose);
+        _db.ExtraTypes.AddRange(wiring, ladder);
+        await _db.SaveChangesAsync();
+        var quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), _admin);
+
+        UpsertQuoteRequest Request(int serviceItemId, int extraTypeId) => new(
+            client.Id, null, null, QuoteDepartmentCodes.Store, true, VatCodes.Standard22, 0m, null, null, null,
+            [new QuoteProductInput(product.Id, ProductRole.ExternalUnit, 1)], [],
+            [new QuoteServiceItemInput(serviceItemId, 1)], [new QuoteExtraInput(extraTypeId, 1)]);
+
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.CreateAsync(Request(oldHose.Id, wiring.Id)));
+        Assert.Contains("Old hose", error.Message);
+        error = await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.CreateAsync(Request(bracket.Id, ladder.Id)));
+        Assert.Contains("Ladder", error.Message);
+        await Assert.ThrowsAsync<NotFoundException>(() => quotes.CreateAsync(Request(404, wiring.Id)));
+
+        var quote = await quotes.CreateAsync(Request(bracket.Id, wiring.Id));
+        _db.ServiceItems.Single(s => s.Id == bracket.Id).Active = false;
+        _db.ExtraTypes.Single(e => e.Id == wiring.Id).Active = false;
+        await _db.SaveChangesAsync();
+
+        var kept = await quotes.UpdateAsync(quote.Id, Request(bracket.Id, wiring.Id));
+        Assert.Equal(bracket.Id, Assert.Single(kept.ServiceItems).ServiceItemId);
+        Assert.Equal(wiring.Id, Assert.Single(kept.Extras).ExtraTypeId);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.UpdateAsync(quote.Id, Request(oldHose.Id, wiring.Id)));
+    }
+
+    [Fact]
+    public async Task A_repair_keeps_a_retired_service_item_but_cannot_be_given_one()
+    {
+        var client = TestDb.AddClient(_db);
+        var bracket = new ServiceItem { Name = "Wall bracket", Price = 40m };
+        var oldHose = new ServiceItem { Name = "Old hose", Price = 10m, Active = false };
+        _db.ServiceItems.AddRange(bracket, oldHose);
+        await _db.SaveChangesAsync();
+        var repairs = new RepairService(_db, _admin);
+
+        UpsertRepairRequest Request(params int[] serviceItemIds) => new(
+            client.Id, null, RepairType.Repair, null, "Noise", false, false, false, 1, 1, 0m, null,
+            [.. serviceItemIds.Select(id => new RepairServiceItemInput(id, 1))]);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => repairs.CreateAsync(Request(oldHose.Id)));
+
+        var repair = await repairs.CreateAsync(Request(bracket.Id));
+        _db.ServiceItems.Single(s => s.Id == bracket.Id).Active = false;
+        await _db.SaveChangesAsync();
+
+        var kept = await repairs.UpdateAsync(repair.Id, Request(bracket.Id));
+        Assert.Equal(bracket.Id, Assert.Single(kept.ServiceItems).ServiceItemId);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => repairs.UpdateAsync(repair.Id, Request(bracket.Id, oldHose.Id)));
     }
 }

@@ -138,4 +138,7 @@ public class ServiceItem : ITenantOwned
 
     public int? ProductTypeId { get; set; }
     public ProductType? ProductType { get; set; }
+
+    /// <summary>False once retired: kept on the quotes and repairs that name it, no longer offered.</summary>
+    public bool Active { get; set; } = true;
 }

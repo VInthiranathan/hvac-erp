@@ -60,6 +60,8 @@ public class ProductTypeConfiguration : IEntityTypeConfiguration<ProductType>
     public void Configure(EntityTypeBuilder<ProductType> builder)
     {
         builder.Property(t => t.Name).HasMaxLength(100).IsRequired();
+        // The admin list's default order.
+        builder.HasIndex(t => new { t.TenantId, t.Name, t.Id });
     }
 }
 
@@ -69,6 +71,8 @@ public class ProductPriceListConfiguration : IEntityTypeConfiguration<ProductPri
     public void Configure(EntityTypeBuilder<ProductPriceList> builder)
     {
         builder.Property(p => p.Description).HasMaxLength(200).IsRequired();
+        // The admin list's default order.
+        builder.HasIndex(p => new { p.TenantId, p.Description, p.Id });
 
         builder.HasMany(p => p.DiscountTiers)
             .WithOne(t => t.PriceList)
@@ -97,6 +101,8 @@ public class ExtraTypeConfiguration : IEntityTypeConfiguration<ExtraType>
         builder.Property(e => e.Code).HasMaxLength(50).IsRequired();
         builder.Property(e => e.Label).HasMaxLength(150).IsRequired();
         builder.Property(e => e.Description).HasMaxLength(500);
+        // The admin list's default order (the quote form's too).
+        builder.HasIndex(e => new { e.TenantId, e.SortOrder, e.Label, e.Id });
     }
 }
 
@@ -108,6 +114,8 @@ public class ServiceItemConfiguration : IEntityTypeConfiguration<ServiceItem>
         builder.Property(s => s.Name).HasMaxLength(150).IsRequired();
         builder.Property(s => s.Code).HasMaxLength(50);
         builder.HasIndex(s => new { s.TenantId, s.Code }).IsUnique();
+        // The admin list's default order.
+        builder.HasIndex(s => new { s.TenantId, s.Name, s.Id });
 
         builder.HasOne(s => s.ProductType)
             .WithMany()

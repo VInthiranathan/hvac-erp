@@ -89,10 +89,12 @@ public class RepairService(IAppDbContext context, ICurrentUser currentUser, IFil
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Repair), id);
 
+        // A retired service item the repair already has may stay on it.
+        var previous = repair.ServiceItems.Select(s => s.ServiceItemId).ToList();
         context.RepairServiceItems.RemoveRange(repair.ServiceItems);
         repair.ServiceItems.Clear();
 
-        await ApplyRequestAsync(repair, request, cancellationToken);
+        await ApplyRequestAsync(repair, request, cancellationToken, previous);
         await context.SaveChangesAsync(cancellationToken);
 
         var reloaded = await LoadDetailedAsync(id, cancellationToken);
@@ -163,8 +165,11 @@ public class RepairService(IAppDbContext context, ICurrentUser currentUser, IFil
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Repair), id);
 
-    private async Task ApplyRequestAsync(Repair repair, UpsertRepairRequest request, CancellationToken cancellationToken)
+    private async Task ApplyRequestAsync(
+        Repair repair, UpsertRepairRequest request, CancellationToken cancellationToken, IReadOnlyCollection<int>? previous = null)
     {
+        await context.EnsureOfferedServiceItemsAsync(
+            request.ServiceItems.Select(s => s.ServiceItemId), previous ?? [], cancellationToken);
         repair.QuoteId = request.QuoteId;
         repair.Type = request.Type;
         repair.Brand = request.Brand;
