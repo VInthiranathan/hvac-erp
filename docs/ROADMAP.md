@@ -49,7 +49,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
-| Proper README, quick start and docs | ❌ | §9 |
+| Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, CI dependency and secret scanning done; audit trail open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
@@ -516,8 +516,14 @@ in CI.
 **Steps**
 - [ ] Demo seed + `docker-compose.yml` quick start, verified from a clean clone.
 - [ ] README rewrite with features, concepts, deploy-your-own.
-- [ ] Screenshot script and images; badges; link check in CI.
-- [ ] `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`.
+- [ ] Screenshot script and images; badges.
+- [x] Link check in CI: *Markdown links* (`.github/scripts/check-links.mjs`, no dependencies) fails
+  on a relative link to a missing file or a `#anchor` with no matching heading; external links are
+  not fetched (they fail for reasons outside the repository).
+- [x] `CONTRIBUTING.md` (workflow, pointing at `CLAUDE.md` for the rules rather than copying them),
+  `SECURITY.md` (private reporting through GitHub, scope, the protection layers) and `CHANGELOG.md`
+  (by day, since `main` deploys continuously, with a *Deployment* line per day; a line under
+  *Unreleased* in every PR).
 
 ## 10. Further modules
 
