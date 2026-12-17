@@ -1,0 +1,21 @@
+// Layout, table and status-chip styling are shared — see `.hvac-page` / `.hvac-table` /
+// `.status-chip` in `src/styles.scss`.
+
+.audit-log__changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  max-width: 32rem;
+
+  li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.audit-log__more {
+  color: var(--mat-sys-on-surface-variant);
+}

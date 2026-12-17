@@ -147,6 +147,15 @@ see it, and another instance only catches up when the entries expire.
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a
   request, e.g. seeding). Status-event history tables are append-only.
+- **Who changed what goes to the audit trail** (`audit_entries`, written by `AppDbContext` in the
+  same transaction as the change). A record is audited only if its type is in `AuditedEntities`
+  (`Infrastructure/Persistence/Auditing/AuditPolicy.cs`): add every new table people configure or
+  that holds personal data, all changes for settings and reference data, `DeletesOnly` for business
+  records whose own history covers the rest. List a secret column in the policy's `Hidden` (it is
+  then recorded as changed, never its value); `jsonb` columns are recorded the same way on their
+  own. Audited tables are changed through `SaveChanges` only: an `ExecuteUpdate` / `ExecuteDelete`
+  or raw SQL on them bypasses the trail. Only a save made for a person (`ICurrentUser.Id`) writes
+  entries; seeding and workers write none.
 - **External calls go through ports and outboxes.** Anything sent to another system (ERP today)
   is written to an outbox table in the same transaction as the business change and sent by a worker
   with retries; the business flow never waits on the remote system. A row is claimed before it is
