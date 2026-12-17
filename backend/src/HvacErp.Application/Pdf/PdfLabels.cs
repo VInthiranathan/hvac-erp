@@ -8,6 +8,11 @@ namespace HvacErp.Application.Pdf;
 /// <see cref="PdfPageConfig.Language"/>. Section headings and body text are not here. They are
 /// template data the admin edits.
 /// </summary>
+/// <remarks>
+/// A language is data: add its label set below, register it in <see cref="ByLanguage"/> and give
+/// <see cref="PdfTemplateDefaults"/> its section text. <c>PdfLanguageTests</c> fails until every
+/// caption and every default heading English has is there too.
+/// </remarks>
 public sealed record PdfLabels
 {
     /// <summary>English, the product default.</summary>
@@ -16,8 +21,8 @@ public sealed record PdfLabels
     /// <summary>Italian.</summary>
     public const string Italian = "it";
 
-    /// <summary>Languages a template can be printed in.</summary>
-    public static readonly IReadOnlyList<string> Supported = [English, Italian];
+    /// <summary>Languages a template can be printed in, English first.</summary>
+    public static IReadOnlyList<string> Supported => SupportedLanguages;
 
     /// <summary>Number / currency formatting for amounts (both cultures print euros).</summary>
     public required CultureInfo Culture { get; init; }
@@ -82,7 +87,7 @@ public sealed record PdfLabels
 
     /// <summary>The label set for a template language; unknown or empty falls back to English.</summary>
     public static PdfLabels For(string? language) =>
-        string.Equals(language, Italian, StringComparison.OrdinalIgnoreCase) ? ItalianLabels : EnglishLabels;
+        language is not null && ByLanguage.TryGetValue(language, out var labels) ? labels : EnglishLabels;
 
     /// <summary>Formats an amount in this language's culture (always euros).</summary>
     public string Money(decimal value) => value.ToString("C2", Culture);
@@ -195,4 +200,13 @@ public sealed record PdfLabels
         ClientSignature = "Firma Cliente",
         TechnicianSignature = "Firma Tecnico",
     };
+
+    // After the label sets: static fields initialise in the order they are written.
+    private static readonly Dictionary<string, PdfLabels> ByLanguage = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [English] = EnglishLabels,
+        [Italian] = ItalianLabels,
+    };
+
+    private static readonly string[] SupportedLanguages = [English, .. ByLanguage.Keys.Where(k => k != English)];
 }

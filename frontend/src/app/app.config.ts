@@ -20,6 +20,7 @@ import { tenantInterceptor } from './core/interceptors/tenant.interceptor';
 import { ReportingErrorHandler } from './core/services/error-reporting';
 import { BrandingService } from './core/services/branding.service';
 import { environment } from '../environments/environment';
+import { UI_LANGUAGES } from './core/i18n/languages';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -33,7 +34,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => inject(BrandingService).loadForBootstrap()),
     provideTransloco({
       config: {
-        availableLangs: ['en', 'it'],
+        availableLangs: [...UI_LANGUAGES],
         // A deployment's language for users who have not picked one (HVAC_DEFAULT_LANGUAGE).
         defaultLang: environment.defaultLanguage,
         // Remove this option if your application doesn't support changing language in runtime.

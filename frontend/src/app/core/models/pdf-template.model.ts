@@ -1,3 +1,5 @@
+import type { PdfLanguage } from '../i18n/languages';
+
 /** Mirrors the backend `PdfDocumentType` enum (wire value is the name). */
 export type PdfDocumentType = 'Quote' | 'Repair' | 'Installation';
 
@@ -21,7 +23,7 @@ export interface PdfPageConfig {
   language: PdfLanguage;
 }
 
-export type PdfLanguage = 'en' | 'it';
+export type { PdfLanguage };
 
 export interface PdfHeaderConfig {
   showLogo: boolean;

@@ -78,7 +78,8 @@ public static class PdfTemplateDefaults
 
     private static List<PdfSection> Sections(PdfDocumentType documentType, string language)
     {
-        var titles = language == PdfLabels.Italian ? ItalianText(documentType) : EnglishText(documentType);
+        // Only supported languages reach here; one without its text set is a programming error.
+        var titles = TextByLanguage[language](documentType);
 
         return PdfTemplateCatalog.For(documentType)
             // custom.text is the "add your own" section — never in the built-in template.
@@ -96,6 +97,13 @@ public static class PdfTemplateDefaults
     }
 
     private sealed record SectionText(string? Title, string? Body = null);
+
+    /// <summary>Default section headings and body text per <see cref="PdfLabels.Supported"/> language.</summary>
+    private static readonly Dictionary<string, Func<PdfDocumentType, Dictionary<string, SectionText>>> TextByLanguage = new()
+    {
+        [PdfLabels.English] = EnglishText,
+        [PdfLabels.Italian] = ItalianText,
+    };
 
     private static Dictionary<string, SectionText> EnglishText(PdfDocumentType documentType) => documentType switch
     {

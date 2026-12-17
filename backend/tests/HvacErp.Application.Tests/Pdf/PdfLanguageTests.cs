@@ -44,6 +44,46 @@ public class PdfLanguageTests
         PdfTemplateValidator.Validate(type, italian);
     }
 
+    public static TheoryData<string> Languages => [.. PdfLabels.Supported];
+
+    [Fact]
+    public void English_is_the_first_supported_language()
+    {
+        Assert.Equal(PdfLabels.English, PdfLabels.Supported[0]);
+        Assert.Equal(PdfLabels.Supported.Count, PdfLabels.Supported.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Every_supported_language_has_every_caption(string language)
+    {
+        var labels = PdfLabels.For(language);
+        var captions = typeof(PdfLabels).GetProperties().Where(p => p.PropertyType == typeof(string)).ToList();
+
+        Assert.NotEmpty(captions);
+        Assert.All(captions, p => Assert.False(string.IsNullOrWhiteSpace((string?)p.GetValue(labels)), $"{language}: {p.Name} is empty"));
+        Assert.Contains("50", string.Format(labels.Culture, labels.TotalWithInvoiceDiscount, 50));
+        // A language that is listed must not fall back to English's captions.
+        Assert.True(language == PdfLabels.English || !ReferenceEquals(labels, PdfLabels.For(PdfLabels.English)), $"{language} falls back to English");
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Every_supported_language_has_the_default_headings_english_has(string language)
+    {
+        foreach (var type in Enum.GetValues<PdfDocumentType>())
+        {
+            static List<(string Type, bool Title, bool Body)> Shape(PdfTemplateDefinition d) =>
+                [.. d.Sections.Select(s => (s.Type, !string.IsNullOrWhiteSpace(s.TitleOverride), !string.IsNullOrWhiteSpace(s.Body)))];
+
+            var localized = PdfTemplateDefaults.Default(type, language);
+
+            Assert.Equal(language, localized.Page.Language);
+            Assert.Equal(Shape(PdfTemplateDefaults.Default(type)), Shape(localized));
+            PdfTemplateValidator.Validate(type, localized);
+        }
+    }
+
     [Fact]
     public void Validator_rejects_an_unsupported_language()
     {

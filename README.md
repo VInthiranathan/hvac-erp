@@ -161,7 +161,7 @@ Serves on `http://localhost:4200` using `frontend/src/environments/environment.d
 | `Edge:ForwardedHops` | env var (`Edge__ForwardedHops`) | Number of proxies in front of the API that append to `X-Forwarded-For` — `1` on Render. Set, the client address and scheme come from those headers (the last *n* hops only, so a client cannot spoof its address), anonymous requests are rate limited per address, and HSTS reaches `https` requests. `0` means clients connect directly. Unset, the headers are ignored, anonymous requests are not limited (they would all share the proxy's address) and a startup warning says so |
 | `Edge:RateLimit:Enabled`, `Edge:RateLimit:PerUserPerMinute`, `Edge:RateLimit:AnonymousPerIpPerMinute`, `Edge:Hsts` | env vars (`Edge__…`) | Optional. Requests per one-minute window: 600 per signed-in user (all their tabs and devices), 120 per address without a sign-in; past it the API answers 429 with `Retry-After`. `/health` is never limited. `Hsts` (default on) sends `Strict-Transport-Security` (180 days, no subdomains) outside Development |
 | `Redis:ConnectionString` | env var (`Redis__ConnectionString`) | Optional. Enables the SignalR Redis backplane + shared presence; required before scaling the API beyond one instance |
-| `HVAC_API_URL`, `HVAC_SUPABASE_URL`, `HVAC_SUPABASE_PUBLISHABLE_KEY`, `HVAC_SENTRY_DSN`, `HVAC_DEFAULT_LANGUAGE` | frontend host env vars (e.g. Vercel project settings) | The SPA's API base URL, Supabase project URL + publishable key, optional Sentry DSN and the UI language for users who have not picked one (`en` default, or `it`). `npm run build` runs `scripts/write-env.mjs`, which compiles them into `environment.ts`; on Vercel a missing one fails the build. Locally, fill in `environment.development.ts` (or run `node scripts/write-env.mjs --dev`) and keep real values out of commits |
+| `HVAC_API_URL`, `HVAC_SUPABASE_URL`, `HVAC_SUPABASE_PUBLISHABLE_KEY`, `HVAC_SENTRY_DSN`, `HVAC_DEFAULT_LANGUAGE` | frontend host env vars (e.g. Vercel project settings) | The SPA's API base URL, Supabase project URL + publishable key, optional Sentry DSN and the UI language for users who have not picked one (`en` default, or any language with a file in `public/i18n`, e.g. `it`). `npm run build` runs `scripts/write-env.mjs`, which compiles them into `environment.ts`; on Vercel a missing one fails the build. Locally, fill in `environment.development.ts` (or run `node scripts/write-env.mjs --dev`) and keep real values out of commits |
 
 .NET config keys use `:` locally (user-secrets/`appsettings.json`) and `__` (double underscore) as environment variables in deployment, e.g. `ConnectionStrings__Postgres`.
 
@@ -169,7 +169,10 @@ No secrets or deployment values are committed: `appsettings.Development.json` / 
 
 **Company identity is data**: the deployment's portal title, colour seeds, logo, favicon and login background are edited by a platform administrator at `/settings/deployment/look` (`portal_brandings`), each company's own at `/settings/company/look` (`tenant_brandings`), and the PDF header/footer lines in the template editor at `/settings/company/pdf-templates` (`pdf_templates`). A fresh database starts with neutral "HVAC ERP" defaults.
 
-**Language**: the product defaults are English: seed data, PDF templates and the UI. Italian is built in: set `HVAC_DEFAULT_LANGUAGE=it` for the UI, and pick *PDF language* per template in the editor (it switches the fixed captions such as table headers and totals; *Restore defaults* keeps the template's language). Seeded catalogue rows are ordinary data an admin can rename. The pricing engine finds its service items by `code` (`BASE_SYSTEM_1`…`BASE_SYSTEM_5`, `DUCTED_*`), never by name.
+**Language**: the product defaults are English: seed data, PDF templates and the UI. Italian is built in: set `HVAC_DEFAULT_LANGUAGE=it` for the UI, and pick *PDF language* per template in the editor (it switches the fixed captions such as table headers and totals; *Restore defaults* keeps the template's language). Adding a third language is data, no code: a
+`public/i18n/<code>.json` and its code in `UI_LANGUAGES` (`frontend/src/app/core/i18n/languages.ts`)
+for the UI; a label set in `PdfLabels` plus section text in `PdfTemplateDefaults` and the code in
+`PDF_LANGUAGES` for the PDFs. The checks above say what is still missing. Seeded catalogue rows are ordinary data an admin can rename. The pricing engine finds its service items by `code` (`BASE_SYSTEM_1`…`BASE_SYSTEM_5`, `DUCTED_*`), never by name.
 
 ## Deployment
 
@@ -216,11 +219,17 @@ cd backend && dotnet tool restore && dotnet tool run dotnet-ef migrations has-pe
 
 # Frontend unit tests (Vitest)
 cd frontend && npx ng test --watch=false
+
+# Translations: every key, placeholder and language name in every language file
+cd frontend && npm run check:i18n
 ```
 
 Guard-rail tests worth knowing about:
 - `AuthorizationMatrixTests` fails when a mutating endpoint ships without a role policy.
 - `XmlDocumentationCoverageTests` fails when a public type or method has no `<summary>`.
 - `RowLevelSecurityCoverageTests` fails when a table exists without RLS.
+- `npm run check:i18n` (CI) fails when a language file lacks a key `en.json` has, carries one it
+  does not, or changes a `{{ placeholder }}`; `PdfLanguageTests` fails when a PDF language lacks a
+  caption or a default heading English has.
 - `TenancyCoverageTests` fails when a tenant-owned table, or a reference between two of them, is missing from a migration's lists — and so from its tenant key, composite foreign key or policies.
 - `MultiTenancyPostgresTests` (with `POSTGRES_TEST_CONNECTION`) runs the row-level-security policies as the Data API would, as members of different tenants and stores, and checks the data move and rollback of the migration.
