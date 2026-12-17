@@ -125,6 +125,23 @@
           </p>
         }
 
+        @if (testResult(); as t) {
+          <div
+            class="erp-connection__test"
+            [class.erp-connection__test--failed]="!t.success"
+            role="status"
+          >
+            <mat-icon>{{ t.success ? 'check_circle' : 'error' }}</mat-icon>
+            <div>
+              <strong>{{ 'erpConnection.test.' + t.outcome | transloco }}</strong>
+              <span class="erp-connection__test-detail">
+                {{ t.message }} ·
+                {{ 'erpConnection.test.elapsed' | transloco: { ms: t.elapsedMs } }}
+              </span>
+            </div>
+          </div>
+        }
+
         <div class="erp-connection__actions">
           @if (s.configured) {
             <button
@@ -135,6 +152,21 @@
               [disabled]="saving()"
             >
               {{ 'erpConnection.delete' | transloco }}
+            </button>
+          }
+          @if (s.configured) {
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="test()"
+              [disabled]="testing() || saving() || form.dirty"
+              [title]="form.dirty ? ('erpConnection.test.saveFirst' | transloco) : ''"
+            >
+              @if (testing()) {
+                <mat-spinner diameter="20" />
+              } @else {
+                {{ 'erpConnection.test.button' | transloco }}
+              }
             </button>
           }
           <span class="erp-connection__spacer"></span>

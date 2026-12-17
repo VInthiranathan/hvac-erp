@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ErpConnection,
+  ErpConnectionTest,
   ErpExportList,
   ErpExportStatus,
   UpdateErpConnectionRequest,
@@ -36,6 +37,11 @@ export class ErpExportsService {
   /** Creates or edits the company's ERP connection (400 with a reason for a refused address or header). */
   updateConnection(request: UpdateErpConnectionRequest): Observable<ErpConnection> {
     return this.http.put<ErpConnection>(this.connectionUrl, request);
+  }
+
+  /** Tests the saved connection with a call that changes nothing in the ERP. Always answers 200. */
+  testConnection(): Observable<ErpConnectionTest> {
+    return this.http.post<ErpConnectionTest>(`${this.connectionUrl}/test`, null);
   }
 
   /** Deletes the company's ERP connection and its stored key; queued orders wait. */

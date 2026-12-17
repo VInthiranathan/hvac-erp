@@ -87,6 +87,20 @@ public class MockErpTests(MockErpApiFactory factory) : IClassFixture<MockErpApiF
     }
 
     /// <summary>A company connection to the mock ERP of the test server (relative to its base address).</summary>
+    [Fact]
+    public async Task The_http_connector_checks_a_connection_without_touching_orders()
+    {
+        var connector = Connector();
+
+        var ok = await connector.CheckConnectionAsync(Mock);
+        var wrongKey = await connector.CheckConnectionAsync(Mock with { ApiKey = "wrong" });
+        var wrongAddress = await connector.CheckConnectionAsync(Mock with { BaseUrl = "/mock-erp/api/orders" });
+
+        Assert.Equal((true, 200), (ok.Success, ok.StatusCode));
+        Assert.Equal((ErpConnectionOutcomes.KeyRefused, 401), (wrongKey.Outcome, wrongKey.StatusCode));
+        Assert.Equal((ErpConnectionOutcomes.NotFound, 404), (wrongAddress.Outcome, wrongAddress.StatusCode));
+    }
+
     private static readonly ErpConnectionSettings Mock = new(1, "Http", "/mock-erp/api", "X-Api-Key", MockErpApiFactory.Key);
 
     private HttpJsonErpConnector Connector() =>

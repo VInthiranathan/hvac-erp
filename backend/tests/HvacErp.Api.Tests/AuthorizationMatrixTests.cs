@@ -130,6 +130,7 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     [InlineData("GET", "/api/admin/erp-connection")]
     [InlineData("PUT", "/api/admin/erp-connection")]
     [InlineData("DELETE", "/api/admin/erp-connection")]
+    [InlineData("POST", "/api/admin/erp-connection/test")]
     public async Task The_company_its_stores_and_members_are_administered_by_the_tenants_admin_only(string method, string url)
     {
         foreach (var role in new[] { "Sales", "Warehouse" })

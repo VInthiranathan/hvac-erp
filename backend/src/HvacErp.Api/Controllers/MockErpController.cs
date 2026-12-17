@@ -22,6 +22,12 @@ public class MockErpController(MockErpService mock) : ControllerBase
 {
     private const string KeyHeader = "X-Api-Key";
 
+    /// <summary>The connection check of the <c>Http</c> contract: 200 when the key is right.</summary>
+    [HttpGet("api/ping")]
+    [AllowAnonymous]
+    public IActionResult Ping() =>
+        Denied(Request.Headers[KeyHeader]) ?? Ok(new { erp = "mock", ok = true });
+
     /// <summary>
     /// Receives an order: 201 with <c>{ orderNumber }</c>, 200 with the same number for an order
     /// already received (by external reference), 503 when failing on purpose.

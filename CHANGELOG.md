@@ -27,11 +27,16 @@ same pull request as the change.
 - **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
   the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
   `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
+- **Test connection** on the ERP connection screen: checks the saved connection with
+  `GET {address}/ping` (new in the `Http` contract; the mock ERP answers it) and says whether the ERP
+  answered, accepted the key, or could not be reached.
 
 ### Deployment
 - Apply migration `AuditTrail` (the pre-deploy `migrate` does it).
 - Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
   Supabase Auth → Multi-Factor (default); it needs no migration.
+- ERP integrations on the `Http` connector: add `GET {address}/ping` (2xx with the key) for *Test
+  connection*; orders and status reads work without it.
 
 ## 2026-12-17
 

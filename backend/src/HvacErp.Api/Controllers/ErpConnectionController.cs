@@ -29,6 +29,16 @@ public class ErpConnectionController(IErpConnectionService connections) : Contro
         UpdateErpConnectionRequest request, CancellationToken cancellationToken) =>
         Ok(await connections.UpdateAsync(request, cancellationToken));
 
+    /// <summary>
+    /// Tests the saved connection, switched on or not: the ERP is asked something that changes
+    /// nothing (<c>GET {address}/ping</c> for the <c>Http</c> connector). Always 200; <c>success</c>
+    /// and <c>outcome</c> say what was found (<c>ok</c>, <c>notConfigured</c>, <c>keyUnreadable</c>,
+    /// <c>unreachable</c>, <c>keyRefused</c>, <c>notFound</c>, <c>erpError</c>, <c>notSupported</c>).
+    /// </summary>
+    [HttpPost("test")]
+    public async Task<ActionResult<ErpConnectionTestDto>> Test(CancellationToken cancellationToken) =>
+        Ok(await connections.TestAsync(cancellationToken));
+
     /// <summary>Removes the connection and its key; queued orders wait until a connection is set again.</summary>
     [HttpDelete]
     public async Task<IActionResult> Delete(CancellationToken cancellationToken)

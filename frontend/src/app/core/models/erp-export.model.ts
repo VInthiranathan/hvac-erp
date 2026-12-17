@@ -89,3 +89,24 @@ export interface UpdateErpConnectionRequest {
   apiKey: string | null;
   removeApiKey: boolean;
 }
+
+/** One of the outcomes `POST /api/admin/erp-connection/test` reports. */
+export type ErpConnectionOutcome =
+  | 'ok'
+  | 'notConfigured'
+  | 'keyUnreadable'
+  | 'unreachable'
+  | 'keyRefused'
+  | 'notFound'
+  | 'erpError'
+  | 'notSupported';
+
+/** `POST /api/admin/erp-connection/test` — mirrors the API's ErpConnectionTestDto. */
+export interface ErpConnectionTest {
+  success: boolean;
+  outcome: ErpConnectionOutcome;
+  /** The API's own wording (English), shown as a detail line. */
+  message: string;
+  statusCode: number | null;
+  elapsedMs: number;
+}

@@ -589,7 +589,21 @@
     "deleted": "Connessione ERP eliminata",
     "saved": "Connessione ERP salvata",
     "saveError": "Impossibile salvare la connessione ERP",
-    "loadError": "Impossibile caricare la connessione ERP"
+    "loadError": "Impossibile caricare la connessione ERP",
+    "test": {
+      "button": "Prova connessione",
+      "saveFirst": "Salva o annulla prima le modifiche: la prova usa la connessione salvata.",
+      "error": "Impossibile eseguire la prova. Riprova.",
+      "elapsed": "{{ms}} ms",
+      "ok": "L'ERP ha risposto e ha accettato la chiave.",
+      "notConfigured": "Non c'è una connessione salvata da provare.",
+      "keyUnreadable": "La chiave API salvata non è più leggibile: inseriscila di nuovo e salva.",
+      "unreachable": "L'ERP non è raggiungibile a questo indirizzo.",
+      "keyRefused": "L'ERP ha risposto ma ha rifiutato la chiave: controlla la chiave e la sua intestazione.",
+      "notFound": "L'ERP ha risposto ma a questo indirizzo non c'è la verifica di connessione: controlla l'indirizzo.",
+      "erpError": "L'ERP ha risposto con un errore.",
+      "notSupported": "Questo tipo di connessione non si può provare."
+    }
   },
   "auditLog": {
     "subtitle": "Ogni modifica ad accessi, impostazioni, catalogo e clienti dell'azienda, e ogni preventivo, riparazione, installazione o registro F-gas eliminato. Le chiavi segrete risultano modificate, mai il loro valore.",
