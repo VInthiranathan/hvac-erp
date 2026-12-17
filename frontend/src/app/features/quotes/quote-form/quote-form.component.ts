@@ -8,6 +8,7 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } fr
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { ProductPickerComponent } from './product-picker/product-picker.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -122,6 +123,7 @@ type ExtraGroup = FormGroup<{
     TranslocoModule,
     FGasRecordsSectionComponent,
     FloorPlanSketchComponent,
+    ProductPickerComponent,
   ],
   templateUrl: './quote-form.component.html',
   styleUrl: './quote-form.component.scss',
@@ -163,8 +165,8 @@ export class QuoteFormComponent {
   private parentQuoteId?: number;
 
   protected operators = signal<Operator[]>([]);
-  protected externalProducts = signal<Product[]>([]);
-  protected internalProducts = signal<Product[]>([]);
+  /** The units the form has seen (the saved quote's, those picked), by id: what the estimate prices. */
+  protected knownProducts = signal<ReadonlyMap<number, Product>>(new Map());
   protected serviceItemsList = signal<ServiceItemLookup[]>([]);
   protected extraTypes = signal<ExtraType[]>([]);
   protected incentiveSchemes = signal<IncentiveScheme[]>([]);
@@ -213,7 +215,7 @@ export class QuoteFormComponent {
 
   protected estimate = computed<PriceEstimate>(() =>
     estimateQuotePrice(this.formValue(), {
-      products: [...this.externalProducts(), ...this.internalProducts()],
+      products: [...this.knownProducts().values()],
       serviceItems: this.serviceItemsList(),
       extraTypes: this.extraTypes(),
       vatOptions: this.vatOptions(),
@@ -257,8 +259,6 @@ export class QuoteFormComponent {
 
   constructor() {
     this.lookupsService.getOperators().subscribe((o) => this.operators.set(o));
-    this.lookupsService.getProducts('Outdoor').subscribe((p) => this.externalProducts.set(p));
-    this.lookupsService.getProducts('Indoor').subscribe((p) => this.internalProducts.set(p));
     this.lookupsService.getServiceItems().subscribe((s) => this.serviceItemsList.set(s));
     this.lookupsService.getVatOptions().subscribe((v) => this.vatOptions.set(v));
     this.lookupsService.getQuoteDepartments().subscribe((d) => this.departments.set(d));
@@ -691,6 +691,11 @@ export class QuoteFormComponent {
     for (const p of detail.products.filter((p) => p.role === 'InternalUnit')) {
       this.form.controls.internalUnits.push(this.createUnitGroup(p.productId, p.quantity));
     }
+    // The pickers search the catalogue; the quote's own units are loaded by id, retired ones included.
+    const unitIds = [...new Set(detail.products.map((p) => p.productId).filter((id): id is number => id != null))];
+    if (unitIds.length > 0) {
+      this.lookupsService.getProducts({ ids: unitIds }).subscribe((units) => units.forEach((u) => this.rememberProduct(u)));
+    }
     for (const d of detail.ductedUnits) {
       this.form.controls.ductedUnits.push(this.createDuctedUnitGroup(d));
     }
@@ -766,6 +771,11 @@ export class QuoteFormComponent {
     if (this.quote()?.currentStatus === 'Confirmed') {
       this.form.controls.incentives.disable({ emitEvent: false });
     }
+  }
+
+  /** Keeps a unit the form refers to, so the estimate can price it. */
+  protected rememberProduct(product: Product): void {
+    this.knownProducts.update((known) => new Map(known).set(product.id, product));
   }
 
   private createUnitGroup(productId: number | null = null, quantity = 1): UnitGroup {

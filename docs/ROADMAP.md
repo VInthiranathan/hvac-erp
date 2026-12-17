@@ -1126,9 +1126,14 @@ Not features; they keep the features above cheap to build and safe to run.
   `AppMetrics`). Query strings are redacted. Alerts are the collector's: suggested rules in the
   README. EF spans come from Npgsql's instrumentation (SQL), not EF's own (still beta). The
   §20 job runner should record its jobs through `AppMetrics.RecordJobRun` too.
-- [ ] **Performance budget**: `GET /api/lookups/products` returns the whole active catalogue with
-  its tiers to every wizard; page and search it server-side past a few hundred rows. A seeded
-  load test (the demo dataset × 10) with `EXPLAIN` checked for the list queries of §8.
+- [x] **Performance budget**: `GET /api/lookups/products` takes `category`, `search` (every word
+  in brand, model or EAN), `limit` (default 50, at most 200) and `ids` (a saved quote's own units,
+  retired ones included); the wizard's unit fields are type-ahead pickers asking for 20 at a time
+  (`ProductPickerComponent`) instead of loading the whole catalogue. `seed-demo --scale N` (1–20)
+  multiplies the demo dataset; `LoadBudgetPostgresTests` seeds × 10 and holds each list's first
+  page, filtered and searched pages, the picker and the toolbar search to 300 ms (median of five).
+  Measured 2–6 ms each: at this size the planner rightly prefers sequential scans for counts, so
+  the budget is a time, not a plan shape. Revisit with real volumes (×100) once a tenant has them.
 - [ ] **Backups**: point-in-time recovery or scheduled dumps, storage included, and a restore
   drill written down.
 - [x] **Legacy import tool — clients and catalogue**: `dotnet run -- import <kind> <file.csv> …

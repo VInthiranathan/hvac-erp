@@ -752,6 +752,13 @@
     "installationCity": "Installation city",
     "installationPositionNotes": "Installation position notes",
     "quantity": "Quantity",
+    "productPicker": {
+      "placeholder": "Brand, model or EAN",
+      "hint": "Type to search the catalogue",
+      "none": "No unit matches",
+      "failed": "The catalogue could not be searched",
+      "more": "First {{count}} shown: type more to narrow"
+    },
     "externalUnit": "External unit",
     "internalUnit": "Internal unit",
     "addInternalUnit": "Add internal unit",

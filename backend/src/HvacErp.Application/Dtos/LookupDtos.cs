@@ -81,6 +81,33 @@ public record ProductPriceListDto(int Id, string Description, decimal Vat, decim
 /// <summary>One rung of a price list's cascading discount ladder (<see cref="Domain.Entities.PriceListDiscountTier"/>).</summary>
 public record DiscountTierDto(int TierOrder, decimal Percentage);
 
+/// <summary>
+/// Which catalogue units <c>GET /api/lookups/products</c> returns. With <see cref="Ids"/>, exactly those
+/// units (active or not, so a saved quote still shows a unit since retired); otherwise active units of
+/// <see cref="Category"/> whose brand, model or EAN contain every word of <see cref="Search"/>, at most
+/// <see cref="Limit"/> of them (default <see cref="DefaultLimit"/>, at most <see cref="MaxLimit"/>), by brand and model.
+/// </summary>
+public record ProductLookupQuery
+{
+    /// <summary>The page when no <see cref="Limit"/> is given.</summary>
+    public const int DefaultLimit = 50;
+
+    /// <summary>The most units one call returns, ids included.</summary>
+    public const int MaxLimit = 200;
+
+    /// <summary><c>Outdoor</c> / <c>Indoor</c> (<see cref="Domain.Entities.ProductCategories"/>); any when empty.</summary>
+    public string? Category { get; init; }
+
+    /// <summary>Words that must each appear in the brand, the model or the EAN (case-insensitive).</summary>
+    public string? Search { get; init; }
+
+    /// <summary>Exact units to load, whatever their category or state.</summary>
+    public IReadOnlyList<int>? Ids { get; init; }
+
+    /// <summary>How many units at most; clamped to 1–<see cref="MaxLimit"/>.</summary>
+    public int? Limit { get; init; }
+}
+
 /// <summary>An HVAC unit with its price variants and discount ladder.</summary>
 public record ProductDto(
     int Id,

@@ -1,0 +1,43 @@
+<mat-form-field appearance="outline">
+  <mat-label>{{ label() }}</mat-label>
+  <input
+    matInput
+    type="text"
+    autocomplete="off"
+    [formControl]="text"
+    [matAutocomplete]="auto"
+    [errorStateMatcher]="errorState"
+    [placeholder]="'quotes.productPicker.placeholder' | transloco"
+    (blur)="blur()"
+  />
+  <mat-autocomplete
+    #auto="matAutocomplete"
+    [displayWith]="displayWith"
+    (optionSelected)="select($event)"
+  >
+    @for (p of options(); track p.id) {
+      <mat-option [value]="p"
+        >{{ p.brand }} {{ p.model }}
+        @if (p.refrigerantGas) {
+          — {{ p.refrigerantGas }}
+        }
+        @if (p.maxBtu) {
+          — {{ p.maxBtu }} BTU
+        }
+      </mat-option>
+    }
+    @if (!loading() && options().length === 0) {
+      <mat-option disabled>{{
+        (failed() ? 'quotes.productPicker.failed' : 'quotes.productPicker.none') | transloco
+      }}</mat-option>
+    }
+    @if (hasMore()) {
+      <mat-option disabled class="product-picker__more">{{
+        'quotes.productPicker.more' | transloco: { count: options().length }
+      }}</mat-option>
+    }
+  </mat-autocomplete>
+  @if (selectedLabel() === '' || hasMore()) {
+    <mat-hint>{{ 'quotes.productPicker.hint' | transloco }}</mat-hint>
+  }
+</mat-form-field>

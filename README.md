@@ -59,6 +59,8 @@ Angular SPA (Vercel)  ──HTTPS──►  .NET API (Render)  ─────�
 | `GET /api/installations` | `date` (latest first), `client` | `from`, `to` (inclusive days, `yyyy-MM-dd`), `hasReportPdf` | quote number, client name or code |
 | `GET /api/audit-entries` | `at` (newest first), `entity`, `action`, `user` | `entity`, `entityKey`, `action` (`Created`, `Updated`, `Deleted`, `Exported`) | person (contains), record key (exact) |
 
+The catalogue is not a list screen but is searched the same way: the quote wizard's outdoor and indoor unit fields are type-ahead pickers that ask `GET /api/lookups/products?category=&search=&limit=` for the first 20 matches (each word of the search must match the brand, the model or the EAN; active units only; `limit` 1–200, default 50, ordered by brand and model), and a saved quote loads just its own units with `?ids=…` (retired ones included).
+
 The installation calendar needs every appointment of the weeks it shows rather than a page: it reads `GET /api/installations/calendar?from=…&to=…` (both required, at most 93 days apart). In the app each list is an `hvac-data-table`: click a header to sort, page 25 / 50 / 100 rows at a time, search as you type, filter above the table (clients: source, and city as a whole name; quotes: status and department; repairs: status, type and priority; installations: from / to day and work order). Where you are is in the address (`/clients?page=2&sort=code:desc&sourceId=3`), so a view can be bookmarked, shared, reloaded and gone back to with the browser's Back button.
 
 **Lists on phones** — below 720 px wide, the clients, quotes, repairs, installations, stores and members lists swap their columns for two: a summary (the name in bold, then code, number, date or role in small type) and a trailing cell (status and amount, or the client's number as a tap-to-call link). The table then fits the screen instead of scrolling sideways; wider screens keep the full columns (`core/layout/compact-layout.ts`).
@@ -138,6 +140,8 @@ For a large, interlinked demo dataset to exercise the UI at volume — ~130 clie
 ```bash
 dotnet run -- seed-demo
 ```
+
+`seed-demo --scale N` (1–20) multiplies clients, quotes, repairs, F-Gas records and the catalogue (numbered copies of each model) for a load test; `--scale 10` is the dataset of the performance budget below.
 
 Both write to one tenant and its first store: the first tenant (the one the migrations create) unless `--tenant <id>` names another, e.g. `dotnet run -- seed --tenant 2` to give a new tenant its catalogue. Both are idempotent — safe to re-run against a partially-seeded database. `seed-demo` runs the lookup seed first, then skips itself if it has already run (every generated client's code is `DEMO####`; remove them with `DELETE FROM clients WHERE code LIKE 'DEMO%'`, dropping the referencing `scheduled_installations` rows first).
 
@@ -270,4 +274,5 @@ Guard-rail tests worth knowing about:
   does not, or changes a `{{ placeholder }}`; `PdfLanguageTests` fails when a PDF language lacks a
   caption or a default heading English has.
 - `TenancyCoverageTests` fails when a tenant-owned table, or a reference between two of them, is missing from a migration's lists — and so from its tenant key, composite foreign key or policies.
+- `LoadBudgetPostgresTests` (with `POSTGRES_TEST_CONNECTION`) is the **performance budget**: it seeds `seed-demo --scale 10` (about 1 300 clients, 2 200 quotes, 1 600 repairs, 1 200 installations, 500 catalogue units) and fails when a list's first page, a filtered or searched page, the product picker or the toolbar search takes more than 300 ms (median of five runs after a warm-up). Each takes 2–6 ms on CI's Postgres today; the timings are in the test output.
 - `MultiTenancyPostgresTests` (with `POSTGRES_TEST_CONNECTION`) runs the row-level-security policies as the Data API would, as members of different tenants and stores, and checks the data move and rollback of the migration.

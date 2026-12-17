@@ -38,6 +38,11 @@ same pull request as the change.
   `GET {address}/ping` (new in the `Http` contract; the mock ERP answers it) and says whether the ERP
   answered, accepted the key, or could not be reached.
 
+- **Performance budget**: the quote wizard's unit fields search the catalogue as you type
+  (`GET /api/lookups/products` now takes `search`, `limit` and `ids`; without `limit` it answers the
+  first 50 rather than the whole catalogue). `seed-demo --scale N` builds a load-test dataset, and
+  `LoadBudgetPostgresTests` holds the lists and searches to 300 ms on ten times the demo. No migration.
+
 ### Fixed
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
   sign-in answer cached from just before the commit for up to the cache's lifetime: the access cache

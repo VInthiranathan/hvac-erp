@@ -35,6 +35,9 @@ public interface ILookupService
     /// <summary>Active installation time bands.</summary>
     Task<List<LookupItemDto>> GetDaySlotsAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Active catalog units, optionally filtered by category (<c>Outdoor</c> / <c>Indoor</c>, see <see cref="Domain.Entities.ProductCategories"/>).</summary>
-    Task<List<ProductDto>> GetProductsAsync(string? category = null, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Catalogue units for a picker: searched and bounded, or loaded by id (see <see cref="ProductLookupQuery"/>).
+    /// The whole catalogue is never returned at once, so a large one costs a page, not a download.
+    /// </summary>
+    Task<List<ProductDto>> GetProductsAsync(ProductLookupQuery request, CancellationToken cancellationToken = default);
 }

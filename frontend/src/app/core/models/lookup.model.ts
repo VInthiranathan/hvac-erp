@@ -108,6 +108,14 @@ export interface Product {
 /** Stored `Product.category` values (backend `ProductCategories`). */
 export type ProductCategory = 'Outdoor' | 'Indoor';
 
+/** What `GET /api/lookups/products` is asked for (`ProductLookupQuery`). */
+export interface ProductLookupQuery {
+  category?: ProductCategory;
+  search?: string;
+  ids?: readonly number[];
+  limit?: number;
+}
+
 /** How a quote amount is set on a quote (backend `AmountModes`): fixed €, or % of the equipment list total. */
 export type AmountMode = 'Fixed' | 'Percent';
 

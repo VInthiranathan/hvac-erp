@@ -752,6 +752,13 @@
     "installationCity": "Città di installazione",
     "installationPositionNotes": "Note posizionamento",
     "quantity": "Quantità",
+    "productPicker": {
+      "placeholder": "Marca, modello o EAN",
+      "hint": "Scrivi per cercare nel catalogo",
+      "none": "Nessuna unità corrisponde",
+      "failed": "Impossibile cercare nel catalogo",
+      "more": "Prime {{count}} mostrate: scrivi di più per restringere"
+    },
     "externalUnit": "Unità esterna",
     "internalUnit": "Unità interna",
     "addInternalUnit": "Aggiungi unità interna",
