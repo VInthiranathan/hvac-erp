@@ -83,6 +83,7 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     [InlineData("/api/lookups/vat-options")]
     [InlineData("/api/me")]
     [InlineData("/api/branding/current")]
+    [InlineData("/api/search?q=mario")]
     public async Task Any_role_can_read(string url)
     {
         var response = await factory.ClientAs("Warehouse").GetAsync(url);

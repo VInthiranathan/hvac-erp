@@ -109,6 +109,25 @@
     "companies": "Companies",
     "settings": "Settings"
   },
+  "search": {
+    "label": "Search",
+    "open": "Search (Ctrl+K)",
+    "placeholder": "Client, quote number, repair…",
+    "hint": "A client's name, code, phone or tax code; a quote number such as 12/1; a repair number or words from its description.",
+    "none": "Nothing found for “{{term}}”.",
+    "failed": "The search failed. Try again.",
+    "showAll": "Show all in the list",
+    "kinds": {
+      "clients": "Clients",
+      "quotes": "Quotes",
+      "repairs": "Repairs & Revisions"
+    },
+    "keys": {
+      "move": "move",
+      "open": "open",
+      "close": "close"
+    }
+  },
   "workspace": {
     "switch": "Switch company or store",
     "company": "Company",

@@ -21,6 +21,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslocoModule } from '@jsverse/transloco';
 import { AuthService } from '../services/auth.service';
 import { BrandingService } from '../services/branding.service';
@@ -29,6 +30,8 @@ import { LanguageService } from '../services/language.service';
 import { TenantSelectionService } from '../services/tenant-selection.service';
 import { ThemeService } from '../services/theme.service';
 import { visibleNavItems } from './nav-items';
+import { GlobalSearchDialogComponent } from './global-search/global-search-dialog.component';
+import { isSearchShortcut } from './global-search/search-shortcut';
 
 /** At or below this width the rail turns into a full-screen overlay drawer. */
 const MOBILE_QUERY = '(max-width: 959.98px)';
@@ -55,6 +58,7 @@ const RAIL_COLLAPSED_KEY = 'hvac-nav-collapsed';
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class ShellComponent implements AfterViewInit {
   protected auth = inject(AuthService);
@@ -65,6 +69,8 @@ export class ShellComponent implements AfterViewInit {
   private zone = inject(NgZone);
   private selection = inject(TenantSelectionService);
   private document = inject(DOCUMENT);
+  private dialog = inject(MatDialog);
+  private search: MatDialogRef<GlobalSearchDialogComponent> | null = null;
 
   @ViewChild(MatSidenavContainer) private sidenavContainer!: MatSidenavContainer;
 
@@ -141,6 +147,27 @@ export class ShellComponent implements AfterViewInit {
   protected readonly allStores = computed(
     () => this.currentUser.stores().length > 1 && this.selection.storeId() === null,
   );
+
+  /** `Ctrl+K` / `⌘K` or `/` opens the search, unless a dialog (a form, the search itself) is open. */
+  onKeydown(event: KeyboardEvent): void {
+    if (isSearchShortcut(event) && this.dialog.openDialogs.length === 0) {
+      event.preventDefault();
+      this.openSearch();
+    }
+  }
+
+  openSearch(): void {
+    if (this.search) {
+      return;
+    }
+    this.search = this.dialog.open(GlobalSearchDialogComponent, {
+      width: '640px',
+      maxWidth: '95vw',
+      position: { top: '10vh' },
+      autoFocus: 'input',
+    });
+    this.search.afterClosed().subscribe(() => (this.search = null));
+  }
 
   signOut(): void {
     this.currentUser.clear();

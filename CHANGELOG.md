@@ -24,6 +24,9 @@ same pull request as the change.
 - **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
   price lists and units from a previous system's CSV exports, repeatably and with a dry run
   ([README](README.md#importing-from-a-previous-system)). No migration.
+- **Global search** in the toolbar (`Ctrl+K`, `⌘K` or `/`): clients, quotes and repairs in one box,
+  keyboard driven (`GET /api/search`). Needs migration `GlobalSearchIndexes`, which enables the
+  `pg_trgm` extension and adds trigram indexes.
 - **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
   the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
   `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.

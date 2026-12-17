@@ -478,10 +478,14 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   (`core/layout/compact-layout.ts`). `hvac-data-table` does it from a `summary` and `compact`
   columns, or an `hvacSummaryCell` template when the lines need icons or translated labels.
 - [ ] Accessibility pass.
-- [ ] **Global search** in the toolbar (`Ctrl+K`): one endpoint over clients (name, code, phone,
-  tax code), quotes (number), repairs (id, description) and, later, unit serials (§16). Today the
-  client search is `lower(col) LIKE '%term%'` over four columns (`ClientService.ListAsync`) — a
-  sequential scan; add `pg_trgm` GIN indexes in the same migration.
+- [x] **Global search** in the toolbar (`Ctrl+K`, `⌘K`, `/`): `GET /api/search` over clients (name,
+  code, phone, mobile, tax code), quotes (number, `12/1.2` included) and repairs (id, description),
+  five of each with a "show all" into the list, keyboard driven (`GlobalSearchDialogComponent`).
+  Migration `GlobalSearchIndexes` enables `pg_trgm` (in `extensions` where that schema exists) and
+  adds GIN indexes on `lower(column)` for the client columns and the repair description, which also
+  serve the client list's search. `SearchServiceTests`, `SearchPostgresTests` (the plan uses the
+  indexes, with and without an `extensions` schema), `SearchApiTests`.
+- [ ] Global search over unit serials once installed units exist (§16).
 - [x] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
   entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands
   (clients done: `ToPageAsync` takes the projection). Done for every list: each list endpoint
