@@ -92,14 +92,14 @@
 
         <mat-step [label]="'quotes.steps.externalUnit' | transloco">
           <div formGroupName="externalUnit" class="form-grid">
-            <mat-form-field appearance="outline" class="span-2">
-              <mat-label>{{ 'quotes.externalUnit' | transloco }}</mat-label>
-              <mat-select formControlName="productId">
-                @for (p of externalProducts(); track p.id) {
-                  <mat-option [value]="p.id">{{ p.brand }} {{ p.model }} — {{ p.refrigerantGas }} — {{ p.maxBtu }} BTU</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
+            <hvac-product-picker
+              class="span-2"
+              formControlName="productId"
+              category="Outdoor"
+              [label]="'quotes.externalUnit' | transloco"
+              [known]="knownProducts()"
+              (picked)="rememberProduct($event)"
+            />
 
             <mat-form-field appearance="outline">
               <mat-label>{{ 'quotes.quantity' | transloco }}</mat-label>
@@ -125,14 +125,14 @@
           <div formArrayName="internalUnits" class="repeatable-list">
             @for (control of form.controls.internalUnits.controls; track control; let i = $index) {
               <div [formGroupName]="i" class="repeatable-row">
-                <mat-form-field appearance="outline" class="grow">
-                  <mat-label>{{ 'quotes.internalUnit' | transloco }}</mat-label>
-                  <mat-select formControlName="productId">
-                    @for (p of internalProducts(); track p.id) {
-                      <mat-option [value]="p.id">{{ p.brand }} {{ p.model }} — {{ p.refrigerantGas }} — {{ p.power }} BTU</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
+                <hvac-product-picker
+                  class="grow"
+                  formControlName="productId"
+                  category="Indoor"
+                  [label]="'quotes.internalUnit' | transloco"
+                  [known]="knownProducts()"
+                  (picked)="rememberProduct($event)"
+                />
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'quotes.quantity' | transloco }}</mat-label>
                   <input matInput type="number" formControlName="quantity" />

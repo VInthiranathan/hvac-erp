@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  ProductLookupQuery,
   ClientSource,
   ExtraType,
   IncentiveScheme,
@@ -63,9 +64,17 @@ export class LookupsService {
     return this.http.get<ProductPriceList[]>(`${this.baseUrl}/product-price-lists`);
   }
 
-  /** Active HVAC units, optionally filtered by category. */
-  getProducts(category?: ProductCategory): Observable<Product[]> {
-    const params = category ? new HttpParams().set('category', category) : undefined;
+  /**
+   * Catalogue units for a picker: active units of `category` matching every word of `search` (brand,
+   * model or EAN), at most `limit` (the API defaults to 50, caps at 200); or exactly the units of
+   * `ids`, active or not. The catalogue is never downloaded whole.
+   */
+  getProducts(query: ProductLookupQuery = {}): Observable<Product[]> {
+    let params = new HttpParams();
+    if (query.category) params = params.set('category', query.category);
+    if (query.search?.trim()) params = params.set('search', query.search.trim());
+    if (query.limit) params = params.set('limit', query.limit);
+    for (const id of query.ids ?? []) params = params.append('ids', id);
     return this.http.get<Product[]>(`${this.baseUrl}/products`, { params });
   }
 

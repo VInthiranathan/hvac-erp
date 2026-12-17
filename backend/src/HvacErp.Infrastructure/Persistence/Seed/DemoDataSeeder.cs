@@ -35,6 +35,13 @@ public static class DemoDataSeeder
 
     private static readonly Random Rng = new(20260827);
 
+    /// <summary>The largest <c>--scale</c>: twenty times the demo is a load test, not a demo.</summary>
+    public const int MaxScale = 20;
+
+    // Multiplies every volume knob and the catalogue (numbered copies of each model) for a load test;
+    // a one-shot CLI command, like Rng.
+    private static int Scale = 1;
+
     // Public base URL of the demo PDFs / photos (`<storage>/demo`), set per run from configuration
     // so no deployment's storage host is baked into the seed. A one-shot CLI command, like Rng.
     // Storage folder of the demo files. The rows only point at them: put files there to make the links work.
@@ -45,10 +52,31 @@ public static class DemoDataSeeder
 
     /// <summary>Adds the demo dataset; safe to run repeatedly.</summary>
     /// <param name="context">The database to seed.</param>
+    /// <param name="scale">
+    /// Multiplies clients, quotes, repairs, F-Gas records and catalogue units (1–<see cref="MaxScale"/>);
+    /// <c>seed-demo --scale 10</c> is the performance-budget dataset of the roadmap (§20).
+    /// </param>
     /// <param name="cancellationToken">Cancels the seed.</param>
     public static async Task SeedAsync(
-        AppDbContext context, CancellationToken cancellationToken = default)
+        AppDbContext context, int scale = 1, CancellationToken cancellationToken = default)
     {
+        // The knobs above are static: one seed at a time per process (tests seed in parallel).
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            await SeedCoreAsync(context, scale, cancellationToken);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    private static async Task SeedCoreAsync(AppDbContext context, int scale, CancellationToken cancellationToken)
+    {
+        Scale = Math.Clamp(scale, 1, MaxScale);
         await DevDataSeeder.SeedAsync(context, cancellationToken);
 
         if (await context.Clients.AnyAsync(c => c.Code.StartsWith("DEMO"), cancellationToken))
@@ -93,8 +121,8 @@ public static class DemoDataSeeder
 
         var nextNumber = (await context.Quotes.MaxAsync(q => (int?)q.Number, cancellationToken) ?? 0) + 1;
 
-        var quotes = new List<Quote>(QuoteCount);
-        for (var i = 0; i < QuoteCount; i++)
+        var quotes = new List<Quote>(QuoteCount * Scale);
+        for (var i = 0; i < QuoteCount * Scale; i++)
         {
             var quote = BuildQuote(
                 clients[Rng.Next(clients.Count)], operators, internals, monoExternals, multiExternals,
@@ -115,8 +143,8 @@ public static class DemoDataSeeder
             .Where(q => q.CurrentStatus == QuoteStatusCodes.Confirmed)
             .ToList();
 
-        var repairs = new List<Repair>(RepairCount);
-        for (var i = 0; i < RepairCount; i++)
+        var repairs = new List<Repair>(RepairCount * Scale);
+        for (var i = 0; i < RepairCount * Scale; i++)
         {
             var client = clients[Rng.Next(clients.Count)];
             var linkable = confirmed.Where(q => q.ClientId == client.Id).ToList();
@@ -221,40 +249,43 @@ public static class DemoDataSeeder
 
         var list = new List<Product>();
         var i = 0;
-        foreach (var u in indoor)
+        for (var copy = 1; copy <= Scale; copy++)
         {
-            list.Add(new Product
+            foreach (var u in indoor)
             {
-                PriceList = priceLists[i++ % priceLists.Count],
-                Brand = u.Brand, Model = u.Model, Category = ProductCategories.Indoor,
-                CoolingClass = u.Cool, HeatingClass = u.Heat, MaxBtu = u.Btu, Power = u.Kw,
-                Price = u.Price, PricePrepared = u.Price, PriceNotPrepared = u.Price + 120m,
-                Stock = Rng.Next(0, 26), RefrigerantGas = u.Gas, Wifi = u.Wifi,
-                NoiseLevel = $"{Rng.Next(19, 27)} dB(A)",
-                Dimensions = "798x295x189 mm",
-                Active = Chance(0.94),
-            });
-        }
-        foreach (var u in monoOut)
-        {
-            list.Add(new Product
+                list.Add(new Product
+                {
+                    PriceList = priceLists[i++ % priceLists.Count],
+                    Brand = u.Brand, Model = copy == 1 ? u.Model : $"{u.Model}-{copy}", Category = ProductCategories.Indoor,
+                    CoolingClass = u.Cool, HeatingClass = u.Heat, MaxBtu = u.Btu, Power = u.Kw,
+                    Price = u.Price, PricePrepared = u.Price, PriceNotPrepared = u.Price + 120m,
+                    Stock = Rng.Next(0, 26), RefrigerantGas = u.Gas, Wifi = u.Wifi,
+                    NoiseLevel = $"{Rng.Next(19, 27)} dB(A)",
+                    Dimensions = "798x295x189 mm",
+                    Active = Chance(0.94),
+                });
+            }
+            foreach (var u in monoOut)
             {
-                PriceList = priceLists[i++ % priceLists.Count],
-                Brand = u.Brand, Model = u.Model, Category = ProductCategories.Outdoor,
-                MaxBtu = u.Btu, Power = u.Kw, Price = u.Price, Stock = Rng.Next(0, 18),
-                RefrigerantGas = u.Gas, NoiseLevel = $"{Rng.Next(46, 55)} dB(A)", Active = true,
-            });
-        }
-        foreach (var u in multiOut)
-        {
-            list.Add(new Product
+                list.Add(new Product
+                {
+                    PriceList = priceLists[i++ % priceLists.Count],
+                    Brand = u.Brand, Model = copy == 1 ? u.Model : $"{u.Model}-{copy}", Category = ProductCategories.Outdoor,
+                    MaxBtu = u.Btu, Power = u.Kw, Price = u.Price, Stock = Rng.Next(0, 18),
+                    RefrigerantGas = u.Gas, NoiseLevel = $"{Rng.Next(46, 55)} dB(A)", Active = true,
+                });
+            }
+            foreach (var u in multiOut)
             {
-                PriceList = priceLists[i++ % priceLists.Count],
-                Brand = u.Brand, Model = u.Model, Category = ProductCategories.Outdoor,
-                MaxBtu = u.Btu, Power = u.Kw, Price = u.Price, Stock = Rng.Next(0, 10),
-                RefrigerantGas = u.Gas, Accessories = $"{u.Ports} attacchi",
-                NoiseLevel = $"{Rng.Next(48, 58)} dB(A)", Active = true,
-            });
+                list.Add(new Product
+                {
+                    PriceList = priceLists[i++ % priceLists.Count],
+                    Brand = u.Brand, Model = copy == 1 ? u.Model : $"{u.Model}-{copy}", Category = ProductCategories.Outdoor,
+                    MaxBtu = u.Btu, Power = u.Kw, Price = u.Price, Stock = Rng.Next(0, 10),
+                    RefrigerantGas = u.Gas, Accessories = $"{u.Ports} attacchi",
+                    NoiseLevel = $"{Rng.Next(48, 58)} dB(A)", Active = true,
+                });
+            }
         }
 
         context.Products.AddRange(list);
@@ -306,8 +337,8 @@ public static class DemoDataSeeder
 
     private static List<Client> BuildClients(List<ClientSource> sources)
     {
-        var list = new List<Client>(ClientCount);
-        for (var i = 0; i < ClientCount; i++)
+        var list = new List<Client>(ClientCount * Scale);
+        for (var i = 0; i < ClientCount * Scale; i++)
         {
             var (city, cap) = Pick(Cities);
             var isBusiness = Chance(0.14);
@@ -912,8 +943,8 @@ public static class DemoDataSeeder
 
     private static List<FGasRecord> BuildFGasRecords(List<Quote> quotes, List<Repair> repairs)
     {
-        var list = new List<FGasRecord>(FGasCount);
-        for (var i = 0; i < FGasCount; i++)
+        var list = new List<FGasRecord>(FGasCount * Scale);
+        for (var i = 0; i < FGasCount * Scale; i++)
         {
             var gas = Weighted(("R32", 75), ("R410A", 18), ("R290", 7));
             var kg = Round2((decimal)(Rng.NextDouble() * 3.25 + 0.35));

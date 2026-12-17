@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
+using HvacErp.Domain.Entities;
 
 namespace HvacErp.Application.Services;
 
@@ -84,15 +85,37 @@ public class LookupService(IAppDbContext context) : ILookupService
                 s.Threshold, s.RateBelowThreshold, s.RateAboveThreshold, s.RoundingStep, s.SortOrder))
             .ToListAsync(cancellationToken);
 
-    public async Task<List<ProductDto>> GetProductsAsync(string? category = null, CancellationToken cancellationToken = default)
+    public async Task<List<ProductDto>> GetProductsAsync(ProductLookupQuery request, CancellationToken cancellationToken = default)
     {
-        var query = context.Products.Where(p => p.Active);
-        if (!string.IsNullOrWhiteSpace(category))
+        IQueryable<Product> query = context.Products;
+        int limit;
+        if (request.Ids is { Count: > 0 } requested)
         {
-            query = query.Where(p => p.Category == category);
+            var ids = requested.Distinct().Take(ProductLookupQuery.MaxLimit).ToList();
+            query = query.Where(p => ids.Contains(p.Id));
+            limit = ids.Count;
+        }
+        else
+        {
+            query = query.Where(p => p.Active);
+            if (!string.IsNullOrWhiteSpace(request.Category))
+            {
+                query = query.Where(p => p.Category == request.Category);
+            }
+
+            foreach (var word in (request.Search ?? string.Empty).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().Take(5))
+            {
+                query = query.Where(p =>
+                    p.Brand.ToLower().Contains(word) ||
+                    p.Model.ToLower().Contains(word) ||
+                    (p.Ean != null && p.Ean.Contains(word)));
+            }
+
+            limit = Math.Clamp(request.Limit ?? ProductLookupQuery.DefaultLimit, 1, ProductLookupQuery.MaxLimit);
         }
 
-        return await query.OrderBy(p => p.Brand).ThenBy(p => p.Model)
+        return await query.OrderBy(p => p.Brand).ThenBy(p => p.Model).ThenBy(p => p.Id)
+            .Take(limit)
             .Select(p => new ProductDto(
                 p.Id, p.PriceListId, p.Brand, p.Model, p.Category, p.Ean, p.MaxBtu, p.Power,
                 p.Price, p.HydronicPrice, p.IsHydronic, p.PriceNotPrepared, p.PricePrepared, p.RefrigerantGas, p.Wifi, p.Active, p.Stock,

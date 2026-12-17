@@ -81,8 +81,13 @@ public class LookupsController(ILookupService lookups) : ControllerBase
     public async Task<ActionResult<List<LookupItemDto>>> GetDaySlots(CancellationToken cancellationToken) =>
         Ok(await lookups.GetDaySlotsAsync(cancellationToken));
 
-    /// <summary>Active HVAC units, optionally filtered by <paramref name="category"/> (e.g. <c>Esterna</c> / <c>Interna</c>), with their discount ladders.</summary>
+    /// <summary>
+    /// HVAC units with their discount ladders, for the quote form's pickers: active units of
+    /// <c>category</c> (<c>Outdoor</c> / <c>Indoor</c>) matching every word of <c>search</c> in brand,
+    /// model or EAN, at most <c>limit</c> (default 50, at most 200); or exactly the units of
+    /// <c>ids</c> (repeat the parameter), active or not. Ask for one more than you show to know there are more.
+    /// </summary>
     [HttpGet("products")]
-    public async Task<ActionResult<List<ProductDto>>> GetProducts([FromQuery] string? category, CancellationToken cancellationToken) =>
-        Ok(await lookups.GetProductsAsync(category, cancellationToken));
+    public async Task<ActionResult<List<ProductDto>>> GetProducts([FromQuery] ProductLookupQuery query, CancellationToken cancellationToken) =>
+        Ok(await lookups.GetProductsAsync(query, cancellationToken));
 }
