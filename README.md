@@ -9,7 +9,8 @@ The product carries no customer identity: a deployment's company name, colours, 
 storage bucket and hosts are configuration and data (see [Configuration](#configuration)), never code.
 
 **Documentation**: [roadmap and status](docs/ROADMAP.md) ([dashboard](docs/dashboard/index.html)) · [architecture and conventions](docs/ARCHITECTURE.md) ·
-[contributor guide](CLAUDE.md)
+[contributing](CONTRIBUTING.md) and its [rules](CLAUDE.md) · [security policy](SECURITY.md) ·
+[changelog](CHANGELOG.md)
 
 ## Architecture
 
@@ -93,9 +94,12 @@ backend/                         .NET 10 solution (HvacErp.sln)
   tests/HvacErp.Api.Tests           xUnit + WebApplicationFactory: role matrix, tenancy over HTTP, health, presence, doc coverage
   dotnet-tools.json              pins dotnet-ef (run `dotnet tool restore`)
 frontend/                        Angular 21 app (see frontend/README.md)
-.github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests
+.github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests, docs checks
 .github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
 .github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
+.github/scripts/check-links.mjs  CI: every relative link and #anchor in the Markdown files resolves
+docs/dashboard/                  roadmap dashboard, generated from docs/ROADMAP.md (build.mjs)
+CONTRIBUTING.md, SECURITY.md, CHANGELOG.md  workflow, vulnerability reporting, what changed
 frontend/scripts/write-env.mjs   writes the SPA's deployment settings from HVAC_* env vars at build time
 ```
 
