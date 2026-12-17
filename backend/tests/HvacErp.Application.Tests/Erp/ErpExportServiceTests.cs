@@ -9,6 +9,7 @@ using HvacErp.Application.Tests.Support;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
 using HvacErp.Infrastructure.Erp;
+using HvacErp.Infrastructure.Modules;
 using HvacErp.Infrastructure.Persistence;
 
 namespace HvacErp.Application.Tests.Erp;
@@ -60,6 +61,25 @@ public class ErpExportServiceTests
             await _quotes.ConfirmAsync(created.Id);
         }
         return created.Id;
+    }
+
+    private static ConfiguredModuleSwitches Switches(string disabled) =>
+        new(new StaticMonitor<ModuleOptions>(new ModuleOptions { Disabled = disabled }));
+
+    [Fact]
+    public async Task Confirming_a_quote_queues_nothing_while_the_erp_module_is_switched_off()
+    {
+        var quotes = new QuoteService(
+            _db, new QuoteNumberingService(_db), new QuotePricingService(_db), new FakeCurrentUser("sales@example.com"), _erp,
+            modules: Switches("erp"));
+        var created = await _quotes.CreateAsync(new UpsertQuoteRequest(
+            _client.Id, null, null, QuoteDepartmentCodes.Store, true, VatCodes.Standard22, 0m, null, null, null,
+            [new QuoteProductInput(_external.Id, ProductRole.ExternalUnit, 1)], [], [], []));
+
+        await quotes.ConfirmAsync(created.Id);
+
+        Assert.Equal(QuoteStatusCodes.Confirmed, (await _db.Quotes.AsNoTracking().SingleAsync(q => q.Id == created.Id)).CurrentStatus);
+        Assert.Empty(await _db.ErpOrderExports.ToListAsync());
     }
 
     [Fact]
@@ -239,6 +259,8 @@ public class ErpExportServiceTests
         var needsAttention = Assert.Single((await admin.GetListAsync(ErpExportStatuses.Failed)).Items);
         Assert.Equal((failed, "400 bad customer", 1), (needsAttention.QuoteId, needsAttention.LastError, needsAttention.Attempts));
         Assert.Equal(1, (await new DashboardService(_db, _clock).GetAsync(null)).ErpExportsFailed);
+        // Nobody could act on them while the module is switched off: no alert tile.
+        Assert.Equal(0, (await new DashboardService(_db, _clock, Switches("Erp")).GetAsync(null)).ErpExportsFailed);
 
         // Only the failed one goes back in the queue, from the first attempt and due at once.
         Assert.Equal(1, (await admin.RetryAsync([sent, failed, waiting, 987654])).Requeued);

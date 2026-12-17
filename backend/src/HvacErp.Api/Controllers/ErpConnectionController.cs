@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HvacErp.Api.Authorization;
+using HvacErp.Api.Modules;
 using HvacErp.Application.Erp;
+using HvacErp.Application.Modules;
 
 namespace HvacErp.Api.Controllers;
 
@@ -11,6 +13,7 @@ namespace HvacErp.Api.Controllers;
 /// is stored encrypted and never returned.
 /// </summary>
 [ApiController]
+[RequiresModule(AppModules.Erp)]
 [Authorize(Policy = Policies.AdminOnly)]
 [Route("api/admin/erp-connection")]
 public class ErpConnectionController(IErpConnectionService connections) : ControllerBase

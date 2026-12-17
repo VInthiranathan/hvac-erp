@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HvacErp.Api.Authorization;
+using HvacErp.Api.Modules;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Erp;
 using HvacErp.Application.Interfaces;
+using HvacErp.Application.Modules;
 using HvacErp.Domain.Enums;
 
 namespace HvacErp.Api.Controllers;
@@ -83,6 +85,7 @@ public class QuotesController(
     /// (not confirmed yet, or confirmed before the integration was switched on).
     /// </summary>
     [HttpGet("{id:int}/erp-export")]
+    [RequiresModule(AppModules.Erp)]
     public async Task<ActionResult<ErpExportDto>> GetErpExport(int id, CancellationToken cancellationToken) =>
         await erp.GetAsync(id, cancellationToken) is { } export ? Ok(export) : NoContent();
 
@@ -91,6 +94,7 @@ public class QuotesController(
     /// one) and returns the outcome. 400 when no ERP is configured or the quote is not confirmed.
     /// </summary>
     [HttpPost("{id:int}/erp-export")]
+    [RequiresModule(AppModules.Erp)]
     [Authorize(Policy = Policies.SalesOrAdmin)]
     public async Task<ActionResult<ErpExportDto>> SendToErp(int id, CancellationToken cancellationToken) =>
         Ok(await erp.SendNowAsync(id, cancellationToken));
@@ -101,6 +105,7 @@ public class QuotesController(
     /// not answer, 409 while the export is being sent or read.
     /// </summary>
     [HttpPost("{id:int}/erp-export/status")]
+    [RequiresModule(AppModules.Erp)]
     [Authorize(Policy = Policies.SalesOrAdmin)]
     public async Task<ActionResult<ErpExportDto>> RefreshErpStatus(int id, CancellationToken cancellationToken) =>
         Ok(await erp.RefreshStatusAsync(id, cancellationToken));

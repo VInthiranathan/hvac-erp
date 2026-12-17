@@ -58,6 +58,7 @@ import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { PriceEstimate, defaultQuoteAmount, estimateQuotePrice } from '../quote-price-estimate';
 import { openDocument } from '../../../core/utils/open-document';
 import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
+import { CurrentUserService } from '../../../core/services/current-user.service';
 
 type UnitGroup = FormGroup<{
   productId: FormControl<number | null>;
@@ -137,6 +138,10 @@ export class QuoteFormComponent {
   private quotesService = inject(QuotesService);
   private clientsService = inject(ClientsService);
   private lookupsService = inject(LookupsService);
+  private currentUser = inject(CurrentUserService);
+  /** The ERP panel and the F-Gas records, unless the deployment switches those modules off. */
+  protected readonly erpOn = computed(() => this.currentUser.moduleOn('Erp'));
+  protected readonly fgasOn = computed(() => this.currentUser.moduleOn('FGas'));
   private snackbar = inject(SnackbarService);
   private transloco = inject(TranslocoService);
   private breakpoints = inject(BreakpointObserver);
@@ -608,7 +613,7 @@ export class QuoteFormComponent {
   }
 
   private loadErpExport(detail: QuoteDetail): void {
-    if (!detail.confirmed) {
+    if (!detail.confirmed || !this.erpOn()) {
       this.erpExport.set(null);
       return;
     }

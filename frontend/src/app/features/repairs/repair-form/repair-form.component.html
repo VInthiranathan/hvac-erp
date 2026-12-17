@@ -210,7 +210,9 @@
           </button>
         </div>
 
-        <hvac-fgas-records-section [repairId]="r.id" />
+        @if (fgasOn()) {
+          <hvac-fgas-records-section [repairId]="r.id" />
+        }
       </div>
     }
   }

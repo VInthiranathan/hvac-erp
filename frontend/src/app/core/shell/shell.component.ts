@@ -98,6 +98,7 @@ export class ShellComponent implements AfterViewInit {
       isAdmin: this.currentUser.isAdmin(),
       isPlatformAdmin: this.currentUser.isPlatformAdmin(),
       hasTenant: this.currentUser.hasAccess(),
+      moduleOn: (module) => this.currentUser.moduleOn(module),
     }),
   );
 

@@ -20,7 +20,7 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { Member, StoreDetail } from '../../../core/models/admin.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { SettingsTrailService } from '../layout/settings-trail';
-import { COMPANY_STORES, SETTINGS_LEVELS, STORE_INHERITS } from '../settings-tree';
+import { COMPANY_STORES, SETTINGS_LEVELS, STORE_INHERITS, sectionsOn } from '../settings-tree';
 import { StoreFormDialogComponent } from '../stores/store-form-dialog.component';
 
 /** The members who may work in `storeId`: those given every store, and those given this one. */
@@ -59,7 +59,9 @@ export class StoreSettingsComponent {
   protected readonly storesLink = COMPANY_STORES;
   protected readonly membersLink = `${SETTINGS_LEVELS.find((l) => l.key === 'company')!.route}/members`;
   protected readonly companyRoute = SETTINGS_LEVELS.find((l) => l.key === 'company')!.route;
-  protected readonly inherits = STORE_INHERITS;
+  protected readonly inherits = computed(() =>
+    sectionsOn(STORE_INHERITS, (module) => this.currentUser.moduleOn(module)),
+  );
 
   protected loading = signal(true);
   protected store = signal<StoreDetail | null>(null);

@@ -2,13 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
+using HvacErp.Application.Modules;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
 
 namespace HvacErp.Application.Services;
 
 /// <summary>Default <see cref="IDashboardService"/>: a handful of small aggregate queries, no tracking.</summary>
-public class DashboardService(IAppDbContext context, TimeProvider clock) : IDashboardService
+public class DashboardService(IAppDbContext context, TimeProvider clock, IModuleSwitches? modules = null) : IDashboardService
 {
     private const int OldestOpenCount = 5;
     private const int ActivityCount = 10;
@@ -27,8 +28,11 @@ public class DashboardService(IAppDbContext context, TimeProvider clock) : IDash
             await CountUrgentOpenRepairsAsync(cancellationToken),
             await GetWeekInstallationsAsync(from, to, cancellationToken),
             await GetRecentActivityAsync(cancellationToken),
-            // Orders that did not reach the ERP and need someone to look (zero while it is off).
-            await context.ErpOrderExports.CountAsync(e => e.Status == ErpExportStatuses.Failed, cancellationToken));
+            // Orders that did not reach the ERP and need someone to look (zero while it is off, and
+            // while the module is switched off: nobody could act on them).
+            (modules ?? AllModulesOn.Instance).IsEnabled(AppModules.Erp)
+                ? await context.ErpOrderExports.CountAsync(e => e.Status == ErpExportStatuses.Failed, cancellationToken)
+                : 0);
     }
 
     private static DateTime MondayOf(DateTime date) =>

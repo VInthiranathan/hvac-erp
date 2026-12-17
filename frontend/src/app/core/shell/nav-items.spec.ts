@@ -15,6 +15,18 @@ describe('visibleNavItems', () => {
     expect(labels({ isAdmin: false, isPlatformAdmin: true })).toContain('nav.settings');
   });
 
+  it('drops the entry of a module the deployment switches off', () => {
+    const fgasOff = visibleNavItems({
+      isAdmin: true,
+      isPlatformAdmin: false,
+      hasTenant: true,
+      moduleOn: (module) => module !== 'FGas',
+    }).map((item) => item.labelKey);
+    expect(labels({ isAdmin: true, isPlatformAdmin: false })).toContain('nav.fgas');
+    expect(fgasOff).not.toContain('nav.fgas');
+    expect(fgasOff).toContain('nav.quotes');
+  });
+
   it('leaves a platform administrator outside every company only the settings', () => {
     expect(labels({ isAdmin: false, isPlatformAdmin: true, hasTenant: false })).toEqual([
       'nav.settings',

@@ -2,18 +2,22 @@ using Microsoft.EntityFrameworkCore;
 using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
+using HvacErp.Application.Modules;
 
 namespace HvacErp.Application.Services;
 
 /// <summary>Default <see cref="IAccessService"/>.</summary>
-public class AccessService(IAppDbContext context, ICurrentUser currentUser, ITenantContext tenant) : IAccessService
+public class AccessService(
+    IAppDbContext context, ICurrentUser currentUser, ITenantContext tenant, IModuleSwitches? modules = null) : IAccessService
 {
+    private IReadOnlyList<string> Modules => (modules ?? AllModulesOn.Instance).Enabled;
+
     /// <inheritdoc />
     public async Task<CurrentUserDto> GetCurrentUserAsync(CancellationToken cancellationToken = default)
     {
         if (!Guid.TryParse(currentUser.Id, out var userId))
         {
-            return new CurrentUserDto(currentUser.Name ?? string.Empty, null, false, null, null, []);
+            return new CurrentUserDto(currentUser.Name ?? string.Empty, null, false, null, null, [], Modules);
         }
 
         // The caller's own grants in every tenant, not only the current one: the tenant filter is
@@ -59,6 +63,7 @@ public class AccessService(IAppDbContext context, ICurrentUser currentUser, ITen
             isPlatformAdmin,
             tenant.TenantId,
             tenant.StoreId,
-            tenants);
+            tenants,
+            Modules);
     }
 }

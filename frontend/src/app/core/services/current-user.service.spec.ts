@@ -63,6 +63,22 @@ describe('CurrentUserService', () => {
     expect(service.canSwitch()).toBe(true);
   });
 
+  it('turns modules off as the profile says, and keeps them on for an API that does not say', async () => {
+    expect(service.moduleOn('Erp')).toBe(true); // nothing loaded yet
+
+    let loaded = service.ensureLoaded();
+    controller.expectOne(ME).flush({ ...member, modules: ['FGas'] });
+    await loaded;
+    expect(service.moduleOn('Erp')).toBe(false);
+    expect(service.moduleOn('FGas')).toBe(true);
+
+    service.clear();
+    loaded = service.ensureLoaded();
+    controller.expectOne(ME).flush(member); // no `modules`
+    await loaded;
+    expect(service.moduleOn('Erp')).toBe(true);
+  });
+
   it('has nothing to switch between for one company with one store', async () => {
     const loaded = service.ensureLoaded();
     controller.expectOne(ME).flush({

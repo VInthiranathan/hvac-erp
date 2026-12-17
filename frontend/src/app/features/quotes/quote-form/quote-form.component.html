@@ -467,7 +467,7 @@
           </button>
         </div>
 
-        @if (q.confirmed) {
+        @if (q.confirmed && erpOn()) {
           <div class="quote-form__erp">
             <span class="quote-form__erp-label">{{ 'quotes.erp.title' | transloco }}</span>
             @if (erpExport(); as exp) {
@@ -558,7 +558,9 @@
           </button>
         </div>
 
-        <hvac-fgas-records-section [quoteId]="q.id" />
+        @if (fgasOn()) {
+          <hvac-fgas-records-section [quoteId]="q.id" />
+        }
       </div>
     }
   }

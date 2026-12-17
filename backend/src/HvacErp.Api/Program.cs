@@ -6,6 +6,7 @@ using HvacErp.Api.Authorization;
 using HvacErp.Api.Edge;
 using HvacErp.Api.Hubs;
 using HvacErp.Api.Hubs.Presence;
+using HvacErp.Api.Modules;
 using HvacErp.Api.Observability;
 using HvacErp.Application;
 using HvacErp.Application.Common;
@@ -54,7 +55,7 @@ if (!string.IsNullOrWhiteSpace(sentryDsn))
 // Traces and metrics to an OTLP collector when OTEL_EXPORTER_OTLP_ENDPOINT is set (see the README).
 builder.Services.AddAppTelemetry(builder.Configuration, builder.Environment);
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<ModuleSwitchFilter>())
     // Enums as strings ("Standard22", "ExternalUnit") over the wire instead of raw ints —
     // self-documenting in Swagger and avoids the frontend needing to hardcode magic numbers.
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
