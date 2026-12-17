@@ -187,20 +187,22 @@ A second workflow, `.github/workflows/security.yml`, runs on the same events and
 - **npm advisories** — `frontend/scripts/audit-check.mjs` over `npm audit`: a high or critical advisory in a production dependency always fails it; one in build or test tooling fails it unless the package is in `frontend/audit-allowlist.json` with a reason and an `until` date (past that date, the entry itself fails the check).
 - **Secret scan** — gitleaks (pinned, checksum-verified) over the whole git history; exceptions are single values in `.gitleaks.toml`. Locally: `gitleaks git --config .gitleaks.toml .`.
 
-Render and Vercel deploy the default branch themselves. After a push that adds an EF migration, the CI summary flags it. Apply it to Supabase by hand (Postgres 15 or later; the `MultiTenancy` migration and the release that contains it go together — neither works with the other's older half):
+Render and Vercel deploy the default branch themselves. **Migrations** are applied by the API's own `migrate` command, before the new release takes traffic: set Render's **Pre-Deploy Command** to `dotnet HvacErp.Api.dll migrate` (Settings → Build & Deploy; it runs in the new image with the service's environment, and a failing migration stops the deploy). It prints what is applied and pending, applies the pending migrations under EF's lock, and warns when the database has a migration the release does not know (after a rollback). Postgres 15 or later; use the session pooler or a direct connection, not the transaction pooler. Without a pre-deploy step — or to look first — run it by hand with the API's connection string; the CI summary flags every push that adds a migration:
 
 ```bash
-cd backend && dotnet tool restore
-ConnectionStrings__Postgres="<session-pooler connection string>" \
-  dotnet tool run dotnet-ef database update --project src/HvacErp.Infrastructure --startup-project src/HvacErp.Api
+cd backend/src/HvacErp.Api
+ConnectionStrings__Postgres="<session-pooler connection string>" dotnet run -- migrate --list   # applied / pending only
+ConnectionStrings__Postgres="<session-pooler connection string>" dotnet run -- migrate          # apply
 ```
+
+Because migrations run before the code, a migration must keep the previous release working; drops, renames and retypes take two releases (see *Migrations deploy before the code* in [ARCHITECTURE.md](docs/ARCHITECTURE.md)), and CI's *Migration safety* job flags them in pull requests.
 
 A reference setup (any equivalent host works):
 
 - **Supabase** — Postgres, Auth and Storage. Create two buckets: a **private** one for documents (`documents`, or set `Supabase__StorageBucket`) and a **public** one for branding assets (`public-assets`, or set `Supabase__PublicBucket`).
   - *Auth → URL Configuration*: set **Site URL** to the SPA's origin (e.g. `https://<your-spa-host>`) and add `https://<your-spa-host>/auth/set-password` to **Redirect URLs** — invitations and password resets land there; a URL missing from the list makes Supabase send people to the Site URL instead. Add `http://localhost:4200/auth/set-password` too if local frontends use the same project.
   - *Upgrading a deployment whose documents bucket is public*: create the public bucket, deploy and apply the `PrivateDocumentStorage` migration, run `dotnet run -- move-branding-assets` once (from `backend/src/HvacErp.Api`, with the same settings as the API; it copies the branding images to the public bucket and relinks them, and can be re-run), then switch the documents bucket to private in the Supabase dashboard. The old public links keep working until that last step.
-- **Render** (or any Docker host) — the API from [`backend/src/HvacErp.Api/Dockerfile`](backend/src/HvacErp.Api/Dockerfile): Root Directory `backend`, Dockerfile Path `src/HvacErp.Api/Dockerfile` (the build context needs all 4 projects). It binds to the injected `$PORT` at container start. Env vars: `ConnectionStrings__Postgres`, `Supabase__Url`, `Supabase__ServiceRoleKey`, `Cors__AllowedOrigins__0` (the SPA origin), optionally `Supabase__StorageBucket`, `Sentry__Dsn`, `Redis__ConnectionString`. Health-check path `/health/live`.
+- **Render** (or any Docker host) — the API from [`backend/src/HvacErp.Api/Dockerfile`](backend/src/HvacErp.Api/Dockerfile): Root Directory `backend`, Dockerfile Path `src/HvacErp.Api/Dockerfile` (the build context needs all 4 projects). It binds to the injected `$PORT` at container start. Pre-Deploy Command `dotnet HvacErp.Api.dll migrate`. Env vars: `ConnectionStrings__Postgres`, `Supabase__Url`, `Supabase__ServiceRoleKey`, `Cors__AllowedOrigins__0` (the SPA origin), optionally `Supabase__StorageBucket`, `Sentry__Dsn`, `Redis__ConnectionString`. Health-check path `/health/live`.
 - **Vercel** (or any static host) — the SPA per [`frontend/vercel.json`](frontend/vercel.json): Root Directory `frontend`, output `dist/hvac-erp/browser`, SPA rewrite. Set the `HVAC_*` variables above in the project settings; they are compiled in at build time, so changing one needs a redeploy.
 
 ## Testing

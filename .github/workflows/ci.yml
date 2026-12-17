@@ -107,6 +107,39 @@ jobs:
       - name: Test
         run: npx ng test --watch=false
 
+  migration-safety:
+    # The migrate pre-deploy step applies a migration while the previous release still serves
+    # requests, and a rollback runs older code on the newer schema. A migration that drops, renames
+    # or retypes something breaks one or the other unless it is split across two releases
+    # (docs/ARCHITECTURE.md, Migrations). This flags such operations for the reviewer; it does not fail.
+    name: Migration safety
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Flag destructive operations in new migrations
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          FILES=$(git diff --name-only --diff-filter=A "$BASE" HEAD -- \
+            'backend/src/HvacErp.Infrastructure/Persistence/Migrations/*.cs' \
+            | grep -v -e '\.Designer\.cs$' -e 'ModelSnapshot\.cs$' || true)
+          FOUND=0
+          for f in $FILES; do
+            # Only Up(): Down() is expected to drop what Up() added.
+            OPS=$(awk '/void Up\(/{u=1} /void Down\(/{u=0} u' "$f" \
+              | grep -o -E '\.(DropTable|DropColumn|RenameTable|RenameColumn|AlterColumn)<?[A-Za-z]*>?\(' \
+              | sort | uniq -c | sed 's/^ *//' | tr '\n' ' ' || true)
+            if [ -n "$OPS" ]; then
+              FOUND=1
+              echo "::warning file=$f,title=Destructive migration::$OPS— old and new releases must both work on the result; split it across two releases (add + backfill, then drop) unless the previous release no longer reads it."
+              echo "- \`$f\`: $OPS" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          [ "$FOUND" = 0 ] && echo "No destructive operations in new migrations." >> "$GITHUB_STEP_SUMMARY" || true
+
   roadmap-dashboard:
     # docs/dashboard/index.html is generated from docs/ROADMAP.md; fail when someone edited one
     # without regenerating the other.
@@ -147,10 +180,9 @@ jobs:
             echo
             if [ -n "$MIGRATIONS" ]; then
               echo "### :warning: Pending database migrations"
-              echo "Apply to Supabase before relying on this deploy:"
+              echo "Applied by the host's pre-deploy command (\`dotnet HvacErp.Api.dll migrate\`) where it is set; otherwise apply by hand before relying on this deploy:"
               echo '```'
-              echo "cd backend && dotnet tool restore && dotnet tool run dotnet-ef database update \\"
-              echo "  --project src/HvacErp.Infrastructure --startup-project src/HvacErp.Api"
+              echo "cd backend/src/HvacErp.Api && ConnectionStrings__Postgres=... dotnet run -- migrate"
               echo '```'
               echo "$MIGRATIONS" | sed 's/^/- /'
             else
@@ -158,5 +190,5 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$MIGRATIONS" ]; then
-            echo "::warning title=Pending migrations::New EF migration(s) landed on the default branch — run dotnet ef database update against Supabase."
+            echo "::warning title=Pending migrations::New EF migration(s) landed on the default branch — applied by the pre-deploy migrate command where it is set, otherwise run it by hand."
           fi
