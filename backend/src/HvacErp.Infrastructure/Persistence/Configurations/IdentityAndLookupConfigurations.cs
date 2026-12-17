@@ -25,6 +25,8 @@ public class InstallerConfiguration : IEntityTypeConfiguration<Installer>
         builder.Property(i => i.Mobile).HasMaxLength(30);
         builder.Property(i => i.Email).HasMaxLength(150);
         builder.Property(i => i.Department).HasMaxLength(100);
+        // The admin list's default order.
+        builder.HasIndex(i => new { i.TenantId, i.Name, i.Id });
     }
 }
 
@@ -36,6 +38,8 @@ public class OperatorConfiguration : IEntityTypeConfiguration<Operator>
         builder.Property(o => o.Code).HasMaxLength(50).IsRequired();
         builder.Property(o => o.Name).HasMaxLength(100).IsRequired();
         builder.Property(o => o.Email).HasMaxLength(150);
+        // The admin list's default order.
+        builder.HasIndex(o => new { o.TenantId, o.Name, o.Id });
     }
 }
 
@@ -45,6 +49,8 @@ public class ClientSourceConfiguration : IEntityTypeConfiguration<ClientSource>
     public void Configure(EntityTypeBuilder<ClientSource> builder)
     {
         builder.Property(s => s.Description).HasMaxLength(150).IsRequired();
+        // The admin list's default order.
+        builder.HasIndex(s => new { s.TenantId, s.Description, s.Id });
     }
 }
 

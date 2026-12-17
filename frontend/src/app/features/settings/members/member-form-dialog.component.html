@@ -65,7 +65,10 @@
       <mat-label>{{ 'admin.members.installer' | transloco }}</mat-label>
       <mat-select formControlName="installerId">
         <mat-option [value]="null">{{ 'admin.members.noInstaller' | transloco }}</mat-option>
-        @for (installer of installers; track installer.id) {
+        @for (
+          installer of data.installers | selectable: form.controls.installerId.value;
+          track installer.id
+        ) {
           <mat-option [value]="installer.id">{{ installer.name }}</mat-option>
         }
       </mat-select>

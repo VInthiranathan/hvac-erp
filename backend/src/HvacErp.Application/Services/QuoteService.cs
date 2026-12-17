@@ -268,7 +268,6 @@ public class QuoteService(
         previousIncentives ??= new Dictionary<int, QuoteIncentive>();
         var schemes = await LoadRequestedSchemesAsync(request, previousIncentives, cancellationToken);
 
-        await context.EnsureOfferedOperatorAsync(request.OperatorId, quote.OperatorId, cancellationToken);
         quote.OperatorId = request.OperatorId;
         quote.ParentQuoteId = request.ParentQuoteId;
         quote.Department = request.Department;

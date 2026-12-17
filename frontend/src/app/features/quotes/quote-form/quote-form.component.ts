@@ -56,7 +56,7 @@ import {
 import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { PriceEstimate, defaultQuoteAmount, estimateQuotePrice } from '../quote-price-estimate';
 import { openDocument } from '../../../core/utils/open-document';
-import { offered } from '../../../core/utils/offered';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 type UnitGroup = FormGroup<{
   productId: FormControl<number | null>;
@@ -104,6 +104,7 @@ type ExtraGroup = FormGroup<{
 @Component({
   selector: 'hvac-quote-form',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     RouterLink,
     DatePipe,
@@ -163,9 +164,7 @@ export class QuoteFormComponent {
   protected quote = signal<QuoteDetail | null>(null);
   private parentQuoteId?: number;
 
-  private allOperators = signal<Operator[]>([]);
-  /** Active operators, plus a deactivated one this quote already names. */
-  protected operators = computed(() => offered(this.allOperators(), this.quote()?.operatorId));
+  protected operators = signal<Operator[]>([]);
   protected externalProducts = signal<Product[]>([]);
   protected internalProducts = signal<Product[]>([]);
   protected serviceItemsList = signal<ServiceItemLookup[]>([]);
@@ -259,7 +258,7 @@ export class QuoteFormComponent {
   });
 
   constructor() {
-    this.lookupsService.getOperators().subscribe((o) => this.allOperators.set(o));
+    this.lookupsService.getOperators().subscribe((o) => this.operators.set(o));
     this.lookupsService.getProducts('Outdoor').subscribe((p) => this.externalProducts.set(p));
     this.lookupsService.getProducts('Indoor').subscribe((p) => this.internalProducts.set(p));
     this.lookupsService.getServiceItems().subscribe((s) => this.serviceItemsList.set(s));

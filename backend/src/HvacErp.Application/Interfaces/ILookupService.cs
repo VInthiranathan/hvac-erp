@@ -5,11 +5,11 @@ namespace HvacErp.Application.Interfaces;
 /// <summary>Read-only lookup data feeding dropdowns across the Quotes/Repairs/Installations modules.</summary>
 public interface ILookupService
 {
-    /// <summary>Installers with crew numbers, inactive ones included (flagged) so records naming them still show them.</summary>
+    /// <summary>Installers with crew numbers.</summary>
     Task<List<InstallerDto>> GetInstallersAsync(CancellationToken cancellationToken = default);
-    /// <summary>Sales operators / agents, inactive ones included (flagged).</summary>
+    /// <summary>Sales operators / agents.</summary>
     Task<List<OperatorDto>> GetOperatorsAsync(CancellationToken cancellationToken = default);
-    /// <summary>Client marketing sources, inactive ones included (flagged).</summary>
+    /// <summary>Client marketing sources.</summary>
     Task<List<ClientSourceDto>> GetClientSourcesAsync(CancellationToken cancellationToken = default);
     /// <summary>Product type classification.</summary>
     Task<List<ProductTypeDto>> GetProductTypesAsync(CancellationToken cancellationToken = default);

@@ -1,0 +1,127 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
+import { Observable } from 'rxjs';
+import { ReferenceEntry } from '../../../core/models/lookup.model';
+import { ReferenceListsService } from '../../../core/services/reference-lists.service';
+import { SnackbarService } from '../../../core/services/snackbar.service';
+import { apiErrorMessage } from '../../../core/utils/api-error';
+import { ReferenceField, ReferenceListConfig, referenceBody } from './reference-lists';
+
+export interface ReferenceEntryDialogData {
+  config: ReferenceListConfig;
+  /** The entry to edit; absent to add one. */
+  entry?: ReferenceEntry;
+}
+
+export type ReferenceEntryDialogResult = 'saved' | 'deleted';
+
+/**
+ * Adds or edits one entry of a reference list, retires it (Active off) or deletes it. The API refuses
+ * to delete an entry a record names (409, with the reason, shown as is): it is retired instead.
+ */
+@Component({
+  selector: 'hvac-reference-entry-dialog',
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSlideToggleModule,
+    TranslocoModule,
+  ],
+  templateUrl: './reference-entry-dialog.component.html',
+  styleUrl: './reference-entry-dialog.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReferenceEntryDialogComponent {
+  private readonly dialogRef = inject(
+    MatDialogRef<ReferenceEntryDialogComponent, ReferenceEntryDialogResult>,
+  );
+  private readonly lists = inject(ReferenceListsService);
+  private readonly snackbar = inject(SnackbarService);
+  private readonly transloco = inject(TranslocoService);
+  protected readonly data = inject<ReferenceEntryDialogData>(MAT_DIALOG_DATA);
+
+  protected readonly config = this.data.config;
+  protected readonly texts = `referenceLists.${this.config.kind}`;
+  protected readonly isEdit = !!this.data.entry;
+  protected readonly busy = signal(false);
+  protected readonly form = new FormGroup<Record<string, FormControl>>({
+    ...Object.fromEntries(
+      this.config.fields.map((field) => [field.key, this.control(field)] as const),
+    ),
+    active: new FormControl<boolean>(this.data.entry?.active ?? true, { nonNullable: true }),
+  });
+
+  protected submit(): void {
+    if (this.form.invalid || this.busy()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const body = referenceBody(this.config.fields, this.form.getRawValue());
+    const { kind } = this.config;
+    const save$: Observable<ReferenceEntry> = this.isEdit
+      ? this.lists.update(kind, this.data.entry!.id, body)
+      : this.lists.create(kind, body);
+    this.run(save$, this.isEdit ? 'updated' : 'created', 'saved');
+  }
+
+  protected remove(): void {
+    const entry = this.data.entry;
+    if (!entry || this.busy()) return;
+    const name = this.config.name(entry);
+    if (!window.confirm(this.transloco.translate('referenceLists.deletePrompt', { name }))) return;
+    this.run(this.lists.delete(this.config.kind, entry.id), 'deleted', 'deleted');
+  }
+
+  protected cancel(): void {
+    this.dialogRef.close();
+  }
+
+  private run(
+    request$: Observable<unknown>,
+    message: 'created' | 'updated' | 'deleted',
+    result: ReferenceEntryDialogResult,
+  ): void {
+    this.busy.set(true);
+    request$.subscribe({
+      next: () => {
+        this.snackbar.success(this.transloco.translate(`referenceLists.${message}`));
+        this.dialogRef.close(result);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        const fallback = this.transloco.translate('admin.saveError');
+        const text = apiErrorMessage(err, fallback);
+        if (text) this.snackbar.error(text);
+      },
+    });
+  }
+
+  private control(field: ReferenceField): FormControl {
+    const value = (this.data.entry as unknown as Record<string, unknown> | undefined)?.[field.key];
+    const validators: ValidatorFn[] = [];
+    if (field.required) validators.push(Validators.required);
+    if (field.maxLength) validators.push(Validators.maxLength(field.maxLength));
+    if (field.type === 'email') validators.push(Validators.email);
+    if (field.type === 'int') validators.push(Validators.pattern(/^\d+$/));
+    if (field.min !== undefined) validators.push(Validators.min(field.min));
+    if (field.max !== undefined) validators.push(Validators.max(field.max));
+    return new FormControl(value ?? (field.type === 'int' ? null : ''), validators);
+  }
+}

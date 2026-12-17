@@ -34,8 +34,8 @@ public static class DependencyInjection
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<ITenantAdministrationService, TenantAdministrationService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IReferenceListService, ReferenceListService>();
         services.AddScoped<IClientDataService, ClientDataService>();
-        services.AddScoped<IReferenceDataService, ReferenceDataService>();
         services.TryAddSingleton(TimeProvider.System);
 
         return services;

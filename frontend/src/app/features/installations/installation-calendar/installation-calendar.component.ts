@@ -32,7 +32,7 @@ import {
   ScheduledInstallation,
 } from '../../../core/models/installation.model';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
-import { offered } from '../../../core/utils/offered';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 type ViewMode = 'week' | 'month';
 /** A crew number, or the bucket for appointments whose installers have no crew. */
@@ -83,6 +83,7 @@ interface MonthCell {
 @Component({
   selector: 'hvac-installation-calendar',
   imports: [
+    SelectablePipe,
     DatePipe,
     ReactiveFormsModule,
     CdkDropListGroup,
@@ -169,21 +170,11 @@ export class InstallationCalendarComponent {
   });
 
   // ---- crews / filtering -------------------------------------------------
-  /**
-   * Active installers, plus deactivated ones still on a loaded job: they keep their lane and can be
-   * filtered on, but a drop never assigns them anew.
-   */
-  protected readonly shownInstallers = computed(() =>
-    offered(
-      this.allInstallers(),
-      this.installations().flatMap((i) => i.installers.map((ins) => ins.id)),
-    ),
-  );
-
   protected readonly crews = computed(() => {
+    // Crews of installers still working: a retired installer's crew number is not offered.
     const set = new Set<number>();
-    for (const i of this.shownInstallers()) {
-      if (i.crew != null) set.add(i.crew);
+    for (const i of this.allInstallers()) {
+      if (i.crew != null && i.active !== false) set.add(i.crew);
     }
     return [...set].sort((a, b) => a - b);
   });
@@ -394,10 +385,7 @@ export class InstallationCalendarComponent {
     const targetInstallerIds =
       target.laneId === 'none'
         ? installation.installers.map((i) => i.id)
-        : this.installerIdsForCrew(
-            target.laneId,
-            installation.installers.map((i) => i.id),
-          );
+        : this.installerIdsForCrew(target.laneId);
 
     const sameCrew = target.laneId === 'none' || this.laneOf(installation) === target.laneId;
     if (installation.date.slice(0, 10) === target.dayKey && installation.slot === target.slot && sameCrew) {
@@ -494,11 +482,8 @@ export class InstallationCalendarComponent {
       : CREW_COLORS[(laneId - 1) % CREW_COLORS.length];
   }
 
-  /** The crew's active installers, plus deactivated ones of that crew already on the job. */
-  private installerIdsForCrew(crew: number, onTheJob: number[]): number[] {
-    return offered(this.allInstallers(), onTheJob)
-      .filter((i) => i.crew === crew)
-      .map((i) => i.id);
+  private installerIdsForCrew(crew: number): number[] {
+    return this.allInstallers().filter((i) => i.crew === crew).map((i) => i.id);
   }
 
   private summariesFor(ids: number[], fallback: InstallerSummary[]): InstallerSummary[] {

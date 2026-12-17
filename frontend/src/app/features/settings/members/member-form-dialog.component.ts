@@ -17,7 +17,7 @@ import { Member, StoreDetail, USER_ROLES } from '../../../core/models/admin.mode
 import { UserRole } from '../../../core/models/branding.model';
 import { Installer } from '../../../core/models/lookup.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
-import { offered } from '../../../core/utils/offered';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 export interface MemberFormDialogData {
   member?: Member;
@@ -36,6 +36,7 @@ export type MemberDialogResult =
 @Component({
   selector: 'hvac-member-form-dialog',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -59,9 +60,6 @@ export class MemberFormDialogComponent {
   protected data = inject<MemberFormDialogData>(MAT_DIALOG_DATA);
 
   protected readonly roles = USER_ROLES;
-  /** Active installers, plus the one this member is already linked to. */
-  protected readonly installers = offered(this.data.installers, this.data.member?.installerId);
-
   protected readonly isEdit = !!this.data.member;
   protected readonly isYou = this.data.member?.isYou ?? false;
   /** Inactive stores can stay granted but are not offered for new grants. */

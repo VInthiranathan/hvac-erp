@@ -19,6 +19,11 @@ same pull request as the change.
   quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
   written in the same transaction as the change. Admins read it under Settings → Company → Audit
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
+- **Reference lists**: a company's Admin adds, edits, retires and deletes its installers, operators and
+  client sources under Settings → Company → Reference lists (`/api/admin/installers`, `/operators`,
+  `/client-sources`). An entry a record names cannot be deleted, only retired (`active` false), and the
+  pickers stop offering it. Needs migration `ReferenceListsActive` (adds `active`, default true, and one
+  index per list); the previous release keeps working on the migrated schema.
 - **Client data export**: for a data-access request, an Admin exports everything held about a client
   (registry entry, quotes, ERP orders, repairs, installations, F-Gas records) as one JSON file from the
   client dialog (`GET /api/clients/{id}/export`). Each export is logged in the audit log as *Exported*.
@@ -37,11 +42,6 @@ same pull request as the change.
 - **Test connection** on the ERP connection screen: checks the saved connection with
   `GET {address}/ping` (new in the `Http` contract; the mock ERP answers it) and says whether the ERP
   answered, accepted the key, or could not be reached.
-- **Installers, operators and client sources** are edited by the company's Admin under Settings →
-  Company (`/api/admin/installers`, `/api/admin/operators`, `/api/admin/client-sources`): add, edit,
-  deactivate, and delete one nothing names yet. An inactive one is no longer offered for new choices but
-  stays on the records that name it; `GET /api/lookups/*` flags it `active: false`. Needs migration
-  `ReferenceDataActiveFlags`.
 
 ### Fixed
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
@@ -58,9 +58,6 @@ same pull request as the change.
   Supabase Auth → Multi-Factor (default); it needs no migration.
 - ERP integrations on the `Http` connector: add `GET {address}/ping` (2xx with the key) for *Test
   connection*; orders and status reads work without it.
-- Apply migration `ReferenceDataActiveFlags` (pre-deploy `migrate`): it adds `active` to installers,
-  operators and client sources with a default of `true`, so every existing row stays offered and the
-  previous release keeps inserting active rows.
 
 ## 2026-12-17
 

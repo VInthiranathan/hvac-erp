@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -28,11 +28,12 @@ import { DaySlot, ScheduledInstallation, UpsertScheduledInstallationRequest } fr
 import { FloorPlanSketchComponent } from '../../../shared/floor-plan-sketch/floor-plan-sketch.component';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { openDocument } from '../../../core/utils/open-document';
-import { offered } from '../../../core/utils/offered';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 @Component({
   selector: 'hvac-installation-form',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     RouterLink,
     MatFormFieldModule,
@@ -69,11 +70,7 @@ export class InstallationFormComponent {
   protected installationId = signal<number | null>(null);
   protected installation = signal<ScheduledInstallation | null>(null);
 
-  private allInstallers = signal<Installer[]>([]);
-  /** Active installers, plus deactivated ones already on this installation (they may stay on it). */
-  protected installers = computed(() =>
-    offered(this.allInstallers(), this.installation()?.installers.map((i) => i.id)),
-  );
+  protected installers = signal<Installer[]>([]);
   // Option set + order from `GET /api/lookups/day-slots`; labels via Transloco.
   protected daySlots = signal<LookupItem[]>([]);
 
@@ -91,7 +88,7 @@ export class InstallationFormComponent {
   });
 
   constructor() {
-    this.lookupsService.getInstallers().subscribe((installers) => this.allInstallers.set(installers));
+    this.lookupsService.getInstallers().subscribe((installers) => this.installers.set(installers));
     this.lookupsService.getDaySlots().subscribe((slots) => this.daySlots.set(slots));
 
     this.clientControl.valueChanges

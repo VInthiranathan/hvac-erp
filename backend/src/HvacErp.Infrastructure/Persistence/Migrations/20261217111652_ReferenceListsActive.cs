@@ -5,12 +5,11 @@
 namespace HvacErp.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// <c>active</c> on installers, operators and client sources (§12): an inactive one stays on the
-    /// records that name it and is no longer offered. Every existing row starts active, and the column
-    /// keeps <c>DEFAULT true</c> so the previous release, which does not know it, still inserts active
-    /// rows.
+    /// Installers, operators and client sources can be retired: an <c>active</c> flag, true for every
+    /// existing row and, as the column default, for rows the previous release inserts without it.
+    /// Plus the index of each admin list's default order.
     /// </summary>
-    public partial class ReferenceDataActiveFlags : Migration
+    public partial class ReferenceListsActive : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -35,11 +34,38 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                 type: "boolean",
                 nullable: false,
                 defaultValue: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_operators_tenant_id_name_id",
+                table: "operators",
+                columns: new[] { "tenant_id", "name", "id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_installers_tenant_id_name_id",
+                table: "installers",
+                columns: new[] { "tenant_id", "name", "id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_client_sources_tenant_id_description_id",
+                table: "client_sources",
+                columns: new[] { "tenant_id", "description", "id" });
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "ix_operators_tenant_id_name_id",
+                table: "operators");
+
+            migrationBuilder.DropIndex(
+                name: "ix_installers_tenant_id_name_id",
+                table: "installers");
+
+            migrationBuilder.DropIndex(
+                name: "ix_client_sources_tenant_id_description_id",
+                table: "client_sources");
+
             migrationBuilder.DropColumn(
                 name: "active",
                 table: "operators");

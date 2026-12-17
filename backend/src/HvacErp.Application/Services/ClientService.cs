@@ -52,7 +52,6 @@ public class ClientService(IAppDbContext context) : IClientService
     public async Task<ClientDto> CreateAsync(UpsertClientRequest request, CancellationToken cancellationToken = default)
     {
         var client = new Client();
-        await context.EnsureOfferedClientSourceAsync(request.SourceId, null, cancellationToken);
         Apply(client, request);
         context.Clients.Add(client);
         await context.SaveChangesAsync(cancellationToken);
@@ -63,7 +62,6 @@ public class ClientService(IAppDbContext context) : IClientService
     {
         var client = await context.Clients.FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Client), id);
-        await context.EnsureOfferedClientSourceAsync(request.SourceId, client.SourceId, cancellationToken);
         Apply(client, request);
         await context.SaveChangesAsync(cancellationToken);
         return await GetByIdAsync(id, cancellationToken);

@@ -10,14 +10,9 @@ public class Installer : ITenantOwned
     public string? Mobile { get; set; }
     public string? Email { get; set; }
     public string? Department { get; set; }
-
-    /// <summary>Crew number: installers sharing it work together and share a lane in the calendar.</summary>
     public int? Crew { get; set; }
 
-    /// <summary>
-    /// Offered when a record is created or edited. An inactive one stays on the records that already
-    /// name it; only one nothing names can be deleted.
-    /// </summary>
+    /// <summary>False once retired: kept for the records that name them, no longer offered for new ones.</summary>
     public bool Active { get; set; } = true;
 }
 
@@ -32,10 +27,7 @@ public class Operator : ITenantOwned
     public int? Extension { get; set; }
     public string? Email { get; set; }
 
-    /// <summary>
-    /// Offered when a record is created or edited. An inactive one stays on the records that already
-    /// name it; only one nothing names can be deleted.
-    /// </summary>
+    /// <summary>False once retired: kept for the quotes that name them, no longer offered for new ones.</summary>
     public bool Active { get; set; } = true;
 }
 
@@ -47,10 +39,7 @@ public class ClientSource : ITenantOwned
     public int Id { get; set; }
     public string Description { get; set; } = string.Empty;
 
-    /// <summary>
-    /// Offered when a record is created or edited. An inactive one stays on the records that already
-    /// name it; only one nothing names can be deleted.
-    /// </summary>
+    /// <summary>False once retired: kept for the clients that name it, no longer offered for new ones.</summary>
     public bool Active { get; set; } = true;
 }
 

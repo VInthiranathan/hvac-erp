@@ -1,0 +1,106 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HvacErp.Application.Common;
+using HvacErp.Application.Dtos;
+using HvacErp.Domain.Entities;
+using HvacErp.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HvacErp.Api.Tests;
+
+/// <summary>
+/// The company's reference lists (installers, operators, client sources) through the real HTTP
+/// pipeline: the Admin's, paged, and retired rather than deleted once a record names an entry.
+/// </summary>
+public class ReferenceListsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<T>(JsonSerializerOptions.Web))!;
+    }
+
+    [Fact]
+    public async Task An_admin_adds_edits_retires_and_lists_installers()
+    {
+        var admin = factory.ClientAs("Admin", tenantId: 41);
+
+        var rossi = await ReadAsync<InstallerDto>(await admin.PostAsJsonAsync("/api/admin/installers",
+            new UpsertInstallerRequest("Rossi", "333 1", "rossi@example.test", null, 1)));
+        await ReadAsync<InstallerDto>(await admin.PostAsJsonAsync("/api/admin/installers",
+            new UpsertInstallerRequest("Bianchi", null, null, null, 2)));
+
+        var retired = await ReadAsync<InstallerDto>(await admin.PutAsJsonAsync($"/api/admin/installers/{rossi.Id}",
+            new UpsertInstallerRequest("Rossi", "333 1", "rossi@example.test", null, 1, Active: false)));
+        Assert.False(retired.Active);
+
+        var active = await admin.GetFromJsonAsync<PagedResult<InstallerDto>>("/api/admin/installers?active=true", JsonSerializerOptions.Web);
+        Assert.Equal(["Bianchi"], active!.Items.Select(i => i.Name));
+
+        // The pickers still see the retired one, flagged, for the records that name them.
+        var lookups = await admin.GetFromJsonAsync<List<InstallerDto>>("/api/lookups/installers", JsonSerializerOptions.Web);
+        Assert.Equal([("Bianchi", true), ("Rossi", false)], lookups!.Select(i => (i.Name, i.Active)));
+
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/admin/installers",
+            new UpsertInstallerRequest("rossi", null, null, null, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/admin/installers",
+            new UpsertInstallerRequest("Verdi", null, null, null, 0))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/installers/{rossi.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.DeleteAsync($"/api/admin/installers/{rossi.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_operator_named_on_a_quote_is_retired_not_deleted()
+    {
+        const int tenantId = 42, storeId = 142;
+        var admin = factory.ClientAs("Admin", tenantId, storeId.ToString());
+        var anna = await ReadAsync<OperatorDto>(await admin.PostAsJsonAsync("/api/admin/operators",
+            new UpsertOperatorRequest("AN", "Anna", 21, null)));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            using var system = db.AsSystem();
+            db.Stores.Add(new Store { Id = storeId, TenantId = tenantId, Name = "Main" });
+            db.Quotes.Add(new Quote
+            {
+                TenantId = tenantId, StoreId = storeId, Number = 1, OperatorId = anna.Id,
+                Client = new Client { TenantId = tenantId, Code = "RL1", FullName = "Mario Rossi" },
+            });
+            db.SaveChanges();
+        }
+
+        var refused = await admin.DeleteAsync($"/api/admin/operators/{anna.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("inactive", await refused.Content.ReadAsStringAsync());
+
+        var retired = await ReadAsync<OperatorDto>(await admin.PutAsJsonAsync($"/api/admin/operators/{anna.Id}",
+            new UpsertOperatorRequest("AN", "Anna", 21, null, Active: false)));
+        Assert.False(retired.Active);
+    }
+
+    [Fact]
+    public async Task Client_sources_are_the_admins_own_company_only()
+    {
+        var admin = factory.ClientAs("Admin", tenantId: 43);
+        await ReadAsync<ClientSourceDto>(await admin.PostAsJsonAsync("/api/admin/client-sources", new UpsertClientSourceRequest("Web")));
+
+        var own = await admin.GetFromJsonAsync<PagedResult<ClientSourceDto>>("/api/admin/client-sources", JsonSerializerOptions.Web);
+        Assert.Equal(["Web"], own!.Items.Select(s => s.Description));
+        var other = await factory.ClientAs("Admin", tenantId: 44).GetFromJsonAsync<PagedResult<ClientSourceDto>>("/api/admin/client-sources", JsonSerializerOptions.Web);
+        Assert.Empty(other!.Items);
+    }
+
+    [Theory]
+    [InlineData("installers")]
+    [InlineData("operators")]
+    [InlineData("client-sources")]
+    public async Task Only_an_admin_reads_or_changes_a_list(string list)
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientAs("Sales", tenantId: 43).GetAsync($"/api/admin/{list}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await factory.ClientAs("Sales", tenantId: 43).DeleteAsync($"/api/admin/{list}/1")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.ClientAs(null).GetAsync($"/api/admin/{list}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await factory.ClientAs("Admin", tenantId: 43).GetAsync($"/api/admin/{list}?sort=nope")).StatusCode);
+    }
+}

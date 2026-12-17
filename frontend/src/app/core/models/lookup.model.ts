@@ -1,29 +1,26 @@
-export interface ClientSource {
+/** Every reference-list entry: retired ones (`active` false) stay on the records that name them. */
+export interface ReferenceEntry {
   id: number;
-  description: string;
-  /** False once deactivated: kept on the records that name it, no longer offered for new ones (`offered()`). */
   active: boolean;
 }
 
-export interface Installer {
-  id: number;
+export interface ClientSource extends ReferenceEntry {
+  description: string;
+}
+
+export interface Installer extends ReferenceEntry {
   name: string;
   mobile?: string;
   email?: string;
   department?: string;
   crew?: number;
-  /** False once deactivated: kept on the records that name it, no longer offered for new ones (`offered()`). */
-  active: boolean;
 }
 
-export interface Operator {
-  id: number;
+export interface Operator extends ReferenceEntry {
   code: string;
   name: string;
   extension?: number;
   email?: string;
-  /** False once deactivated: kept on the records that name it, no longer offered for new ones (`offered()`). */
-  active: boolean;
 }
 
 export interface ProductType {

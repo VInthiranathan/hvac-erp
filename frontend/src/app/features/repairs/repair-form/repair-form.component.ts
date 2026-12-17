@@ -31,7 +31,7 @@ import { RepairDetail, RepairStatus, RepairType, UpsertRepairRequest } from '../
 import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { openDocument } from '../../../core/utils/open-document';
-import { offered } from '../../../core/utils/offered';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 type ServiceItemGroup = FormGroup<{
   serviceItemId: FormControl<number | null>;
@@ -41,6 +41,7 @@ type ServiceItemGroup = FormGroup<{
 @Component({
   selector: 'hvac-repair-form',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     RouterLink,
     DatePipe,
@@ -86,9 +87,7 @@ export class RepairFormComponent {
   protected repair = signal<RepairDetail | null>(null);
 
   protected serviceItemsList = signal<ServiceItemLookup[]>([]);
-  private allInstallers = signal<Installer[]>([]);
-  /** A new visit is given an active installer only; earlier visits show their installer by name. */
-  protected installers = computed(() => offered(this.allInstallers(), null));
+  protected installers = signal<Installer[]>([]);
 
   protected clientControl = new FormControl<Client | string | null>(null, {
     validators: [(control) => (control.value && typeof control.value === 'object' ? null : { required: true })],
@@ -132,7 +131,7 @@ export class RepairFormComponent {
 
   constructor() {
     this.lookupsService.getServiceItems().subscribe((items) => this.serviceItemsList.set(items));
-    this.lookupsService.getInstallers().subscribe((installers) => this.allInstallers.set(installers));
+    this.lookupsService.getInstallers().subscribe((installers) => this.installers.set(installers));
     this.lookupsService
       .getRepairStatuses()
       .subscribe((rows) => this.statuses.set(rows.map((r) => r.code as RepairStatus)));

@@ -17,9 +17,9 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { CurrentUserService } from '../../../core/services/current-user.service';
 import { Client, UpsertClientRequest } from '../../../core/models/client.model';
 import { ClientSource } from '../../../core/models/lookup.model';
-import { offered } from '../../../core/utils/offered';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { safeFileName, saveFile } from '../../../core/utils/save-file';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 export interface ClientFormDialogData {
   client?: Client;
@@ -28,6 +28,7 @@ export interface ClientFormDialogData {
 @Component({
   selector: 'hvac-client-form-dialog',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -76,10 +77,7 @@ export class ClientFormDialogComponent {
   protected referralControl = new FormControl<Client | string | null>(null);
 
   constructor() {
-    // A deactivated source stays on the clients that came from it, but is not offered for others.
-    this.lookupsService
-      .getClientSources()
-      .subscribe((sources) => this.clientSources.set(offered(sources, this.data.client?.sourceId)));
+    this.lookupsService.getClientSources().subscribe((sources) => this.clientSources.set(sources));
 
     const referredById = this.data.client?.referredByClientId;
     if (referredById) {

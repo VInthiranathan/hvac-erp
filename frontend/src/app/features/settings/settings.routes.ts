@@ -2,14 +2,26 @@ import { Routes } from '@angular/router';
 import { adminGuard, platformAdminGuard, settingsGuard } from '../../core/guards/admin.guard';
 import { SettingsLayoutComponent } from './layout/settings-layout.component';
 
+const referenceList = () =>
+  import('./reference-lists/reference-list.component').then((m) => m.ReferenceListComponent);
+
+/** The company's reference lists: one screen, told which list by `data.list`. */
+const REFERENCE_LIST_ROUTES: Routes = [
+  { path: 'installers', list: 'installers' },
+  { path: 'operators', list: 'operators' },
+  { path: 'client-sources', list: 'clientSources' },
+].map(({ path, list }) => ({
+  path,
+  data: { crumb: `settingsTree.sections.${list}.title`, list },
+  loadComponent: referenceList,
+}));
+
 const overview = () =>
   import('./overview/settings-overview.component').then((m) => m.SettingsOverviewComponent);
 const branding = () =>
   import('./branding-settings/branding-settings.component').then(
     (m) => m.BrandingSettingsComponent,
   );
-const referenceData = () =>
-  import('./reference-data/reference-data.component').then((m) => m.ReferenceDataComponent);
 
 /**
  * Settings as a tree: `/settings` → `deployment` (platform administrators) and `company` (the
@@ -78,22 +90,7 @@ export const SETTINGS_ROUTES: Routes = [
             loadComponent: () =>
               import('./members/members.component').then((m) => m.MembersComponent),
           },
-          // Installers (and crews), operators and client sources: one screen, one list per route.
-          {
-            path: 'installers',
-            data: { crumb: 'settingsTree.sections.installers.title', list: 'installers' },
-            loadComponent: referenceData,
-          },
-          {
-            path: 'operators',
-            data: { crumb: 'settingsTree.sections.operators.title', list: 'operators' },
-            loadComponent: referenceData,
-          },
-          {
-            path: 'client-sources',
-            data: { crumb: 'settingsTree.sections.clientSources.title', list: 'clientSources' },
-            loadComponent: referenceData,
-          },
+          ...REFERENCE_LIST_ROUTES,
           {
             path: 'erp-connection',
             data: { crumb: 'settingsTree.sections.erpConnection.title' },
