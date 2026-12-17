@@ -124,6 +124,15 @@ see it, and another instance only catches up when the entries expire.
 - **Migrations**: one per change, generated with `dotnet ef migrations add`; data moves in the same
   migration with a working `Down`; a Postgres test for any migration that transforms data. CI fails
   when the model changed without a migration (`has-pending-model-changes`).
+- **Migrations deploy before the code** (`dotnet HvacErp.Api.dll migrate`, the host's pre-deploy
+  step), so for a few minutes the *previous* release runs on the *new* schema, and a rollback runs
+  it there for good. Every migration must therefore keep the previous release working:
+  - adding a table, a nullable column, a column with a default or an index: one release;
+  - dropping, renaming or retyping a column or table: two releases — first stop reading and writing
+    it (or add the new one and backfill it, writing both), then drop it in the next release;
+  - a new `NOT NULL` column without a default: add it nullable, backfill, then constrain it.
+  CI's *Migration safety* job flags `DropTable` / `DropColumn` / `Rename*` / `AlterColumn` in a
+  pull request's new migrations for the reviewer to check against this rule.
 - **Every public type and member has a `<summary>`** — enforced by `XmlDocumentationCoverageTests`,
   surfaced in Swagger.
 - **A list endpoint returns a page.** Its query derives from `PageRequest` (page, size ≤ 100, sort,

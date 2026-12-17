@@ -161,6 +161,19 @@ if (args.Contains("move-branding-assets", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+// `migrate` applies this release's pending EF migrations and exits — the host's pre-deploy step
+// (Render: `dotnet HvacErp.Api.dll migrate`), so a failing migration stops the deploy. `--list`
+// only shows what is applied and pending.
+if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    await DatabaseMigrator.RunAsync(
+        scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+        Console.Out,
+        listOnly: args.Contains("--list", StringComparer.OrdinalIgnoreCase));
+    return;
+}
+
 // Seed commands write through a context fixed on one tenant and its first store: the first tenant
 // (the one the migration creates) unless `--tenant <id>` names another.
 // `seed-demo` layers a large, interlinked demo/test dataset (clients, quotes, repairs,

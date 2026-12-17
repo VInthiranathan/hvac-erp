@@ -60,7 +60,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | F-Gas compliance register | ❌ | §17 — records exist, the register does not; Italian Banca Dati F-gas integration planned |
 | Notifications and document archive | ❌ | §18 |
 | Warehouse and purchasing | ❌ | §19 |
-| Platform and quality | 🟡 | §20 — telemetry done |
+| Platform and quality | 🟡 | §20 — telemetry and migrations on deploy done |
 | Operations checklist for a deployment | — | §21 |
 | Open product questions | — | §22 |
 
@@ -1078,9 +1078,13 @@ Not features; they keep the features above cheap to build and safe to run.
   DTOs. Generate the TypeScript types from the OpenAPI document in CI and fail on drift.
 - [ ] **End-to-end smoke suite** (Playwright, already in §8 and §9): sign in, create a quote
   through the wizard, generate the PDF, confirm, schedule by drag, complete on a phone viewport.
-- [ ] **Migrations on deploy**: applied by hand today (§21). A migration bundle run as a
-  pre-deploy step, with the drift check already in CI, plus a rule for changes that need two
-  releases (add, backfill, then drop).
+- [x] **Migrations on deploy**: `dotnet HvacErp.Api.dll migrate` (`DatabaseMigrator`; `--list`
+  shows applied / pending only) runs as the host's pre-deploy command from the same image and
+  settings as the API; a failing migration exits non-zero and stops the deploy. It warns about
+  migrations the database has and the release does not (a rollback). The two-release rule for
+  destructive changes is in ARCHITECTURE.md (*Migrations deploy before the code*); CI's *Migration
+  safety* job flags drops, renames and retypes in a pull request. The command was chosen over an
+  EF bundle: no second build, and it reads the API's own configuration.
 - [ ] **Module switches**: `enabled_modules` per deployment (later per tenant, §6) hiding
   navigation and refusing the endpoints of modules a company does not use — warehouse, F-Gas, ERP,
   field app.
@@ -1097,8 +1101,14 @@ Not features; they keep the features above cheap to build and safe to run.
   drill written down.
 - [ ] **Legacy import tool**: a repeatable importer (clients, catalogue, open quotes, repairs) from
   CSV exports of a previous system, with a dry run — the first thing a new deployment asks for.
-- [ ] **More languages**: the Transloco and PDF-caption mechanism takes a third language as data;
-  a CI check that every key exists in every language file.
+- [x] **More languages**: a third language is data. UI: `public/i18n/<code>.json` plus its code in
+  `UI_LANGUAGES` (`core/i18n/languages.ts`, which Transloco, the language menu and `write-env.mjs`'s
+  check of `HVAC_DEFAULT_LANGUAGE` read). PDF: a label set registered in `PdfLabels.ByLanguage`,
+  section text in `PdfTemplateDefaults`, the code in `PDF_LANGUAGES`. Checks: `npm run check:i18n`
+  in CI (same keys as `en.json`, no empty values, same `{{ placeholders }}`, every language named
+  in every file, file set = `UI_LANGUAGES`, `PDF_LANGUAGES` = `PdfLabels`' registry);
+  `PdfLanguageTests` (every caption and every default heading English has, per supported
+  language).
 - [ ] `prettier --check` in CI once the existing files are tidied (from §21).
 - [ ] **Angular 22 upgrade** before 2027-03-31: removes the `tar` exception from
   `frontend/audit-allowlist.json` (the Security workflow fails once it expires) and the moderate
@@ -1143,8 +1153,12 @@ Not code — settings each deployment should have. See the README's *Deployment*
   export-worker lock of §5.
 - [ ] Persist ASP.NET data-protection keys (today they live in the container; only matters for
   anything that relies on them across restarts).
-- [ ] Migrations are applied by hand (`dotnet ef database update` or the generated script); CI's
-  deploy summary flags pending ones.
+- [ ] Render **Pre-Deploy Command** `dotnet HvacErp.Api.dll migrate` (Settings → Build & Deploy;
+  paid instance types). Without it, migrations are applied by hand (`dotnet run -- migrate` from
+  `backend/src/HvacErp.Api` with the API's connection string); CI's deploy summary flags pending
+  ones either way. The connection string must be the session pooler (port 5432) or a direct
+  connection: EF takes a session lock while it migrates, which the transaction pooler (6543)
+  cannot hold.
 - [ ] Database backups and a tested restore (§20).
 - [ ] Tidy the frontend files that fail `prettier --check`, then add the check to CI.
 

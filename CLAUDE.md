@@ -30,11 +30,13 @@ dotnet tool run dotnet-ef migrations has-pending-model-changes --project src/Hva
 dotnet run                 # http://localhost:5299, Swagger at /swagger
 dotnet run -- seed         # lookup data
 dotnet run -- seed-demo    # large demo dataset
+dotnet run -- migrate      # apply pending EF migrations (--list: show only); the pre-deploy step
 
 # Frontend (from frontend/)
 npm install
 npm start                  # http://localhost:4200
 npx ng test --watch=false  # Vitest
+npm run check:i18n         # every key in every language file (CI)
 npm run build              # production build (needs the HVAC_* variables)
 ```
 
@@ -54,7 +56,9 @@ npm run build              # production build (needs the HVAC_* variables)
   step with `QuotePricingService`.
 - Update the README and `docs/ROADMAP.md` in the same change when behaviour or status changes, then
   regenerate the dashboard: `node docs/dashboard/build.mjs` (CI's `--check` fails on a stale page).
-- Migrations are not applied by CI; note in the commit when a deployment needs one.
+- Migrations are applied by the deployment's pre-deploy `migrate` command (or by hand), not by CI;
+  note in the commit when a deployment needs one. A migration must keep the previous release
+  working: drops, renames and retypes take two releases (ARCHITECTURE.md, *Migrations*).
 
 ## Pull requests
 
