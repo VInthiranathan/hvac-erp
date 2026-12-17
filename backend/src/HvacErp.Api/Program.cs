@@ -12,6 +12,7 @@ using HvacErp.Application.Common;
 using HvacErp.Infrastructure;
 using HvacErp.Domain.Enums;
 using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Persistence.Import;
 using HvacErp.Infrastructure.Persistence.Seed;
 using HvacErp.Infrastructure.Services.Storage;
 
@@ -27,6 +28,12 @@ if (!builder.Environment.IsDevelopment())
         options.UseUtcTimestamp = true;
         options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
     });
+}
+
+// The import command's report is its output: keep EF's per-query logs from burying it.
+if (args.Length > 0 && string.Equals(args[0], "import", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
 }
 
 // Error reporting: Sentry is wired only when a DSN is configured (Sentry__Dsn on Render), so local
@@ -171,6 +178,59 @@ if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase))
         scope.ServiceProvider.GetRequiredService<AppDbContext>(),
         Console.Out,
         listOnly: args.Contains("--list", StringComparer.OrdinalIgnoreCase));
+    return;
+}
+
+// `import <kind> <file.csv> [<kind> <file.csv>…] [--apply] [--tenant <id>]` loads clients and the
+// catalogue from a previous system's CSV exports (kinds: clients, price-lists, products). A dry run
+// unless --apply; nothing is written while any row is rejected. See LegacyImporter and the README.
+if (args.Length > 0 && string.Equals(args[0], "import", StringComparison.OrdinalIgnoreCase))
+{
+    var files = new List<ImportFile>();
+    int? importTenantId = null;
+    for (var i = 1; i < args.Length; i++)
+    {
+        if (string.Equals(args[i], "--apply", StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
+        if (string.Equals(args[i], "--tenant", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && int.TryParse(args[i + 1], out var tenant))
+        {
+            importTenantId = tenant;
+            i++;
+            continue;
+        }
+        ImportKind? kind = args[i].ToLowerInvariant() switch
+        {
+            "clients" => ImportKind.Clients,
+            "price-lists" => ImportKind.PriceLists,
+            "products" => ImportKind.Products,
+            _ => null,
+        };
+        if (kind is null || i + 1 >= args.Length || !File.Exists(args[i + 1]))
+        {
+            Console.Error.WriteLine(kind is null
+                ? $"import: unknown kind '{args[i]}' (clients, price-lists, products)."
+                : $"import: no file '{(i + 1 < args.Length ? args[i + 1] : "")}' for {args[i]}.");
+            Environment.ExitCode = 2;
+            return;
+        }
+        files.Add(new ImportFile(kind.Value, Path.GetFileName(args[i + 1]), await File.ReadAllTextAsync(args[i + 1])));
+        i++;
+    }
+    if (files.Count == 0)
+    {
+        Console.Error.WriteLine("import: name at least one <kind> <file.csv> pair, e.g. import price-lists lists.csv products units.csv");
+        Environment.ExitCode = 2;
+        return;
+    }
+
+    var apply = args.Contains("--apply", StringComparer.OrdinalIgnoreCase);
+    using var scope = app.Services.CreateScope();
+    await using var context = await SeedContext.CreateAsync(scope.ServiceProvider, importTenantId);
+    var importReport = await new LegacyImporter(context).RunAsync(files, apply);
+    importReport.Write(Console.Out, apply);
+    Environment.ExitCode = importReport.HasRejections ? 1 : 0;
     return;
 }
 

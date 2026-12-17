@@ -1110,8 +1110,16 @@ Not features; they keep the features above cheap to build and safe to run.
   load test (the demo dataset × 10) with `EXPLAIN` checked for the list queries of §8.
 - [ ] **Backups**: point-in-time recovery or scheduled dumps, storage included, and a restore
   drill written down.
-- [ ] **Legacy import tool**: a repeatable importer (clients, catalogue, open quotes, repairs) from
-  CSV exports of a previous system, with a dry run — the first thing a new deployment asks for.
+- [x] **Legacy import tool — clients and catalogue**: `dotnet run -- import <kind> <file.csv> …
+  [--apply] [--tenant <id>]` loads clients (by `code`, with source and referral), price lists (by
+  description, with discount tiers) and units (by price list + brand + model) from CSV exports of a
+  previous system. A dry run unless `--apply`; nothing is written while any row is rejected; a rerun
+  of the same files changes nothing and an empty cell keeps the stored value. Lengths come from the
+  EF model; either decimal separator. Not audited (a CLI run has no user): its report is the record.
+  `LegacyImporter`, `LegacyImporterTests`, `LegacyImportPostgresTests`; README *Importing from a
+  previous system*.
+- [ ] **Legacy import tool — open quotes and repairs**: same command and rules; needs the client
+  and catalogue keys above, plus a mapping of the old system's statuses onto the lookup codes.
 - [x] **More languages**: a third language is data. UI: `public/i18n/<code>.json` plus its code in
   `UI_LANGUAGES` (`core/i18n/languages.ts`, which Transloco, the language menu and `write-env.mjs`'s
   check of `HVAC_DEFAULT_LANGUAGE` read). PDF: a label set registered in `PdfLabels.ByLanguage`,

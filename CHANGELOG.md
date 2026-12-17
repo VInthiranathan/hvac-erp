@@ -19,6 +19,11 @@ same pull request as the change.
   quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
   written in the same transaction as the change. Admins read it under Settings → Company → Audit
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
+- The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
+  ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
+- **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
+  price lists and units from a previous system's CSV exports, repeatably and with a dry run
+  ([README](README.md#importing-from-a-previous-system)). No migration.
 - **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
   the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
   `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
