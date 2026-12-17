@@ -30,6 +30,7 @@ dotnet tool run dotnet-ef migrations has-pending-model-changes --project src/Hva
 dotnet run                 # http://localhost:5299, Swagger at /swagger
 dotnet run -- seed         # lookup data
 dotnet run -- seed-demo    # large demo dataset
+dotnet run -- import clients clients.csv [--apply]   # legacy CSV import (README); dry run without --apply
 dotnet run -- migrate      # apply pending EF migrations (--list: show only); the pre-deploy step
 
 # Frontend (from frontend/)

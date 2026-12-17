@@ -21,6 +21,9 @@ same pull request as the change.
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
 - The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
   ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
+- **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
+  price lists and units from a previous system's CSV exports, repeatably and with a dry run
+  ([README](README.md#importing-from-a-previous-system)). No migration.
 
 ## 2026-12-17
 
