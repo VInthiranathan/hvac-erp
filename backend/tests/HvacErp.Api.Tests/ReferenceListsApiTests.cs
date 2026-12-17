@@ -92,6 +92,25 @@ public class ReferenceListsApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         Assert.Empty(other!.Items);
     }
 
+    [Fact]
+    public async Task A_retired_source_stays_on_its_client_but_is_not_given_to_another()
+    {
+        var admin = factory.ClientAs("Admin", tenantId: 45);
+        var fair = await ReadAsync<ClientSourceDto>(await admin.PostAsJsonAsync("/api/admin/client-sources", new UpsertClientSourceRequest("Trade fair")));
+        var client = await ReadAsync<ClientDto>(await admin.PostAsJsonAsync("/api/clients",
+            new UpsertClientRequest("RS1", "Mario Rossi", null, null, null, null, null, null, null, null, fair.Id, null)));
+        await ReadAsync<ClientSourceDto>(await admin.PutAsJsonAsync($"/api/admin/client-sources/{fair.Id}", new UpsertClientSourceRequest("Trade fair", Active: false)));
+
+        var kept = await admin.PutAsJsonAsync($"/api/clients/{client.Id}",
+            new UpsertClientRequest("RS1", "Mario Rossi Jr", null, null, null, null, null, null, null, null, fair.Id, null));
+        Assert.Equal(fair.Id, (await ReadAsync<ClientDto>(kept)).SourceId);
+
+        var refused = await admin.PostAsJsonAsync("/api/clients",
+            new UpsertClientRequest("RS2", "Luigi Verdi", null, null, null, null, null, null, null, null, fair.Id, null));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("no longer active", await refused.Content.ReadAsStringAsync());
+    }
+
     [Theory]
     [InlineData("installers")]
     [InlineData("operators")]
