@@ -754,7 +754,7 @@ new policy shape.
   paged screen per list on `/api/admin/{installers,operators,client-sources}` (`AdminOnly`), with an
   `active` flag on each entry (migration `ReferenceListsActive`). Deleting an entry a record names
   is refused (409) — it is retired instead, and pickers offer only active entries plus the one a
-  record already names.*
+  record already names; the API refuses a newly chosen retired entry (400).*
 - [ ] Generic editor for the structural lookups (labels, colours, order and active flag of
   statuses, VAT options, day slots, departments). They are shared by every company and the SPA
   translates them by code, so this is a platform administrator's screen.

@@ -44,6 +44,9 @@ same pull request as the change.
   answered, accepted the key, or could not be reached.
 
 ### Fixed
+- The API refused nothing when a client, quote, installation, repair visit or member was given a
+  retired installer, operator or client source (only the pickers hid them): such a newly chosen entry
+  is now refused with 400, while a record keeps the one it already names. No migration.
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
   sign-in answer cached from just before the commit for up to the cache's lifetime: the access cache
   is now cleared again when the transaction commits.

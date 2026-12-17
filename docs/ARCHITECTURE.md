@@ -117,7 +117,8 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   sources, like the lookup tables) carry `active`. A delete of one a record still names is refused
   with 409 — a `SET NULL` foreign key would otherwise blank history silently — and the entry is
   retired instead. Lists return retired entries too; a picker offers the active ones plus the one
-  the record already names (the SPA's `selectable` pipe).
+  the record already names (the SPA's `selectable` pipe), and the service saving the record checks
+  the same (`OfferedReferences`: 400 for a retired entry newly put on it, as for incentive schemes).
 - **Domain exceptions map to HTTP in one place.** `ApiExceptionHandler`: `NotFoundException` → 404,
   `ConflictException` → 409, `BusinessRuleException` → 400, `ForbiddenException` → 403, Postgres
   check / foreign-key violations → 400. Throw the domain exception; don't set status codes in

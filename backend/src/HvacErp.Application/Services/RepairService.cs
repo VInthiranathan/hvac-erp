@@ -119,6 +119,7 @@ public class RepairService(IAppDbContext context, ICurrentUser currentUser, IFil
     {
         var repair = await context.Repairs.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Repair), id);
+        await context.EnsureOfferedInstallerAsync(request.InstallerId, null, cancellationToken);
 
         var entry = new RepairScheduleEntry
         {
