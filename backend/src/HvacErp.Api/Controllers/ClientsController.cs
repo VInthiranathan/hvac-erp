@@ -11,7 +11,7 @@ namespace HvacErp.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/clients")]
-public class ClientsController(IClientService clients) : ControllerBase
+public class ClientsController(IClientService clients, IClientDataService clientData) : ControllerBase
 {
     /// <summary>
     /// One page of clients: <c>page</c> (from 1), <c>size</c> (1–100, default 25), <c>sort</c>
@@ -28,6 +28,16 @@ public class ClientsController(IClientService clients) : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ClientDto>> GetById(int id, CancellationToken cancellationToken) =>
         Ok(await clients.GetByIdAsync(id, cancellationToken));
+
+    /// <summary>
+    /// Everything held about one client, for a data-access request: the registry entry and every quote,
+    /// ERP order, repair, installation and F-Gas record that names them (documents by name, no links).
+    /// Recorded in the audit trail. Admin only; the caller must work across every store (400 otherwise).
+    /// </summary>
+    [HttpGet("{id:int}/export")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public async Task<ActionResult<ClientDataExportDto>> Export(int id, CancellationToken cancellationToken) =>
+        Ok(await clientData.ExportAsync(id, cancellationToken));
 
     /// <summary>Creates a client. 409 when the client code is already taken.</summary>
     [HttpPost]

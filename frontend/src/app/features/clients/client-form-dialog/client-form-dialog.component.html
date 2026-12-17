@@ -85,6 +85,21 @@
 
   <mat-dialog-actions align="end">
     @if (isEdit && isAdmin()) {
+      <button
+        mat-button
+        type="button"
+        class="client-dialog__export"
+        [disabled]="exporting()"
+        [title]="'clients.exportHint' | transloco"
+        (click)="exportData()"
+      >
+        @if (exporting()) {
+          <mat-spinner diameter="18" />
+        } @else {
+          <mat-icon>download</mat-icon>
+        }
+        {{ 'clients.export' | transloco }}
+      </button>
       <button mat-button color="warn" type="button" class="client-dialog__delete" [disabled]="submitting()" (click)="deleteClient()">
         <mat-icon>delete</mat-icon>
         {{ 'common.delete' | transloco }}

@@ -45,3 +45,35 @@
 .erp-connection__delete {
   color: var(--mat-sys-error);
 }
+
+.erp-connection__test {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+
+  mat-icon {
+    flex: none;
+    color: var(--mat-sys-primary);
+  }
+
+  strong {
+    display: block;
+  }
+}
+
+.erp-connection__test--failed {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+
+  mat-icon {
+    color: inherit;
+  }
+}
+
+.erp-connection__test-detail {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}

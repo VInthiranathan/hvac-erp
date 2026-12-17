@@ -63,6 +63,16 @@ public class TenantSettingsApiTests(SecretsApiFactory factory) : IClassFixture<S
         Assert.DoesNotContain("super-secret-key", stored.ApiKeyProtected);
     }
 
+    [Fact]
+    public async Task Testing_a_missing_connection_says_so_without_calling_anything()
+    {
+        var response = await factory.ClientAs("Admin", tenantId: 12).PostAsync("/api/admin/erp-connection/test", null);
+
+        response.EnsureSuccessStatusCode();
+        var result = (await response.Content.ReadFromJsonAsync<ErpConnectionTestDto>(JsonSerializerOptions.Web))!;
+        Assert.Equal((false, ErpConnectionOutcomes.NotConfigured, (int?)null), (result.Success, result.Outcome, result.StatusCode));
+    }
+
     [Theory]
     [InlineData("http://erp.example.com/api")]
     [InlineData("https://169.254.169.254/latest")]

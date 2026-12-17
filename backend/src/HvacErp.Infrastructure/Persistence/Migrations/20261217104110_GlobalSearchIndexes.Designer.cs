@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace HvacErp.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261217103223_GlobalSearchIndexes")]
+    [Migration("20261217104110_GlobalSearchIndexes")]
     partial class GlobalSearchIndexes
     {
         /// <inheritdoc />
@@ -129,7 +129,7 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audit_entries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('Created', 'Updated', 'Deleted')");
+                            t.HasCheckConstraint("ck_audit_entries_action", "action IN ('Created', 'Updated', 'Deleted', 'Exported')");
                         });
                 });
 

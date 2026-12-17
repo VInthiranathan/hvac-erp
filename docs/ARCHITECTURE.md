@@ -42,9 +42,14 @@ claims; a selection that cannot be honoured grants *nothing* — it never falls 
 tenant. Roles are per tenant, so the role claim is the role in the tenant of this request.
 Answers are reused for a few seconds per user and selection (`AccessCache`); any save that touches
 users, memberships, store access, stores or tenants clears that cache through
-`AccessChangeInterceptor`, which every `AppDbContext` registration must carry. Do not change those
-tables with `ExecuteUpdate` / `ExecuteDelete` or raw SQL from the API: the interceptor would not
-see it, and another instance only catches up when the entries expire.
+`AccessChangeInterceptor`, which every `AppDbContext` registration must carry. It clears it again
+when the transaction around the save commits or rolls back (an audited save runs in one), since
+other requests read the old rows until then. Do not change those tables with `ExecuteUpdate` /
+`ExecuteDelete` or raw SQL from the API: the interceptor would not see it, and another instance
+only catches up when the entries expire.
+
+A request that must see every store whichever one is selected (a client's data export) sets the
+SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` out of it.
 
 **Three layers enforce it**, each sufficient on its own:
 
@@ -169,7 +174,9 @@ see it, and another instance only catches up when the entries expire.
   then recorded as changed, never its value); `jsonb` columns are recorded the same way on their
   own. Audited tables are changed through `SaveChanges` only: an `ExecuteUpdate` / `ExecuteDelete`
   or raw SQL on them bypasses the trail. Only a save made for a person (`ICurrentUser.Id`) writes
-  entries; seeding and workers write none.
+  entries; seeding and workers write none. An act that reads rather than changes but must leave a
+  trace (a client's data export) adds its own entry with an action of `AuditActions` — a new action
+  also widens the `ck_audit_entries_action` check constraint and gets a label in the SPA.
 - **External calls go through ports and outboxes.** Anything sent to another system (ERP today)
   is written to an outbox table in the same transaction as the business change and sent by a worker
   with retries; the business flow never waits on the remote system. A row is claimed before it is

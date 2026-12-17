@@ -42,6 +42,14 @@ public sealed record UpdateErpConnectionRequest(
     string? ApiKey,
     bool RemoveApiKey = false);
 
+/// <summary>What testing the saved connection found.</summary>
+/// <param name="Success">The ERP answered and accepted the key.</param>
+/// <param name="Outcome">One of <see cref="ErpConnectionOutcomes"/>.</param>
+/// <param name="Message">What happened, in English, for the log or a detail line.</param>
+/// <param name="StatusCode">The ERP's HTTP status, when it answered.</param>
+/// <param name="ElapsedMs">How long the check took.</param>
+public sealed record ErpConnectionTestDto(bool Success, string Outcome, string Message, int? StatusCode, long ElapsedMs);
+
 /// <summary>Whether the server may call an ERP at a given address.</summary>
 public interface IErpAddressPolicy
 {
@@ -66,6 +74,12 @@ public interface IErpConnectionService
     /// again. Admin only.
     /// </summary>
     Task DeleteAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Checks the saved connection — switched on or not — with a call that changes nothing in the
+    /// ERP: does it answer at that address, and does it accept the key. Admin only.
+    /// </summary>
+    Task<ErpConnectionTestDto> TestAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>Default <see cref="IErpConnectionService"/>.</summary>
@@ -74,7 +88,8 @@ public sealed partial class ErpConnectionService(
     ISecretProtector secrets,
     IErpAddressPolicy addresses,
     ICurrentUser currentUser,
-    TimeProvider clock) : IErpConnectionService
+    TimeProvider clock,
+    IErpConnectorResolver connectors) : IErpConnectionService
 {
     /// <summary>The header the API key goes in unless the Admin says otherwise.</summary>
     public const string DefaultApiKeyHeader = "X-Api-Key";
@@ -159,6 +174,40 @@ public sealed partial class ErpConnectionService(
             context.TenantErpConnections.Remove(row);
             await context.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<ErpConnectionTestDto> TestAsync(CancellationToken cancellationToken = default)
+    {
+        currentUser.EnsureInRole(Operation, UserRole.Admin);
+        var started = clock.GetTimestamp();
+        var result = await CheckAsync(cancellationToken);
+        var elapsed = (long)clock.GetElapsedTime(started).TotalMilliseconds;
+        return new ErpConnectionTestDto(result.Success, result.Outcome, result.Message, result.StatusCode, elapsed);
+    }
+
+    private async Task<ErpCheckResult> CheckAsync(CancellationToken cancellationToken)
+    {
+        var row = await FindAsync(tracked: false, cancellationToken);
+        if (row is null)
+        {
+            return new ErpCheckResult(ErpConnectionOutcomes.NotConfigured, "The company has no ERP connection.", null);
+        }
+
+        var apiKey = row.ApiKeyProtected is null ? null : secrets.Unprotect(row.ApiKeyProtected, ErpConnections.ApiKeyPurpose(row.TenantId));
+        if (row.ApiKeyProtected is not null && apiKey is null)
+        {
+            return new ErpCheckResult(
+                ErpConnectionOutcomes.KeyUnreadable, "The stored API key can no longer be read: enter it again.", null);
+        }
+
+        if (connectors.ByName(row.Provider) is not { } connector)
+        {
+            return new ErpCheckResult(ErpConnectionOutcomes.NotSupported, $"No connector is installed for '{row.Provider}'.", null);
+        }
+
+        var settings = new ErpConnectionSettings(row.TenantId, row.Provider, row.BaseUrl, row.ApiKeyHeader, apiKey);
+        return await connector.CheckConnectionAsync(settings, cancellationToken);
     }
 
     /// <summary>The caller's company's row, picked by the request's own tenant on top of the context's filter.</summary>

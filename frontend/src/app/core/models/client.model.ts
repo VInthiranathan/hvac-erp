@@ -37,3 +37,20 @@ export interface ClientListQuery extends PageQuery {
   sourceId?: number;
   city?: string;
 }
+
+/**
+ * Everything held about one client, for a data-access request (`GET /api/clients/{id}/export`):
+ * their registry entry and every quote, ERP order, repair, installation and F-Gas record naming
+ * them. Saved as a file as it comes; the SPA reads only what names the file.
+ */
+export interface ClientDataExport {
+  exportedAt: string;
+  exportedBy: string | null;
+  client: Client;
+  referredByClientCode: string | null;
+  quotes: unknown[];
+  erpOrders: unknown[];
+  repairs: unknown[];
+  installations: unknown[];
+  fGasRecords: unknown[];
+}

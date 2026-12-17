@@ -608,10 +608,24 @@
     "deleted": "ERP connection deleted",
     "saved": "ERP connection saved",
     "saveError": "Could not save the ERP connection",
-    "loadError": "Could not load the ERP connection"
+    "loadError": "Could not load the ERP connection",
+    "test": {
+      "button": "Test connection",
+      "saveFirst": "Save or revert your changes first: the test uses the saved connection.",
+      "error": "Could not run the test. Try again.",
+      "elapsed": "{{ms}} ms",
+      "ok": "The ERP answered and accepted the key.",
+      "notConfigured": "There is no saved connection to test.",
+      "keyUnreadable": "The stored API key can no longer be read: enter it again and save.",
+      "unreachable": "The ERP could not be reached at this address.",
+      "keyRefused": "The ERP answered but refused the key: check the key and its header.",
+      "notFound": "The ERP answered but has no connection check at this address: check the address.",
+      "erpError": "The ERP answered with an error.",
+      "notSupported": "This kind of connection cannot be tested."
+    }
   },
   "auditLog": {
-    "subtitle": "Every change to the company's access, settings, catalogue and clients, and every deleted quote, repair, installation or F-gas record. Secrets are recorded as changed, never their value.",
+    "subtitle": "Every change to the company's access, settings, catalogue and clients, and every deleted quote, repair, installation or F-gas record. Secrets are recorded as changed, never their value. Client data exports are recorded too.",
     "search": "Search by person or record key",
     "empty": "No changes recorded.",
     "at": "When",
@@ -621,11 +635,13 @@
     "action": "Action",
     "changes": "Changes",
     "changed": "changed",
+    "exported": "Everything held about the client was exported.",
     "more": "+{{count}} more",
     "actions": {
       "Created": "Created",
       "Updated": "Updated",
-      "Deleted": "Deleted"
+      "Deleted": "Deleted",
+      "Exported": "Exported"
     },
     "entities": {
       "Tenant": "Company",
@@ -679,7 +695,10 @@
     "deletePrompt": "Permanently delete this client?",
     "deleted": "Client deleted",
     "deleteBlocked": "This client still has quotes or repairs — delete those first.",
-    "deleteError": "Could not delete the client"
+    "deleteError": "Could not delete the client",
+    "export": "Export data",
+    "exportHint": "Everything held about this client, in every store, as a file (for a data-access request). The export is recorded in the audit log.",
+    "exportError": "Could not export the client's data"
   },
   "quotes": {
     "title": "Quotes",
