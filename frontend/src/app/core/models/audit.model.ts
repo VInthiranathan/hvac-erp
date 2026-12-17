@@ -1,9 +1,9 @@
 import { PageQuery } from './paging.model';
 
-/** What happened to the record. */
-export type AuditAction = 'Created' | 'Updated' | 'Deleted';
+/** What happened to the record; `Exported` is a client's data export, which changes nothing. */
+export type AuditAction = 'Created' | 'Updated' | 'Deleted' | 'Exported';
 
-export const AUDIT_ACTIONS: readonly AuditAction[] = ['Created', 'Updated', 'Deleted'];
+export const AUDIT_ACTIONS: readonly AuditAction[] = ['Created', 'Updated', 'Deleted', 'Exported'];
 
 /**
  * The kinds of record the API audits (`AuditedEntities`), in the order the filter offers them. The

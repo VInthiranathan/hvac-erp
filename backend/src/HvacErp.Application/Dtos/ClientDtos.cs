@@ -47,3 +47,45 @@ public record UpsertClientRequest(
     string? ShippingCity,
     int? SourceId,
     int? ReferredByClientId);
+
+/// <summary>
+/// Everything held about one client, for a data-access request: their registry entry and every quote,
+/// order sent to the ERP, repair, installation and F-Gas record that names them. Documents are listed
+/// by name (each opens from its record); no link is included.
+/// </summary>
+/// <param name="ExportedAt">When the export was made (UTC).</param>
+/// <param name="ExportedBy">Who made it.</param>
+/// <param name="Client">The registry entry.</param>
+/// <param name="ReferredByClientCode">The code of the client who referred them, if any.</param>
+/// <param name="Quotes">Every quote, with its lines, status history and attachments.</param>
+/// <param name="ErpOrders">Every order sent to the ERP for those quotes, with the payload as sent.</param>
+/// <param name="Repairs">Every repair and revision, with lines, visits and status history.</param>
+/// <param name="Installations">Every scheduled installation of those quotes.</param>
+/// <param name="FGasRecords">Every F-Gas record of those quotes and repairs.</param>
+public record ClientDataExportDto(
+    DateTime ExportedAt,
+    string? ExportedBy,
+    ClientDto Client,
+    string? ReferredByClientCode,
+    IReadOnlyList<QuoteDetailDto> Quotes,
+    IReadOnlyList<ClientErpOrderDto> ErpOrders,
+    IReadOnlyList<RepairDetailDto> Repairs,
+    IReadOnlyList<ScheduledInstallationDto> Installations,
+    IReadOnlyList<FGasRecordDto> FGasRecords);
+
+/// <summary>An order sent to the ERP for one of the client's quotes.</summary>
+/// <param name="QuoteId">The quote it was made from.</param>
+/// <param name="Status">Delivery status of the outbox row.</param>
+/// <param name="ErpOrderNumber">The ERP's order number, once known.</param>
+/// <param name="InvoiceNumber">The ERP's invoice number, once known.</param>
+/// <param name="CreatedAt">When the order was queued.</param>
+/// <param name="SentAt">When the ERP accepted it.</param>
+/// <param name="Payload">The order exactly as sent (frozen at confirmation).</param>
+public record ClientErpOrderDto(
+    int QuoteId,
+    string Status,
+    string? ErpOrderNumber,
+    string? InvoiceNumber,
+    DateTime CreatedAt,
+    DateTime? SentAt,
+    System.Text.Json.JsonElement Payload);

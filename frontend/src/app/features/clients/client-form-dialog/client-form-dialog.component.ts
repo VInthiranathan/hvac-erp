@@ -17,6 +17,8 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { CurrentUserService } from '../../../core/services/current-user.service';
 import { Client, UpsertClientRequest } from '../../../core/models/client.model';
 import { ClientSource } from '../../../core/models/lookup.model';
+import { apiErrorMessage } from '../../../core/utils/api-error';
+import { safeFileName, saveFile } from '../../../core/utils/save-file';
 
 export interface ClientFormDialogData {
   client?: Client;
@@ -51,6 +53,7 @@ export class ClientFormDialogComponent {
 
   protected readonly isEdit = !!this.data.client;
   protected submitting = signal(false);
+  protected exporting = signal(false);
   protected clientSources = signal<ClientSource[]>([]);
   protected referralOptions = signal<Client[]>([]);
 
@@ -162,6 +165,34 @@ export class ClientFormDialogComponent {
           this.snackbar.error(this.transloco.translate('clients.deleteBlocked'));
         } else if (err.status !== 403) {
           this.snackbar.error(this.transloco.translate('clients.deleteError'));
+        }
+      },
+    });
+  }
+
+  /**
+   * Admin-only: everything held about the client, for a data-access request, saved as a JSON file.
+   * The export is recorded in the audit trail.
+   */
+  exportData(): void {
+    const client = this.data.client;
+    if (!client || this.exporting()) {
+      return;
+    }
+    this.exporting.set(true);
+    this.clientsService.exportData(client.id).subscribe({
+      next: (data) => {
+        this.exporting.set(false);
+        saveFile(
+          new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+          safeFileName(`client-${client.code}-data.json`),
+        );
+      },
+      error: (err: unknown) => {
+        this.exporting.set(false);
+        const message = apiErrorMessage(err, this.transloco.translate('clients.exportError'));
+        if (message) {
+          this.snackbar.error(message);
         }
       },
     });

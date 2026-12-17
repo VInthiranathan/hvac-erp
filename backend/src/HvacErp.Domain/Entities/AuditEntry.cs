@@ -54,6 +54,9 @@ public static class AuditActions
     /// <summary>The record was deleted.</summary>
     public const string Deleted = "Deleted";
 
+    /// <summary>Everything held about the record was exported (a client's data-access request); nothing changed.</summary>
+    public const string Exported = "Exported";
+
     /// <summary>Every action, for validating a filter.</summary>
-    public static readonly IReadOnlyList<string> All = [Created, Updated, Deleted];
+    public static readonly IReadOnlyList<string> All = [Created, Updated, Deleted, Exported];
 }
