@@ -19,6 +19,7 @@ import { Client, UpsertClientRequest } from '../../../core/models/client.model';
 import { ClientSource } from '../../../core/models/lookup.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 import { safeFileName, saveFile } from '../../../core/utils/save-file';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 export interface ClientFormDialogData {
   client?: Client;
@@ -27,6 +28,7 @@ export interface ClientFormDialogData {
 @Component({
   selector: 'hvac-client-form-dialog',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     MatDialogModule,
     MatFormFieldModule,

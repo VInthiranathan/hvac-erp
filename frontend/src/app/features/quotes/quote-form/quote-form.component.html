@@ -52,7 +52,7 @@
               <mat-label>{{ 'quotes.operator' | transloco }}</mat-label>
               <mat-select formControlName="operatorId">
                 <mat-option [value]="null"></mat-option>
-                @for (op of operators(); track op.id) {
+                @for (op of operators() | selectable: form.controls.operatorId.value; track op.id) {
                   <mat-option [value]="op.id">{{ op.name }}</mat-option>
                 }
               </mat-select>

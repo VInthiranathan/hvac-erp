@@ -32,6 +32,7 @@ import {
   ScheduledInstallation,
 } from '../../../core/models/installation.model';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 type ViewMode = 'week' | 'month';
 /** A crew number, or the bucket for appointments whose installers have no crew. */
@@ -82,6 +83,7 @@ interface MonthCell {
 @Component({
   selector: 'hvac-installation-calendar',
   imports: [
+    SelectablePipe,
     DatePipe,
     ReactiveFormsModule,
     CdkDropListGroup,
@@ -169,9 +171,10 @@ export class InstallationCalendarComponent {
 
   // ---- crews / filtering -------------------------------------------------
   protected readonly crews = computed(() => {
+    // Crews of installers still working: a retired installer's crew number is not offered.
     const set = new Set<number>();
     for (const i of this.allInstallers()) {
-      if (i.crew != null) set.add(i.crew);
+      if (i.crew != null && i.active !== false) set.add(i.crew);
     }
     return [...set].sort((a, b) => a - b);
   });
