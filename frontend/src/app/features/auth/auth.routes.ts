@@ -17,5 +17,10 @@ export const AUTH_ROUTES: Routes = [
     loadComponent: () =>
       import('./forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent),
   },
+  {
+    // The second sign-in step: an authenticator code, or setting one up when the role requires it.
+    path: 'mfa',
+    loadComponent: () => import('./mfa/mfa.component').then((m) => m.MfaComponent),
+  },
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 ];

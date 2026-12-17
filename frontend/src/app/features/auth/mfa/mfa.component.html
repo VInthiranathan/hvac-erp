@@ -1,0 +1,66 @@
+<div class="auth-page">
+  <mat-card class="auth-page__card" appearance="outlined">
+    <div class="auth-page__brand">
+      @if (branding.logoUrl(); as logo) {
+        <img class="auth-page__logo" [src]="logo" [alt]="branding.portalTitle()" />
+      } @else {
+        <span class="auth-page__brand-name">{{ branding.portalTitle() }}</span>
+      }
+    </div>
+
+    <mat-card-content>
+      @switch (state()) {
+        @case ('loading') {
+          <div class="auth-page__state"><mat-spinner diameter="32" /></div>
+        }
+        @case ('verify') {
+          <h1 class="auth-page__title">{{ 'auth.mfa.verifyTitle' | transloco }}</h1>
+          <p class="auth-page__subtitle">{{ 'auth.mfa.verifySubtitle' | transloco }}</p>
+          <form (ngSubmit)="verify()">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'auth.mfa.code' | transloco }}</mat-label>
+              <input
+                matInput
+                [formControl]="code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+              />
+              @if (invalidCode()) {
+                <mat-hint class="auth-page__error">{{
+                  'auth.mfa.invalidCode' | transloco
+                }}</mat-hint>
+              }
+            </mat-form-field>
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              [disabled]="code.invalid || submitting()"
+            >
+              @if (submitting()) {
+                <mat-spinner diameter="20" />
+              } @else {
+                {{ 'auth.mfa.verify' | transloco }}
+              }
+            </button>
+          </form>
+        }
+        @case ('enrol') {
+          <h1 class="auth-page__title">{{ 'auth.mfa.enrolTitle' | transloco }}</h1>
+          <p class="auth-page__subtitle">{{ 'auth.mfa.enrolSubtitle' | transloco }}</p>
+          <hvac-totp-enrol (enrolled)="continue()" />
+        }
+        @case ('error') {
+          <p class="auth-page__message auth-page__error">{{ 'auth.mfa.loadError' | transloco }}</p>
+        }
+      }
+
+      <div class="auth-page__links">
+        <a class="auth-page__link" href="" (click)="$event.preventDefault(); signOut()">
+          {{ 'nav.signOut' | transloco }}
+        </a>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>

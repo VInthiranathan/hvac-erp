@@ -25,6 +25,12 @@ same pull request as the change.
   Needs migration `AuditExportedAction`.
 - The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
   ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
+- **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
+  price lists and units from a previous system's CSV exports, repeatably and with a dry run
+  ([README](README.md#importing-from-a-previous-system)). No migration.
+- **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
+  the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
+  `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
 
 ### Fixed
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
@@ -32,8 +38,10 @@ same pull request as the change.
   is now cleared again when the transaction commits.
 
 ### Deployment
-- Apply migration `AuditExportedAction` (widens the audit log's action check; the previous release
-  keeps working).
+- Apply migrations `AuditTrail` and `AuditExportedAction` (the pre-deploy `migrate` does it; the second
+  only widens the audit log's action check, so the previous release keeps working).
+- Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
+  Supabase Auth → Multi-Factor (default); it needs no migration.
 
 ## 2026-12-17
 

@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { firstValueFrom, filter, timeout, catchError, of } from 'rxjs';
-import { AuthService } from '../services/auth.service';
+import { AuthService, MFA_PATH } from '../services/auth.service';
 
 const waitForAuthReady = (auth: AuthService): Promise<void> =>
   firstValueFrom(
@@ -13,7 +13,10 @@ const waitForAuthReady = (auth: AuthService): Promise<void> =>
     ),
   ).then(() => void 0);
 
-/** Protects routes that require a signed-in user; redirects to /auth/login otherwise. */
+/**
+ * Protects routes that require a signed-in user; redirects to /auth/login otherwise, and to the
+ * authenticator-code page while a password-only session owes a second factor.
+ */
 export const authGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -24,6 +27,10 @@ export const authGuard: CanActivateFn = async (_route, state) => {
 
   if (!auth.isAuthenticated()) {
     return router.createUrlTree(['/auth/login'], { queryParams: { returnUrl: state.url } });
+  }
+
+  if (await auth.needsSecondFactor()) {
+    return router.createUrlTree([MFA_PATH], { queryParams: { returnUrl: state.url } });
   }
 
   return true;
