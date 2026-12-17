@@ -8,7 +8,7 @@
 
   @if (loading()) {
     <div class="hvac-loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else if (loadFailed()) {
     <p class="hvac-empty">{{ 'admin.loadError' | transloco }}</p>
@@ -63,7 +63,7 @@
             [disabled]="form.invalid || form.pristine || saving()"
           >
             @if (saving()) {
-              <mat-spinner diameter="20" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
             } @else {
               {{ 'common.save' | transloco }}
             }

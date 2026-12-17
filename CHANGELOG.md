@@ -53,6 +53,12 @@ same pull request as the change.
   answer 404. `GET /api/me` now lists the modules that are on (`modules`). Nothing to do for a
   deployment that keeps everything; no migration.
 
+- **Accessibility pass** (WCAG 2.1 AA, checked with axe-core): named icon buttons, toggles and
+  spinners, one navigation and banner landmark, a *Skip to content* link, a named search dialog,
+  heading order, labelled colour fields, readable month-view day numbers, and `main` / `h1` on the
+  sign-in pages. `npm run check:a11y` runs in CI; `frontend/scripts/a11y-audit.mjs` is the full
+  audit. No migration.
+
 ### Fixed
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
   sign-in answer cached from just before the commit for up to the cache's lifetime: the access cache

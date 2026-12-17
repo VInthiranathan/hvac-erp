@@ -21,7 +21,7 @@
     <kbd class="global-search__esc">Esc</kbd>
   </div>
   @if (loading()) {
-    <mat-progress-bar mode="indeterminate" />
+    <mat-progress-bar [attr.aria-label]="'common.loading' | transloco" mode="indeterminate" />
   } @else {
     <div class="global-search__bar"></div>
   }

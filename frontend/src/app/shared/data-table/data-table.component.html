@@ -38,7 +38,7 @@
     </div>
   } @else if (!result()) {
     <div class="hvac-loading" role="status" [attr.aria-label]="'table.loading' | transloco">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else if (rows().length === 0) {
     <p class="hvac-empty" role="status">

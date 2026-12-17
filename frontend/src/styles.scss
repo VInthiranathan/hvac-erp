@@ -175,6 +175,11 @@ body {
   }
 }
 
+/* A section of a form page: one level under the page's h1, sized like the h3 it replaced. */
+.hvac-form-section-title {
+  font-size: 1.17em;
+}
+
 .hvac-page__subtitle {
   margin: 4px 0 0;
   color: var(--mat-sys-on-surface-variant);

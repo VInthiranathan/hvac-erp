@@ -1,17 +1,18 @@
-<div class="auth-page">
+<main class="auth-page">
   <mat-card class="auth-page__card" appearance="outlined">
-    <div class="auth-page__brand">
+    <!-- The portal's name (or logo) is the page's one heading. -->
+    <h1 class="auth-page__brand">
       @if (branding.logoUrl(); as logo) {
         <img class="auth-page__logo" [src]="logo" [alt]="branding.portalTitle()" />
       } @else {
         <span class="auth-page__brand-name">{{ branding.portalTitle() }}</span>
       }
-    </div>
+    </h1>
 
     <mat-card-content>
       @switch (state()) {
         @case ('loading') {
-          <div class="auth-page__state"><mat-spinner diameter="32" /></div>
+          <div class="auth-page__state"><mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" /></div>
         }
         @case ('verify') {
           <h1 class="auth-page__title">{{ 'auth.mfa.verifyTitle' | transloco }}</h1>
@@ -39,7 +40,7 @@
               [disabled]="code.invalid || submitting()"
             >
               @if (submitting()) {
-                <mat-spinner diameter="20" />
+                <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
               } @else {
                 {{ 'auth.mfa.verify' | transloco }}
               }
@@ -63,4 +64,4 @@
       </div>
     </mat-card-content>
   </mat-card>
-</div>
+</main>

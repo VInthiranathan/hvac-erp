@@ -1,11 +1,11 @@
 <div class="installation-form">
   @if (loading()) {
     <div class="installation-form__loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else {
     <div class="installation-form__header">
-      <button mat-icon-button routerLink="/installations" [matTooltip]="'common.cancel' | transloco">
+      <button mat-icon-button routerLink="/installations" [matTooltip]="'common.cancel' | transloco" [attr.aria-label]="'common.cancel' | transloco">
         <mat-icon>arrow_back</mat-icon>
       </button>
       @if (installation(); as i) {
@@ -85,13 +85,13 @@
         </mat-form-field>
       </div>
 
-      <h3>{{ 'floorPlanSketch.title' | transloco }}</h3>
+      <h2 class="hvac-form-section-title">{{ 'floorPlanSketch.title' | transloco }}</h2>
       <hvac-floor-plan-sketch formControlName="floorPlanSketch" />
 
       <div class="step-actions">
         <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
           @if (saving()) {
-            <mat-spinner diameter="20" />
+            <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
           } @else {
             {{ (installationId() ? 'common.save' : 'installations.create') | transloco }}
           }
@@ -105,7 +105,7 @@
         <div class="installation-form__actions">
           <button mat-stroked-button type="button" (click)="generatePdf()" [disabled]="generatingPdf()">
             @if (generatingPdf()) {
-              <mat-spinner diameter="18" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
             } @else {
               <mat-icon>picture_as_pdf</mat-icon>
             }
