@@ -32,7 +32,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Capability | Code | Notes |
 |---|:---:|---|
 | Auth & app shell | ✅ | Supabase Auth, roles, Material 3 shell, English / Italian UI |
-| Clients | ✅ | List + create / edit, Admin delete |
+| Clients | ✅ | List + create / edit, Admin delete and data export |
 | Quotes — wizard, pricing engine, PDF, attachments | ✅ | |
 | Repairs & revisions | ✅ | |
 | Installations — form + barcode PDF | ✅ | |
@@ -51,7 +51,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, CI dependency and secret scanning, audit trail done; client data export / anonymise open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -67,7 +67,8 @@ items waiting on a deployment). It is generated: after editing this file run
 **Suggested order** (why this order, not just what)
 
 1. **§11 Security and access hardening** — closes exposures that exist on a live deployment today.
-   *Access model and private storage done; what is left needs deployment input or §12's screens.*
+   *Access model, private storage, audit trail and client export done; what is left needs
+   deployment input, a §22 decision (erasing a client) or §17's void entry.*
 2. **§5** end-to-end check — small, proves the outbox on a real deployment.
 3. **§6 multi-tenancy** — decided yes; the model, the switcher, the administration screens and the
    per-tenant look and ERP connection are done, so §13–§19 create their tables with `tenant_id` and
@@ -595,7 +596,8 @@ Found by reading the code against a live-deployment threat model. Each item name
   requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - ✅ *Fixed.* **No audit trail beyond status events**: who changed a price, a client's data or a
   role was not recorded. Now it is (`audit_entries`, Settings → Company → Audit log).
-- **No way to export or erase one customer's personal data on request.**
+- ✅ *Export fixed; erasure open.* **No way to export or erase one customer's personal data on
+  request.** A client's data can now be exported; anonymising waits on what must be kept (§22).
 - ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` takes `MAX(number) + 1` in
   application code, so two simultaneous first quotes collided on the unique index and one user got a
   409 for a number they never typed; two quotes for one client at once could collide on the revision
@@ -668,8 +670,20 @@ Found by reading the code against a live-deployment threat model. Each item name
   Viewer: **Settings → Company → Audit log** (`GET /api/audit-entries`, Admin; filters by record,
   action and key, search by person or key, newest first). Done in the `SaveChanges` override rather
   than an EF interceptor, because it needs the tenant rules applied first and the generated keys after.
-- [ ] Client data export (`GET /api/clients/{id}/export`) and anonymise. Anonymising must also
-  blank that client's values in `audit_entries` (the trail keeps that it changed, not what).
+- [x] Client data export: `GET /api/clients/{id}/export` (Admin) returns the registry entry and
+  every quote (lines, history, attachment names), order sent to the ERP (payload as sent), repair,
+  installation and F-Gas record naming the client. Store-owned records are filtered to the caller's
+  stores, so it is refused while some of the company's stores are outside the caller's view; the
+  SPA asks without the selected store (`EVERY_STORE`). Each export is logged as an `Exported` entry
+  (migration `AuditExportedAction` widens the action's check constraint). Client dialog → *Export
+  data* saves it as JSON.
+- [x] An audited save of an access row (members, stores…) runs in a transaction that commits after
+  its entries: `AccessChangeInterceptor` now clears the access cache again at that commit or
+  rollback, so an answer cached in between cannot outlive the change.
+- [ ] Anonymise a client: blank identity and contact fields while keeping the fiscal records the
+  law requires, and blank that client's values in `audit_entries` (the trail keeps that it changed,
+  not what). What to keep, for how long, and what happens to issued PDFs and photos is the §22
+  question *Erasing a client*.
 - [x] Quote numbering per store without races: `QuoteService.CreateAsync` numbers and inserts inside
   `IAppDbContext.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, storeId)` — a transaction holding
   `pg_advisory_xact_lock`, which waits across API instances and is released by the commit. Pricing
@@ -1183,6 +1197,10 @@ Each needs a business decision, not just code.
     Keep it that way, or add an audited "act as" for support?
   - **Clients across stores**: clients belong to the tenant and every store sees them. Confirm, or
     restrict a store to the clients it created.
+- **Erasing a client** (§11): on a request to erase, which records stay (issued quotes, orders
+  sent to the ERP, F-Gas records — fiscal and compliance evidence) and for how long; whether their
+  PDFs and photos are kept, regenerated without the name or deleted; and whether a client with
+  nothing legally kept is deleted outright rather than anonymised.
 - **Who issues invoices** — the main ERP, or this product? It sets the scope of payments (§13) and
   whether an e-invoicing hand-off is needed (§10).
 - **Do installers sign in?** §15 assumes a login per installer; the alternative is one shared

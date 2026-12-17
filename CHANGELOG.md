@@ -19,8 +19,21 @@ same pull request as the change.
   quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
   written in the same transaction as the change. Admins read it under Settings → Company → Audit
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
+- **Client data export**: for a data-access request, an Admin exports everything held about a client
+  (registry entry, quotes, ERP orders, repairs, installations, F-Gas records) as one JSON file from the
+  client dialog (`GET /api/clients/{id}/export`). Each export is logged in the audit log as *Exported*.
+  Needs migration `AuditExportedAction`.
 - The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
   ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
+
+### Fixed
+- An access change (a member, their stores, a store) saved with its audit entries could leave a
+  sign-in answer cached from just before the commit for up to the cache's lifetime: the access cache
+  is now cleared again when the transaction commits.
+
+### Deployment
+- Apply migration `AuditExportedAction` (widens the audit log's action check; the previous release
+  keeps working).
 
 ## 2026-12-17
 
