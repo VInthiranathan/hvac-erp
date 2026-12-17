@@ -196,6 +196,42 @@ public class AuditTrailPostgresTests
     }
 
     [Fact]
+    public async Task The_viewers_filters_sorts_and_search_run_in_sql()
+    {
+        if (Server is null) return;
+
+        var database = await CreateDatabaseAsync();
+        try
+        {
+            await using var db = Open(database);
+            var item = new ServiceItem { Code = "LABOUR", Name = "Labour", Price = 40m };
+            db.ServiceItems.Add(item);
+            await db.SaveChangesAsync();
+            item.Price = 45m;
+            await db.SaveChangesAsync();
+            db.ServiceItems.Remove(item);
+            await db.SaveChangesAsync();
+
+            var sut = new HvacErp.Application.Services.AuditService(db, Anna);
+            var all = await sut.ListAsync(new() { EntityType = nameof(ServiceItem), EntityId = item.Id.ToString() });
+            Assert.Equal([AuditAction.Deleted, AuditAction.Updated, AuditAction.Created], all.Items.Select(e => e.Action));
+            Assert.Equal((40m, 45m), (all.Items[1].Changes.Single().Old!.Value.GetDecimal(), all.Items[1].Changes.Single().New!.Value.GetDecimal()));
+
+            Assert.Equal(1, (await sut.ListAsync(new() { Action = AuditAction.Updated })).Total);
+            Assert.Equal(3, (await sut.ListAsync(new() { Search = "ANNA", UserId = Guid.Parse(Anna.Id!) })).Total);
+            Assert.Equal(3, (await sut.ListAsync(new() { From = DateTimeOffset.UtcNow.AddMinutes(-5), To = DateTimeOffset.UtcNow.AddMinutes(5) })).Total);
+            foreach (var sort in new[] { "at", "entityType:desc", "user" })
+            {
+                Assert.Equal(3, (await sut.ListAsync(new() { Sort = sort })).Items.Count);
+            }
+        }
+        finally
+        {
+            await DropAsync(database);
+        }
+    }
+
+    [Fact]
     public async Task An_access_change_saved_in_a_transaction_clears_the_cache_again_when_it_commits()
     {
         if (Server is null) return;

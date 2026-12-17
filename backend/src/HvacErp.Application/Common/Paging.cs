@@ -64,14 +64,25 @@ public sealed class ListSort<T>
 {
     private readonly Dictionary<string, Func<IQueryable<T>, bool, IOrderedQueryable<T>>> _fields =
         new(StringComparer.OrdinalIgnoreCase);
-    private readonly Expression<Func<T, int>> _id;
+    private readonly Func<IOrderedQueryable<T>, IOrderedQueryable<T>> _thenById;
     private readonly string _defaultField;
     private readonly bool _defaultDescending;
 
     /// <summary>A whitelist whose default order is <paramref name="defaultField"/> (added with <see cref="Add{TKey}"/>), tie-broken by <paramref name="id"/>.</summary>
     public ListSort(Expression<Func<T, int>> id, string defaultField, bool defaultDescending = false)
+        : this(query => query.ThenBy(id), defaultField, defaultDescending)
     {
-        _id = id;
+    }
+
+    /// <summary>The same for a table with a <see langword="long"/> key (the audit trail).</summary>
+    public ListSort(Expression<Func<T, long>> id, string defaultField, bool defaultDescending = false)
+        : this(query => query.ThenBy(id), defaultField, defaultDescending)
+    {
+    }
+
+    private ListSort(Func<IOrderedQueryable<T>, IOrderedQueryable<T>> thenById, string defaultField, bool defaultDescending)
+    {
+        _thenById = thenById;
         _defaultField = defaultField;
         _defaultDescending = defaultDescending;
     }
@@ -117,7 +128,7 @@ public sealed class ListSort<T>
                 $"Cannot sort by '{field}'. Sortable fields: {string.Join(", ", _fields.Keys.Order(StringComparer.Ordinal))}.");
         }
 
-        return order(query, descending).ThenBy(_id);
+        return _thenById(order(query, descending));
     }
 
     private (string Field, bool Descending) Parse(string? sort)
