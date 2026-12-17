@@ -15,6 +15,10 @@ same pull request as the change.
   this changelog.
 - CI checks every relative link and `#anchor` in the repository's Markdown files
   (`.github/scripts/check-links.mjs`).
+- **Audit trail**: who changed a company's access, settings, catalogue or clients, and who deleted a
+  quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
+  written in the same transaction as the change. Admins read it under Settings → Company → Audit
+  log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
 
 ## 2026-12-17
 

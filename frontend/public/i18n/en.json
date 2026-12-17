@@ -205,7 +205,8 @@
       "tenancy": "Companies",
       "people": "People",
       "erp": "Main ERP",
-      "stores": "Stores"
+      "stores": "Stores",
+      "history": "History"
     },
     "sections": {
       "deploymentLook": {
@@ -239,6 +240,10 @@
       "erpExports": {
         "title": "ERP exports",
         "hint": "Orders sent, waiting and failed; retry the failed ones."
+      },
+      "auditLog": {
+        "title": "Audit log",
+        "hint": "Who changed access, settings, the catalogue and clients, and who deleted a record."
       }
     },
     "stores": {
@@ -550,6 +555,48 @@
     "saved": "ERP connection saved",
     "saveError": "Could not save the ERP connection",
     "loadError": "Could not load the ERP connection"
+  },
+  "auditLog": {
+    "subtitle": "Every change to the company's access, settings, catalogue and clients, and every deleted quote, repair, installation or F-gas record. Secrets are recorded as changed, never their value.",
+    "search": "Search by person or record key",
+    "empty": "No changes recorded.",
+    "at": "When",
+    "user": "Who",
+    "entity": "Record",
+    "key": "Key",
+    "action": "Action",
+    "changes": "Changes",
+    "changed": "changed",
+    "more": "+{{count}} more",
+    "actions": {
+      "Created": "Created",
+      "Updated": "Updated",
+      "Deleted": "Deleted"
+    },
+    "entities": {
+      "Tenant": "Company",
+      "Store": "Store",
+      "TenantMembership": "Membership",
+      "StoreAccess": "Store access",
+      "TenantBranding": "Branding",
+      "TenantErpConnection": "ERP connection",
+      "PdfTemplate": "PDF template",
+      "Product": "Product",
+      "ProductPriceList": "Price list",
+      "PriceListDiscountTier": "Discount tier",
+      "ServiceItem": "Service",
+      "ExtraType": "Extra",
+      "IncentiveScheme": "Incentive scheme",
+      "ProductType": "Product type",
+      "Installer": "Installer",
+      "Operator": "Operator",
+      "ClientSource": "Client source",
+      "Client": "Client",
+      "Quote": "Quote",
+      "Repair": "Repair",
+      "ScheduledInstallation": "Installation",
+      "FGasRecord": "F-gas record"
+    }
   },
   "clients": {
     "search": "Search by name, code, or phone",

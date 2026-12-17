@@ -13,7 +13,7 @@ public class RowLevelSecurityCoverageTests
     /// listed here, so this check fails loudly instead of leaving a table open to the Data API.
     /// </summary>
     private static readonly string[] SecuredByLaterMigrations =
-        [.. IncentiveSchemes.SecuredTables, .. ErpIntegration.SecuredTables, .. MultiTenancy.SecuredTables, .. TenantSettings.SecuredTables];
+        [.. IncentiveSchemes.SecuredTables, .. ErpIntegration.SecuredTables, .. MultiTenancy.SecuredTables, .. TenantSettings.SecuredTables, .. AuditTrail.SecuredTables];
 
     [Fact]
     public void Every_model_table_is_covered_by_a_row_level_security_migration()

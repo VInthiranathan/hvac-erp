@@ -23,14 +23,15 @@ public static class TestDb
     /// <summary>
     /// A context on a fresh database working for <paramref name="tenant"/> (default: tenant 1,
     /// store 1). Pass the same <paramref name="databaseName"/> to several calls to look at one
-    /// database as different tenants.
+    /// database as different tenants. With <paramref name="user"/>, saves are made on that person's
+    /// behalf and audited; without one, as by seeding, they are not.
     /// </summary>
-    public static AppDbContext Create(ITenantContext? tenant = null, string? databaseName = null)
+    public static AppDbContext Create(ITenantContext? tenant = null, string? databaseName = null, ICurrentUser? user = null)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(databaseName ?? $"hvac-erp-tests-{Guid.NewGuid():N}")
             .Options;
-        return new AppDbContext(options, tenant ?? DefaultTenant);
+        return new AppDbContext(options, tenant ?? DefaultTenant, user);
     }
 
     /// <summary>The three VAT rows exactly as seeded in production (legacy literals).</summary>

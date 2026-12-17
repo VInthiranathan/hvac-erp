@@ -288,6 +288,60 @@ public class MultiTenancyPostgresTests
         }
     }
 
+    /// <summary>
+    /// The audit log through the Data API: a company's Admin reads its own entries and no one
+    /// else's; nobody else reads any; and no one — not even that Admin — adds, edits or deletes one.
+    /// </summary>
+    [Fact]
+    public async Task Row_level_security_lets_only_the_companys_admin_read_its_audit_log()
+    {
+        if (Server is null) return;
+
+        var alfaAdmin = Guid.NewGuid();
+        var alfaClerk = Guid.NewGuid();
+        var betaAdmin = Guid.NewGuid();
+
+        await using var db = Open($"hvac_erp_rls_{Guid.NewGuid():N}", FixedTenantContext.System);
+        try
+        {
+            await CreateDatabaseWithSupabaseStandInsAsync(db);
+            await db.Database.MigrateAsync();
+
+            await db.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO tenants (id, name, is_active, created_at) VALUES (2, 'Beta', true, now());
+                INSERT INTO users (id, email, display_name, created_at, is_active) VALUES
+                    ('{alfaAdmin}', 'a@x', 'a', now(), true), ('{alfaClerk}', 'c@x', 'c', now(), true), ('{betaAdmin}', 'b@x', 'b', now(), true);
+                INSERT INTO tenant_memberships (tenant_id, user_id, role, all_stores, created_at) VALUES
+                    (1, '{alfaAdmin}', 'Admin', true, now()), (1, '{alfaClerk}', 'Sales', true, now()), (2, '{betaAdmin}', 'Admin', true, now());
+                INSERT INTO audit_entries (tenant_id, at, user_name, entity, entity_key, action, changes) VALUES
+                    (1, now(), 'a@x', 'Product', '1', 'Updated', jsonb_build_object()), (2, now(), 'b@x', 'Product', '1', 'Updated', jsonb_build_object());
+                """);
+
+            Assert.Equal(1L, await As<long>(db, alfaAdmin, "SELECT count(*) FROM audit_entries WHERE tenant_id = 1"));
+            Assert.Equal(1L, await As<long>(db, alfaAdmin, "SELECT count(*) FROM audit_entries"));
+            Assert.Equal(2L, await As<long>(db, betaAdmin, "SELECT max(tenant_id)::bigint FROM audit_entries"));
+            Assert.Equal(0L, await As<long>(db, alfaClerk, "SELECT count(*) FROM audit_entries")); // Sales: no
+            Assert.Equal(0L, await As<long>(db, null, "SELECT count(*) FROM audit_entries"));      // anonymous: no
+
+            // Append-only for the API alone: no grant to write, whatever the role.
+            foreach (var sql in new[]
+            {
+                "INSERT INTO audit_entries (tenant_id, at, entity, entity_key, action, changes) VALUES (1, now(), 'Product', '9', 'Created', '{}')",
+                "UPDATE audit_entries SET user_name = 'someone else'",
+                "DELETE FROM audit_entries",
+            })
+            {
+                var error = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAs(db, alfaAdmin, sql));
+                Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+            }
+            Assert.Equal(2L, await Scalar<long>(db, "SELECT count(*) FROM audit_entries"));
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
     /// <summary>The <c>auth.uid()</c> function, roles and grants a Supabase project provides out of the box.</summary>
     private static async Task CreateDatabaseWithSupabaseStandInsAsync(AppDbContext db)
     {
