@@ -51,4 +51,6 @@ Results and anything checked by hand (timings, `EXPLAIN`, screenshots):
       `node docs/dashboard/build.mjs` run
 - [ ] A line under *Unreleased* in `CHANGELOG.md`; Markdown links checked
       (`node .github/scripts/check-links.mjs`)
+- [ ] After the merge, if `docs/ROADMAP.md` changed: the "HVAC ERP roadmap dashboard" artifact
+      updated from `main` (CLAUDE.md, *Pull requests*)
 - [ ] No customer names, hosts, project ids, keys or data in code, commits or this description

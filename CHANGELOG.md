@@ -19,6 +19,8 @@ same pull request as the change.
   quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
   written in the same transaction as the change. Admins read it under Settings → Company → Audit
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
+- The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
+  ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
 
 ## 2026-12-17
 
