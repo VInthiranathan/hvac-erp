@@ -48,6 +48,11 @@ same pull request as the change.
   first 50 rather than the whole catalogue). `seed-demo --scale N` builds a load-test dataset, and
   `LoadBudgetPostgresTests` holds the lists and searches to 300 ms on ten times the demo. No migration.
 
+- **Module switches**: `Modules:Disabled` (e.g. `Erp,FGas`) switches off the ERP integration or the
+  F-Gas records for a whole deployment: their screens and form sections disappear and their endpoints
+  answer 404. `GET /api/me` now lists the modules that are on (`modules`). Nothing to do for a
+  deployment that keeps everything; no migration.
+
 ### Fixed
 - The API refused nothing when a client, quote, installation, repair visit or member was given a
   retired installer, operator or client source (only the pickers hid them): such a newly chosen entry

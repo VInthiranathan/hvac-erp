@@ -63,6 +63,7 @@ export class DashboardComponent {
       isAdmin: this.currentUser.isAdmin(),
       isPlatformAdmin: this.currentUser.isPlatformAdmin(),
       hasTenant: this.currentUser.hasAccess(),
+      moduleOn: (module) => this.currentUser.moduleOn(module),
     }).filter((item) => item.route && item.route !== '/'),
   );
 

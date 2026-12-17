@@ -10,6 +10,8 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { IncentiveScheme, Product, VatOptionLookup } from '../../../core/models/lookup.model';
 import { QuoteDetail } from '../../../core/models/quote.model';
 import { QuoteFormComponent } from './quote-form.component';
+import { AppModule } from '../../../core/models/app-module';
+import { CurrentUserService } from '../../../core/services/current-user.service';
 
 const external: Product = { id: 1, priceListId: 1, brand: 'Daikin', model: 'EXT', price: 1000, wifi: false, active: true, stock: 0, discountTiers: [], refrigerantGas: 'R32' };
 const internal: Product = { ...external, id: 2, model: 'INT', price: 300, power: 2500 };
@@ -56,7 +58,11 @@ describe('QuoteFormComponent', () => {
     refreshErpStatus: ReturnType<typeof vi.fn>;
   };
 
-  function setup(params: Record<string, string> = {}, loaded: QuoteDetail = detail()) {
+  function setup(
+    params: Record<string, string> = {},
+    loaded: QuoteDetail = detail(),
+    modules?: AppModule[],
+  ) {
     quotes = {
       getById: vi.fn(() => of(loaded)),
       create: vi.fn(() => of(detail({ id: 77 }))),
@@ -73,6 +79,7 @@ describe('QuoteFormComponent', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params), queryParamMap: convertToParamMap({}) } } },
         { provide: QuotesService, useValue: quotes },
+        ...(modules ? [{ provide: CurrentUserService, useValue: { moduleOn: (m: AppModule) => modules.includes(m) } }] : []),
         { provide: ClientsService, useValue: { getById: () => of(client), search: () => of([]) } },
         { provide: SnackbarService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
         {
@@ -232,6 +239,16 @@ describe('QuoteFormComponent', () => {
 
     expect(quotes.sendToErp).toHaveBeenCalledWith(5);
     expect(fixture.componentInstance['erpExport']()?.erpOrderNumber).toBe('ERP-2026-000001');
+  });
+
+  it('leaves the ERP panel out, and asks the API nothing, while the ERP module is switched off', () => {
+    setup({ id: '5' }, detail({ currentStatus: 'Confirmed', confirmed: true }), ['FGas']);
+    const fixture = TestBed.createComponent(QuoteFormComponent);
+    fixture.detectChanges();
+
+    expect(quotes.getErpExport).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.quote-form__erp')).toBeNull();
+    expect(fixture.nativeElement.querySelector('hvac-fgas-records-section')).not.toBeNull();
   });
 
   it('shows where a sent order stands in the ERP and checks it on request until it is final', () => {

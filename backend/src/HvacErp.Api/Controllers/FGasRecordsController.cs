@@ -1,13 +1,16 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HvacErp.Api.Authorization;
+using HvacErp.Api.Modules;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Interfaces;
+using HvacErp.Application.Modules;
 
 namespace HvacErp.Api.Controllers;
 
 /// <summary>F-Gas refrigerant-handling records attached to a quote or a repair (<c>/api/fgas-records</c>).</summary>
 [ApiController]
+[RequiresModule(AppModules.FGas)]
 [Authorize]
 [Route("api/fgas-records")]
 public class FGasRecordsController(IFGasRecordService fgasRecords) : ControllerBase

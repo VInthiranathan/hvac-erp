@@ -32,6 +32,7 @@ import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { openDocument } from '../../../core/utils/open-document';
 import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
+import { CurrentUserService } from '../../../core/services/current-user.service';
 
 type ServiceItemGroup = FormGroup<{
   serviceItemId: FormControl<number | null>;
@@ -70,6 +71,9 @@ export class RepairFormComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private repairsService = inject(RepairsService);
+  private currentUser = inject(CurrentUserService);
+  /** The F-Gas records, unless the deployment switches the module off. */
+  protected readonly fgasOn = computed(() => this.currentUser.moduleOn('FGas'));
   private clientsService = inject(ClientsService);
   private lookupsService = inject(LookupsService);
   private snackbar = inject(SnackbarService);

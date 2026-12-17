@@ -3,6 +3,7 @@ using HvacErp.Application.Common;
 using HvacErp.Application.Dtos;
 using HvacErp.Application.Erp;
 using HvacErp.Application.Interfaces;
+using HvacErp.Application.Modules;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
 
@@ -15,7 +16,8 @@ public class QuoteService(
     IQuotePricingService pricing,
     ICurrentUser currentUser,
     IErpExportService? erp = null,
-    IFileStorageService? storage = null) : IQuoteService
+    IFileStorageService? storage = null,
+    IModuleSwitches? modules = null) : IQuoteService
 {
     // Built per instance: the status order reads the lookup table through this request's context. A
     // number sorts its versions and revisions by id, which is their creation order.
@@ -152,7 +154,7 @@ public class QuoteService(
         currentUser.EnsureInRole("confirm a quote", UserRole.Sales, UserRole.Admin);
         var quote = await GetTrackedAsync(id, cancellationToken);
         AppendStatusEvent(quote, QuoteStatusCodes.Confirmed, notes: null);
-        if (erp is not null)
+        if (erp is not null && (modules ?? AllModulesOn.Instance).IsEnabled(AppModules.Erp))
         {
             // Same transaction as the confirmation: the order cannot be lost if the ERP is down.
             await erp.EnqueueAsync(id, quote.StatusEvents.Last().OccurredAt, cancellationToken);

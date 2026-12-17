@@ -1127,9 +1127,15 @@ Not features; they keep the features above cheap to build and safe to run.
   destructive changes is in ARCHITECTURE.md (*Migrations deploy before the code*); CI's *Migration
   safety* job flags drops, renames and retypes in a pull request. The command was chosen over an
   EF bundle: no second build, and it reads the API's own configuration.
-- [ ] **Module switches**: `enabled_modules` per deployment (later per tenant, §6) hiding
-  navigation and refusing the endpoints of modules a company does not use — warehouse, F-Gas, ERP,
-  field app.
+- [x] **Module switches**: `Modules:Disabled` per deployment (`AppModules`: `Erp`, `FGas`; an
+  unknown name stops the start) hides the navigation entries, settings screens and form sections of
+  a module and answers its endpoints 404 (`RequiresModuleAttribute`, `ModuleSwitchFilter`, after
+  authorization). `GET /api/me` lists the modules that are on; the SPA reads them
+  (`CurrentUserService.moduleOn`, `moduleGuard`). With `Erp` off, confirming queues no order, the
+  worker sends nothing and the dashboard's failed-orders tile stays at zero. A list of modules to
+  switch *off*, so a deployment that sets nothing keeps everything, as before.
+  - [ ] Per tenant, with plans (§6).
+  - [ ] Warehouse and the technician app join `AppModules` when they are built (§19, §15).
 - [x] **Telemetry**: OpenTelemetry traces (requests except `/health`, outgoing HTTP, SQL) and
   metrics (requests, HTTP, runtime, `hvac.jobs.*`, `hvac.erp.outbox.*` pending / failed / oldest
   age) to any OTLP endpoint, on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`Observability/Telemetry.cs`,
