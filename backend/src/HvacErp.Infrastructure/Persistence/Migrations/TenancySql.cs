@@ -50,6 +50,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
         /// <summary>Shared by every tenant: members read, a platform administrator writes.</summary>
         Platform,
+
+        /// <summary>A record the API writes for the tenant (the audit trail): its Admin reads, nobody writes.</summary>
+        AdminReadOnly,
     }
 
     /// <summary>
@@ -213,6 +216,15 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     break;
                 case TenantPolicyShape.Platform:
                     Append(sql, table, select: AnyMember, write: PlatformAdmin, delete: PlatformAdmin);
+                    break;
+                case TenantPolicyShape.AdminReadOnly:
+                    // No write policy: with row-level security on, the Data API can insert, change or
+                    // delete nothing. The grants go too, belt and braces.
+                    sql.AppendLine($"""
+                        CREATE POLICY {table}_select ON public."{table}"
+                            FOR SELECT TO authenticated USING ({TenantAdmin});
+                        REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public."{table}" FROM anon, authenticated;
+                        """);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(shape));

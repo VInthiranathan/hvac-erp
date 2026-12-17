@@ -9,6 +9,7 @@ using HvacErp.Domain.Enums;
 using HvacErp.Infrastructure;
 using HvacErp.Infrastructure.Auth;
 using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Persistence.Auditing;
 
 namespace HvacErp.Application.Tests.Tenancy;
 
@@ -200,7 +201,7 @@ public class AccessCacheTests
     }
 
     [Fact]
-    public void The_production_registration_clears_the_cache_on_access_changes()
+    public void The_production_registration_clears_the_cache_on_access_changes_and_audits_saves()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -219,6 +220,7 @@ public class AccessCacheTests
         var interceptors = db.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()!.Interceptors ?? [];
 
         Assert.Contains(provider.GetRequiredService<AccessChangeInterceptor>(), interceptors);
+        Assert.Contains(provider.GetRequiredService<AuditInterceptor>(), interceptors);
         Assert.Same(provider.GetRequiredService<AccessCache>(), scope.ServiceProvider.GetRequiredService<AccessCache>());
     }
 

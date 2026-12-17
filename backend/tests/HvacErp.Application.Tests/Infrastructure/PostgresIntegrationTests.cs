@@ -29,6 +29,7 @@ public class PostgresIntegrationTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql($"{Server};Database=hvac_erp_it_{Guid.NewGuid():N}")
             .UseSnakeCaseNamingConvention()
+            .AddInterceptors(TestDb.Audit)
             .Options;
 
         await using var db = new AppDbContext(options, TestDb.DefaultTenant);
@@ -64,6 +65,7 @@ public class PostgresIntegrationTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql($"{Server};Database=hvac_erp_it_{Guid.NewGuid():N}")
             .UseSnakeCaseNamingConvention()
+            .AddInterceptors(TestDb.Audit)
             .Options;
 
         await using var db = new AppDbContext(options, TestDb.DefaultTenant);
@@ -132,6 +134,7 @@ public class PostgresIntegrationTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql($"{Server};Database=hvac_erp_it_{Guid.NewGuid():N}")
             .UseSnakeCaseNamingConvention()
+            .AddInterceptors(TestDb.Audit)
             .Options;
 
         await using var db = new AppDbContext(options, TestDb.DefaultTenant);

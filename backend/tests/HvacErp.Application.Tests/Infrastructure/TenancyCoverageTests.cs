@@ -36,6 +36,7 @@ public class TenancyCoverageTests
         // later migrations create their tenant-owned tables that way too.
         var classified = MultiTenancy.TenantOwnedTables.Concat(MultiTenancy.SecuredTables.Except(["tenants"]))
             .Concat(TenantSettings.SecuredTables)
+            .Concat(AuditTrail.SecuredTables)
             .ToHashSet();
         Assert.Empty(tenantOwned.Except(classified));
         Assert.Empty(classified.Except(tenantOwned));
@@ -80,8 +81,9 @@ public class TenancyCoverageTests
             .. MultiTenancy.CatalogueTables, .. MultiTenancy.MasterDataTables, .. MultiTenancy.StoreTables,
             .. MultiTenancy.ChildTables.Select(c => c.Table), .. MultiTenancy.AppendOnlyChildTables.Select(c => c.Table),
             .. TenantSettings.CatalogueTables, .. TenantSettings.ServerOnlyTables,
+            .. AuditTrail.AdminReadTables,
         ];
-        string[] laterTenantOwned = [.. MultiTenancy.TenantOwnedTables, .. TenantSettings.SecuredTables];
+        string[] laterTenantOwned = [.. MultiTenancy.TenantOwnedTables, .. TenantSettings.SecuredTables, .. AuditTrail.SecuredTables];
 
         Assert.Equal(laterTenantOwned.Order(), withPolicies.Order());
         Assert.Equal(withPolicies.Length, withPolicies.Distinct().Count());

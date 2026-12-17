@@ -10,7 +10,8 @@ public static class SeedContext
     /// <summary>
     /// A context working for one tenant and its first store, so the seeders' rows are stamped and
     /// their "already seeded?" checks look at that tenant only. Defaults to the first tenant (the one
-    /// the migration creates); pass <paramref name="tenantId"/> to seed another.
+    /// the migration creates); pass <paramref name="tenantId"/> to seed another. Nothing it saves is
+    /// audited.
     /// </summary>
     /// <exception cref="InvalidOperationException">The tenant does not exist or has no store.</exception>
     public static async Task<AppDbContext> CreateAsync(
@@ -33,6 +34,7 @@ public static class SeedContext
             throw new InvalidOperationException($"Tenant {resolvedTenantId} does not exist or has no store.");
         }
 
-        return new AppDbContext(options, FixedTenantContext.For(resolvedTenantId, storeIds, storeIds[0]));
+        // Seeded reference and sample rows are not changes anybody made: keep them out of the audit trail.
+        return new AppDbContext(options, FixedTenantContext.For(resolvedTenantId, storeIds, storeIds[0])) { AuditEnabled = false };
     }
 }

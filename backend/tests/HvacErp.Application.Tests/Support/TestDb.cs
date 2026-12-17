@@ -6,6 +6,7 @@ using HvacErp.Application.Services;
 using HvacErp.Domain.Entities;
 using HvacErp.Domain.Enums;
 using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Persistence.Auditing;
 using HvacErp.Infrastructure.Security;
 
 namespace HvacErp.Application.Tests.Support;
@@ -22,16 +23,21 @@ public static class TestDb
 
     /// <summary>
     /// A context on a fresh database working for <paramref name="tenant"/> (default: tenant 1,
-    /// store 1). Pass the same <paramref name="databaseName"/> to several calls to look at one
-    /// database as different tenants.
+    /// store 1) with the audit trail on, as in production, so every service test also saves through
+    /// it. Pass the same <paramref name="databaseName"/> to several calls to look at one database as
+    /// different tenants, and <paramref name="actor"/> for the caller the audit trail names.
     /// </summary>
-    public static AppDbContext Create(ITenantContext? tenant = null, string? databaseName = null)
+    public static AppDbContext Create(ITenantContext? tenant = null, string? databaseName = null, ICurrentUser? actor = null)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase(databaseName ?? $"hvac-erp-tests-{Guid.NewGuid():N}")
+            .AddInterceptors(Audit)
             .Options;
-        return new AppDbContext(options, tenant ?? DefaultTenant);
+        return new AppDbContext(options, tenant ?? DefaultTenant, actor);
     }
+
+    /// <summary>The audit interceptor every <see cref="Create"/> context carries.</summary>
+    public static readonly AuditInterceptor Audit = new(TimeProvider.System);
 
     /// <summary>The three VAT rows exactly as seeded in production (legacy literals).</summary>
     public static void SeedVatOptions(AppDbContext db)

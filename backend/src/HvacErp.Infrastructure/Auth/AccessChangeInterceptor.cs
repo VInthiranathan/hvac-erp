@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -8,10 +9,13 @@ namespace HvacErp.Infrastructure.Auth;
 /// <summary>
 /// Clears <see cref="AccessCache"/> whenever a save touches what sign-in resolution reads: users,
 /// memberships, store access, stores and tenants. It clears before the save (so no request starts
-/// caching the old rows meanwhile) and again once the save has finished or failed. Every write goes
-/// through <c>SaveChanges</c> (no bulk <c>ExecuteUpdate</c> on these tables), so none is missed.
+/// caching the old rows meanwhile), again once the save has finished or failed, and — when the save ran
+/// inside a transaction — once more when that transaction commits or rolls back: until then other
+/// requests still read the old rows, and an answer cached in between would outlive the change. Every
+/// write goes through <c>SaveChanges</c> (no bulk <c>ExecuteUpdate</c> on these tables), so none is
+/// missed.
 /// </summary>
-public sealed class AccessChangeInterceptor(AccessCache cache) : SaveChangesInterceptor
+public sealed class AccessChangeInterceptor(AccessCache cache) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     private static readonly object Marker = new();
     private readonly ConditionalWeakTable<DbContext, object> _pending = [];
@@ -78,7 +82,53 @@ public sealed class AccessChangeInterceptor(AccessCache cache) : SaveChangesInte
         }
     }
 
+    /// <inheritdoc />
+    public void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) => Ended(eventData.Context);
+
+    /// <inheritdoc />
+    public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Ended(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) => Ended(eventData.Context);
+
+    /// <inheritdoc />
+    public Task TransactionRolledBackAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Ended(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public void TransactionFailed(DbTransaction transaction, TransactionErrorEventData eventData) => Ended(eventData.Context);
+
+    /// <inheritdoc />
+    public Task TransactionFailedAsync(DbTransaction transaction, TransactionErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Ended(eventData.Context);
+        return Task.CompletedTask;
+    }
+
     private void After(DbContext? context)
+    {
+        if (context is null || !_pending.TryGetValue(context, out _))
+        {
+            return;
+        }
+
+        cache.Invalidate();
+        // Inside a transaction the change is not visible to anyone else yet: keep the mark, so the
+        // commit (or rollback) clears the cache again.
+        if (context.Database.CurrentTransaction is null)
+        {
+            _pending.Remove(context);
+        }
+    }
+
+    private void Ended(DbContext? context)
     {
         if (context is not null && _pending.Remove(context))
         {

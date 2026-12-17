@@ -65,6 +65,9 @@ public interface IAppDbContext
     DbSet<TenantErpConnection> TenantErpConnections { get; }
     DbSet<PdfTemplate> PdfTemplates { get; }
 
+    /// <summary>The audit trail: written by the context on every save, never changed afterwards.</summary>
+    DbSet<AuditEntry> AuditEntries { get; }
+
     /// <summary>Persists tracked changes.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

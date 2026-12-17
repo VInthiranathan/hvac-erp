@@ -22,6 +22,7 @@ public class ClientListPostgresTests
         new(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql($"{Server};Database={database}")
             .UseSnakeCaseNamingConvention()
+            .AddInterceptors(TestDb.Audit)
             .Options, tenant ?? TestDb.DefaultTenant);
 
     [Fact]

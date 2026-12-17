@@ -40,3 +40,22 @@ public enum PdfDocumentType
     Repair,
     Installation
 }
+
+/// <summary>
+/// What an <see cref="Entities.AuditEntry"/> records. A real enum: it names what the code did to a row,
+/// not a business state, and it is stored as text so the database reads on its own.
+/// </summary>
+public enum AuditAction
+{
+    /// <summary>The row was inserted.</summary>
+    Created,
+
+    /// <summary>One or more of its recorded columns changed.</summary>
+    Updated,
+
+    /// <summary>The row was deleted.</summary>
+    Deleted,
+
+    /// <summary>Everything held about one person was exported (a client's data request).</summary>
+    Exported,
+}

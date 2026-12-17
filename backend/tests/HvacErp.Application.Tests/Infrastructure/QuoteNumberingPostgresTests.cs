@@ -26,6 +26,7 @@ public class QuoteNumberingPostgresTests
         new(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql($"{Server};Database={database}")
             .UseSnakeCaseNamingConvention()
+            .AddInterceptors(TestDb.Audit)
             .Options, TestDb.DefaultTenant);
 
     [Fact]

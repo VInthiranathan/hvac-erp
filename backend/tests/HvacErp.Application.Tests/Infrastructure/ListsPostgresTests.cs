@@ -29,6 +29,7 @@ public class ListsPostgresTests
         new(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql($"{Server};Database={database}")
             .UseSnakeCaseNamingConvention()
+            .AddInterceptors(TestDb.Audit)
             .Options, tenant ?? TestDb.DefaultTenant);
 
     /// <summary>A company's clients, quotes (every fourth confirmed and scheduled), repairs with lines, and two installers.</summary>

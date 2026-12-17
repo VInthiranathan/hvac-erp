@@ -11,6 +11,7 @@ using HvacErp.Infrastructure.Auth;
 using HvacErp.Infrastructure.Erp;
 using HvacErp.Infrastructure.Health;
 using HvacErp.Infrastructure.Persistence;
+using HvacErp.Infrastructure.Persistence.Auditing;
 using HvacErp.Infrastructure.Security;
 using HvacErp.Infrastructure.Services.Pdf;
 using HvacErp.Infrastructure.Services.Storage;
@@ -25,7 +26,8 @@ public static class DependencyInjection
     /// <summary>
     /// Sign-in resolution answers are reused for a few seconds (<c>Auth:AccessCacheSeconds</c>, 0 = off);
     /// <see cref="AccessChangeInterceptor"/> must be on every <see cref="AppDbContext"/> registration so
-    /// access changes clear them at once.
+    /// access changes clear them at once (<see cref="AddAppInterceptors"/>). Also registers the audit
+    /// trail's <see cref="AuditInterceptor"/>.
     /// </summary>
     public static IServiceCollection AddAccessCache(IServiceCollection services, IConfiguration configuration)
     {
@@ -38,8 +40,19 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<AccessCache>();
         services.TryAddSingleton<AccessChangeInterceptor>();
+        services.TryAddSingleton<AuditInterceptor>();
         return services;
     }
+
+    /// <summary>
+    /// The interceptors every <see cref="AppDbContext"/> registration carries: the access-cache
+    /// invalidation and the audit trail. Use it wherever a context is registered (tests included), so
+    /// neither is forgotten.
+    /// </summary>
+    public static DbContextOptionsBuilder AddAppInterceptors(this DbContextOptionsBuilder options, IServiceProvider services) =>
+        options.AddInterceptors(
+            services.GetRequiredService<AccessChangeInterceptor>(),
+            services.GetRequiredService<AuditInterceptor>());
 
     /// <summary>Registers EF Core (Npgsql, snake_case), Supabase Storage, the QuestPDF generators and the Supabase claims transformation.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
@@ -51,7 +64,7 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>((sp, options) =>
             options.UseNpgsql(connectionString)
                 .UseSnakeCaseNamingConvention()
-                .AddInterceptors(sp.GetRequiredService<AccessChangeInterceptor>()));
+                .AddAppInterceptors(sp));
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<TenantAccessResolver>();

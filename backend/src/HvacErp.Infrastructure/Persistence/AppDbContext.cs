@@ -32,12 +32,26 @@ public class AppDbContext : DbContext, IAppDbContext
     {
     }
 
-    /// <summary>A context working for <paramref name="tenant"/> (resolved per request by the API).</summary>
+    /// <summary>
+    /// A context working for <paramref name="tenant"/> (resolved per request by the API), on behalf of
+    /// <paramref name="actor"/>, the caller the audit trail names (none for work without a caller).
+    /// </summary>
     [ActivatorUtilitiesConstructor]
-    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options)
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant, ICurrentUser? actor = null) : base(options)
     {
         _requestTenant = tenant;
+        Actor = actor;
     }
+
+    /// <summary>Who the audit trail says made the changes this context saves; null when nobody did.</summary>
+    public ICurrentUser? Actor { get; }
+
+    /// <summary>
+    /// Whether saved changes are written to the audit trail (<see cref="Auditing.AuditInterceptor"/>).
+    /// Off only for the seed commands, whose sample and reference rows nobody changed. Like
+    /// <see cref="AsSystem"/> it is not on <see cref="IAppDbContext"/>.
+    /// </summary>
+    public bool AuditEnabled { get; init; } = true;
 
     // What the context works for right now: an explicit scope when one is open, else the request.
     private ITenantContext ActiveTenant => _scopeTenant ?? _requestTenant;
@@ -141,6 +155,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<TenantBranding> TenantBrandings => Set<TenantBranding>();
     public DbSet<TenantErpConnection> TenantErpConnections => Set<TenantErpConnection>();
     public DbSet<PdfTemplate> PdfTemplates => Set<PdfTemplate>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
