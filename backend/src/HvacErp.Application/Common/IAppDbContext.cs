@@ -65,6 +65,9 @@ public interface IAppDbContext
     DbSet<TenantErpConnection> TenantErpConnections { get; }
     DbSet<PdfTemplate> PdfTemplates { get; }
 
+    /// <summary>The audit log: written by the context itself, read by the log's viewer. Never add to it by hand.</summary>
+    DbSet<AuditEntry> AuditEntries { get; }
+
     /// <summary>Persists tracked changes.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

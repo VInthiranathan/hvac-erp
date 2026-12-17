@@ -1,0 +1,88 @@
+<div class="hvac-page audit-log">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'settingsTree.sections.auditLog.title' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ 'auditLog.subtitle' | transloco }}</p>
+    </div>
+  </header>
+
+  <hvac-data-table
+    label="settingsTree.sections.auditLog.title"
+    searchLabel="auditLog.search"
+    emptyText="auditLog.empty"
+    [columns]="columns"
+    [summary]="summary"
+    [query]="query"
+    [list]="entries"
+  >
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'auditLog.entity' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.entity ?? null"
+        (selectionChange)="setEntity($event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (entity of entities; track entity) {
+          <mat-option [value]="entity">{{ 'auditLog.entities.' + entity | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'auditLog.action' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.action ?? null"
+        (selectionChange)="setAction($event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (action of actions; track action) {
+          <mat-option [value]="action">{{ 'auditLog.actions.' + action | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'auditLog.key' | transloco }}</mat-label>
+      <input matInput [value]="query.state().filters.entityKey ?? ''" (change)="setKey($event)" />
+    </mat-form-field>
+
+    <ng-template hvacCell="at" let-entry>{{ entry.at | date: 'dd/MM/yyyy HH:mm:ss' }}</ng-template>
+
+    <ng-template hvacCell="entity" let-entry>
+      {{ 'auditLog.entities.' + entry.entity | transloco }}
+    </ng-template>
+
+    <ng-template hvacCell="action" let-entry>
+      <mat-chip [class]="actionClass(entry.action)">
+        {{ 'auditLog.actions.' + entry.action | transloco }}
+      </mat-chip>
+    </ng-template>
+
+    <ng-template hvacCell="actionCompact" let-entry>
+      <mat-chip [class]="actionClass(entry.action)">
+        {{ 'auditLog.actions.' + entry.action | transloco }}
+      </mat-chip>
+    </ng-template>
+
+    <ng-template hvacCell="changes" let-entry>
+      @let lines = changeLines(entry);
+      <ul class="audit-log__changes" [title]="lines.join('\n')">
+        @for (line of shown(lines); track $index) {
+          <li>{{ line }}</li>
+        }
+        @if (hidden(lines); as more) {
+          <li class="audit-log__more">{{ 'auditLog.more' | transloco: { count: more } }}</li>
+        }
+      </ul>
+    </ng-template>
+
+    <ng-template hvacSummaryCell let-entry>
+      <span class="hvac-table__primary">
+        {{ 'auditLog.entities.' + entry.entity | transloco }} {{ entry.entityKey }}
+      </span>
+      <span class="hvac-table__secondary">
+        {{ entry.at | date: 'dd/MM/yyyy HH:mm' }}{{ entry.userName ? ' · ' + entry.userName : '' }}
+      </span>
+    </ng-template>
+  </hvac-data-table>
+</div>

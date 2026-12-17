@@ -15,13 +15,18 @@ same pull request as the change.
   this changelog.
 - CI checks every relative link and `#anchor` in the repository's Markdown files
   (`.github/scripts/check-links.mjs`).
+- **Audit trail**: who changed a company's access, settings, catalogue or clients, and who deleted a
+  quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
+  written in the same transaction as the change. Admins read it under Settings → Company → Audit
+  log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
 - **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
   the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
   `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
 
 ### Deployment
+- Apply migration `AuditTrail` (the pre-deploy `migrate` does it).
 - Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
-  Supabase Auth → Multi-Factor (default). No migration.
+  Supabase Auth → Multi-Factor (default); it needs no migration.
 
 ## 2026-12-17
 

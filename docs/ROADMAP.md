@@ -51,7 +51,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning done; audit trail open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail done; client data export / anonymise open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -593,8 +593,9 @@ Found by reading the code against a live-deployment threat model. Each item name
   evidence; §2 describes the API as append-only.
 - ~~No rate limiting, HSTS or forwarded-header handling~~ — done, see *Edge* below; anonymous
   requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
-- **No audit trail beyond status events**: who changed a price, a client's data or a role is not
-  recorded; there is no way to export or erase one customer's personal data on request.
+- ✅ *Fixed.* **No audit trail beyond status events**: who changed a price, a client's data or a
+  role was not recorded. Now it is (`audit_entries`, Settings → Company → Audit log).
+- **No way to export or erase one customer's personal data on request.**
 - ✅ *Fixed.* **Quote numbers raced**: `QuoteNumberingService` takes `MAX(number) + 1` in
   application code, so two simultaneous first quotes collided on the unique index and one user got a
   409 for a number they never typed; two quotes for one client at once could collide on the revision
@@ -661,7 +662,19 @@ Found by reading the code against a live-deployment threat model. Each item name
   address can never throttle everyone at once. Signed-in callers are limited per user (600 / min),
   anonymous ones per client address (120 / min); `/health` never. HSTS outside Development. The
   mock ERP answers 404 in Production unless `MockErp:AllowInProduction` is also set.
-- [ ] Audit entries + interceptor + admin viewer; client data export and anonymise.
+- [x] Audit trail: `audit_entries` (migration `AuditTrail`; tenant-owned, RLS shape
+  `AdminReadOnly`: the company's Admin reads, nobody writes through the Data API). `AppDbContext`
+  records a change only when a person is behind the save (`ICurrentUser.Id`; seeding and workers
+  write nothing), for the whitelist in `AuditedEntities`: access, settings, the catalogue and clients
+  on every change, quotes, repairs, installations and F-Gas records when deleted. Each entry keeps
+  who, when, the record and key, and the changed properties as `jsonb` (old / new, text cut at 500
+  characters); a secret (the ERP API key) or a document column is recorded only as changed. The
+  entries are written in the same transaction as the change, so neither commits without the other.
+  Viewer: **Settings → Company → Audit log** (`GET /api/audit-entries`, Admin; filters by record,
+  action and key, search by person or key, newest first). Done in the `SaveChanges` override rather
+  than an EF interceptor, because it needs the tenant rules applied first and the generated keys after.
+- [ ] Client data export (`GET /api/clients/{id}/export`) and anonymise. Anonymising must also
+  blank that client's values in `audit_entries` (the trail keeps that it changed, not what).
 - [x] Quote numbering per store without races: `QuoteService.CreateAsync` numbers and inserts inside
   `IAppDbContext.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, storeId)` — a transaction holding
   `pg_advisory_xact_lock`, which waits across API instances and is released by the commit. Pricing

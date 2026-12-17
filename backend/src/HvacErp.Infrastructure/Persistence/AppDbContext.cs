@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
 using HvacErp.Application.Common;
 using HvacErp.Infrastructure.Erp;
+using HvacErp.Infrastructure.Persistence.Auditing;
 using HvacErp.Domain.Entities;
 
 namespace HvacErp.Infrastructure.Persistence;
@@ -19,10 +20,17 @@ namespace HvacErp.Infrastructure.Persistence;
 /// tenant. A context without a tenant sees no tenant-owned row and can insert none — the safe
 /// default for anything that forgot to say who it works for.
 /// </para>
+/// <para>
+/// <b>So does the audit trail.</b> When a person is behind the save (<see cref="ICurrentUser"/>),
+/// every change to an audited record (<see cref="AuditedEntities"/>) is written to
+/// <c>audit_entries</c> in the same transaction. Seeding and the background workers have no person
+/// behind them and write none.
+/// </para>
 /// </summary>
 public class AppDbContext : DbContext, IAppDbContext
 {
     private readonly ITenantContext _requestTenant;
+    private readonly ICurrentUser? _user;
 
     // The innermost AsSystem / AsTenant scope, or null outside any.
     private ITenantContext? _scopeTenant;
@@ -32,11 +40,15 @@ public class AppDbContext : DbContext, IAppDbContext
     {
     }
 
-    /// <summary>A context working for <paramref name="tenant"/> (resolved per request by the API).</summary>
+    /// <summary>
+    /// A context working for <paramref name="tenant"/> (resolved per request by the API), on behalf of
+    /// <paramref name="user"/> — the person whose changes it audits; none, or one with no id, audits nothing.
+    /// </summary>
     [ActivatorUtilitiesConstructor]
-    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options)
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant, ICurrentUser? user = null) : base(options)
     {
         _requestTenant = tenant;
+        _user = user;
     }
 
     // What the context works for right now: an explicit scope when one is open, else the request.
@@ -142,6 +154,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<TenantErpConnection> TenantErpConnections => Set<TenantErpConnection>();
     public DbSet<PdfTemplate> PdfTemplates => Set<PdfTemplate>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
@@ -173,14 +187,84 @@ public class AppDbContext : DbContext, IAppDbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         ApplyTenantRules();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var audit = CaptureAudit(acceptAllChangesOnSuccess);
+        if (audit is null)
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        using var transaction = OwnsAuditTransaction() ? Database.BeginTransaction() : null;
+        var saved = base.SaveChanges(acceptAllChangesOnSuccess);
+        var entries = WriteAudit(audit);
+        base.SaveChanges(acceptAllChangesOnSuccess: true);
+        transaction?.Commit();
+        Forget(entries);
+        return saved;
     }
 
     /// <inheritdoc />
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ApplyTenantRules();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var audit = CaptureAudit(acceptAllChangesOnSuccess);
+        if (audit is null)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        await using var transaction = OwnsAuditTransaction() ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var entries = WriteAudit(audit);
+        await base.SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        Forget(entries);
+        return saved;
+    }
+
+    /// <summary>
+    /// The audited changes of this save, or null when there are none or nobody is behind it. The
+    /// entries are written by a second save once the first has assigned the new rows' keys, which is
+    /// why the first must accept its changes: otherwise the second would save them again.
+    /// </summary>
+    private List<AuditRecorder.Pending>? CaptureAudit(bool acceptAllChangesOnSuccess)
+    {
+        if (_user?.Id is null)
+        {
+            return null;
+        }
+        var pending = AuditRecorder.Capture(ChangeTracker);
+        if (pending.Count == 0)
+        {
+            return null;
+        }
+        if (!acceptAllChangesOnSuccess)
+        {
+            throw new NotSupportedException("A save that changes audited records must accept its changes.");
+        }
+        return pending;
+    }
+
+    // The change and its entries commit together: open a transaction unless the caller has one (an
+    // exclusive scope) or the provider has none (the in-memory one the tests use).
+    private bool OwnsAuditTransaction() => Database.IsRelational() && Database.CurrentTransaction is null;
+
+    private List<AuditEntry> WriteAudit(List<AuditRecorder.Pending> pending)
+    {
+        var entries = AuditRecorder.Complete(pending, DateTime.UtcNow, _user?.Id, _user?.Name);
+        AuditEntries.AddRange(entries);
+        return entries;
+    }
+
+    // Written entries are never read back through this context: stop tracking them.
+    private void Forget(List<AuditEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            Entry(entry).State = EntityState.Detached;
+        }
     }
 
     /// <inheritdoc />

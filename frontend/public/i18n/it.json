@@ -240,7 +240,8 @@
       "tenancy": "Aziende",
       "people": "Persone",
       "erp": "ERP principale",
-      "stores": "Negozi"
+      "stores": "Negozi",
+      "history": "Storico"
     },
     "sections": {
       "deploymentLook": {
@@ -274,6 +275,10 @@
       "erpExports": {
         "title": "Invii all'ERP",
         "hint": "Ordini inviati, in attesa e non riusciti; riprova quelli non riusciti."
+      },
+      "auditLog": {
+        "title": "Registro modifiche",
+        "hint": "Chi ha cambiato accessi, impostazioni, catalogo e clienti, e chi ha eliminato un record."
       }
     },
     "stores": {
@@ -585,6 +590,48 @@
     "saved": "Connessione ERP salvata",
     "saveError": "Impossibile salvare la connessione ERP",
     "loadError": "Impossibile caricare la connessione ERP"
+  },
+  "auditLog": {
+    "subtitle": "Ogni modifica ad accessi, impostazioni, catalogo e clienti dell'azienda, e ogni preventivo, riparazione, installazione o registro F-gas eliminato. Le chiavi segrete risultano modificate, mai il loro valore.",
+    "search": "Cerca per persona o chiave del record",
+    "empty": "Nessuna modifica registrata.",
+    "at": "Quando",
+    "user": "Chi",
+    "entity": "Record",
+    "key": "Chiave",
+    "action": "Azione",
+    "changes": "Modifiche",
+    "changed": "modificato",
+    "more": "altre {{count}}",
+    "actions": {
+      "Created": "Creato",
+      "Updated": "Modificato",
+      "Deleted": "Eliminato"
+    },
+    "entities": {
+      "Tenant": "Azienda",
+      "Store": "Punto vendita",
+      "TenantMembership": "Membro",
+      "StoreAccess": "Accesso al punto vendita",
+      "TenantBranding": "Aspetto",
+      "TenantErpConnection": "Collegamento ERP",
+      "PdfTemplate": "Modello PDF",
+      "Product": "Prodotto",
+      "ProductPriceList": "Listino",
+      "PriceListDiscountTier": "Fascia di sconto",
+      "ServiceItem": "Servizio",
+      "ExtraType": "Extra",
+      "IncentiveScheme": "Incentivo",
+      "ProductType": "Tipo di prodotto",
+      "Installer": "Installatore",
+      "Operator": "Operatore",
+      "ClientSource": "Provenienza cliente",
+      "Client": "Cliente",
+      "Quote": "Preventivo",
+      "Repair": "Riparazione",
+      "ScheduledInstallation": "Installazione",
+      "FGasRecord": "Registro F-gas"
+    }
   },
   "clients": {
     "search": "Cerca per nome, codice o telefono",
