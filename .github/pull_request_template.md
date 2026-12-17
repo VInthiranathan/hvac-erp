@@ -49,4 +49,6 @@ Results and anything checked by hand (timings, `EXPLAIN`, screenshots):
 - [ ] Pricing change: `QuotePricingService` and `quote-price-estimate.ts` in step, with tests
 - [ ] README, `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` updated;
       `node docs/dashboard/build.mjs` run
+- [ ] After the merge, if `docs/ROADMAP.md` changed: the "HVAC ERP roadmap dashboard" artifact
+      updated from `main` (CLAUDE.md, *Pull requests*)
 - [ ] No customer names, hosts, project ids, keys or data in code, commits or this description
