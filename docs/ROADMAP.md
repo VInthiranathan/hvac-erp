@@ -1088,8 +1088,14 @@ Not features; they keep the features above cheap to build and safe to run.
   drill written down.
 - [ ] **Legacy import tool**: a repeatable importer (clients, catalogue, open quotes, repairs) from
   CSV exports of a previous system, with a dry run — the first thing a new deployment asks for.
-- [ ] **More languages**: the Transloco and PDF-caption mechanism takes a third language as data;
-  a CI check that every key exists in every language file.
+- [x] **More languages**: a third language is data. UI: `public/i18n/<code>.json` plus its code in
+  `UI_LANGUAGES` (`core/i18n/languages.ts`, which Transloco, the language menu and `write-env.mjs`'s
+  check of `HVAC_DEFAULT_LANGUAGE` read). PDF: a label set registered in `PdfLabels.ByLanguage`,
+  section text in `PdfTemplateDefaults`, the code in `PDF_LANGUAGES`. Checks: `npm run check:i18n`
+  in CI (same keys as `en.json`, no empty values, same `{{ placeholders }}`, every language named
+  in every file, file set = `UI_LANGUAGES`, `PDF_LANGUAGES` = `PdfLabels`' registry);
+  `PdfLanguageTests` (every caption and every default heading English has, per supported
+  language).
 - [ ] `prettier --check` in CI once the existing files are tidied (from §21).
 - [ ] **Angular 22 upgrade** before 2027-03-31: removes the `tar` exception from
   `frontend/audit-allowlist.json` (the Security workflow fails once it expires) and the moderate

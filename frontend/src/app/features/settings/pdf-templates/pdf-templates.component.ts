@@ -28,6 +28,7 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { Observable, Subject, debounceTime, switchMap } from 'rxjs';
 import { PdfTemplatesService } from '../../../core/services/pdf-templates.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
+import { PDF_LANGUAGES } from '../../../core/i18n/languages';
 import {
   PDF_DOCUMENT_TYPES,
   PdfDocumentType,
@@ -83,7 +84,7 @@ export class PdfTemplatesComponent {
 
   protected readonly documentTypes = PDF_DOCUMENT_TYPES;
   protected readonly pageSizes = ['A4', 'Letter'] as const;
-  protected readonly pdfLanguages: readonly PdfLanguage[] = ['en', 'it'];
+  protected readonly pdfLanguages: readonly PdfLanguage[] = PDF_LANGUAGES;
 
   protected docType = signal<PdfDocumentType>('Quote');
   protected templates = signal<PdfTemplateListItem[]>([]);

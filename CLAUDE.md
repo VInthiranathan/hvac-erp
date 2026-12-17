@@ -36,6 +36,7 @@ dotnet run -- migrate      # apply pending EF migrations (--list: show only); th
 npm install
 npm start                  # http://localhost:4200
 npx ng test --watch=false  # Vitest
+npm run check:i18n         # every key in every language file (CI)
 npm run build              # production build (needs the HVAC_* variables)
 ```
 

@@ -6,7 +6,8 @@
 //   HVAC_SUPABASE_URL              https://<project>.supabase.co                     (required)
 //   HVAC_SUPABASE_PUBLISHABLE_KEY  Supabase publishable (anon) key — public by design (required)
 //   HVAC_SENTRY_DSN                optional; empty keeps Sentry out of the bundle
-//   HVAC_DEFAULT_LANGUAGE          optional; UI language for users who have not picked one: en (default) or it
+//   HVAC_DEFAULT_LANGUAGE          optional; UI language for users who have not picked one: en (default) or any
+//                                  language with a file in public/i18n (it, …)
 //
 // Usage: node scripts/write-env.mjs [--dev]
 //   (default) writes src/environments/environment.ts             (production build)
@@ -16,7 +17,7 @@
 // works. On Vercel (VERCEL=1) or with HVAC_REQUIRE_ENV=1 a missing required variable fails the
 // build instead of shipping placeholder settings.
 
-import { writeFileSync } from 'node:fs';
+import { readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,8 +48,12 @@ if (configured.length === 0 && !strict) {
   console.log(`write-env: no HVAC_* variables set — keeping ${file}`);
   process.exit(0);
 }
-if (!['en', 'it'].includes(settings.defaultLanguage)) {
-  console.error(`write-env: HVAC_DEFAULT_LANGUAGE must be en or it, got '${settings.defaultLanguage}'.`);
+// The languages the build ships are the translation files (npm run check:i18n keeps them complete).
+const languages = readdirSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'i18n'))
+  .filter((f) => f.endsWith('.json'))
+  .map((f) => f.slice(0, -'.json'.length));
+if (!languages.includes(settings.defaultLanguage)) {
+  console.error(`write-env: HVAC_DEFAULT_LANGUAGE must be one of ${languages.join(', ')}, got '${settings.defaultLanguage}'.`);
   process.exit(1);
 }
 if (missing.length > 0) {
@@ -65,7 +70,7 @@ export const environment = {
   apiUrl: ${q(settings.apiUrl.replace(/\/+$/, ''))},
   /** Sentry DSN for SPA error reporting; empty disables it (and keeps the SDK out of the bundle). */
   sentryDsn: ${q(settings.sentryDsn)},
-  /** UI language for users who have not picked one (\`en\` or \`it\`). */
+  /** UI language for users who have not picked one (one of \`UI_LANGUAGES\`). */
   defaultLanguage: ${q(settings.defaultLanguage)},
   supabase: {
     url: ${q(settings.supabaseUrl.replace(/\/+$/, ''))},
