@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using HvacErp.Application.Common;
+using HvacErp.Domain.Enums;
 
 namespace HvacErp.Infrastructure.Auth;
 
@@ -12,8 +14,15 @@ namespace HvacErp.Infrastructure.Auth;
 /// <see cref="AppClaimTypes.StoreHeader"/>; the query string for SignalR) and writes the answer onto
 /// the principal: role, tenant, readable stores, active store. Policies and the database context
 /// read only these claims, so one place decides who a request works for.
+/// <para>
+/// A session that has not proved the second factor it owes (Supabase's <c>aal</c> claim is not
+/// <c>aal2</c> while the person has a verified factor, or their role requires one under
+/// <see cref="MfaOptions.RequireMfaForAdmins"/>) gets none of those claims, only
+/// <see cref="AppClaimTypes.MfaRequired"/>: a stolen password alone opens nothing.
+/// </para>
 /// </summary>
-public class SupabaseUserClaimsTransformation(TenantAccessResolver resolver, IHttpContextAccessor accessor) : IClaimsTransformation
+public class SupabaseUserClaimsTransformation(
+    TenantAccessResolver resolver, IHttpContextAccessor accessor, IOptions<MfaOptions> mfaOptions) : IClaimsTransformation
 {
     /// <inheritdoc />
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
@@ -39,6 +48,13 @@ public class SupabaseUserClaimsTransformation(TenantAccessResolver resolver, IHt
 
         var identity = (ClaimsIdentity)principal.Identity;
         identity.AddClaim(new Claim(AppClaimTypes.UserId, access.UserId.ToString()));
+
+        if (MfaOwed(principal, access, mfaOptions.Value) is { } owed)
+        {
+            identity.AddClaim(new Claim(AppClaimTypes.MfaRequired, owed));
+            return principal;
+        }
+
         if (access.IsPlatformAdmin)
         {
             identity.AddClaim(new Claim(AppClaimTypes.PlatformAdmin, "true"));
@@ -59,6 +75,25 @@ public class SupabaseUserClaimsTransformation(TenantAccessResolver resolver, IHt
         }
 
         return principal;
+    }
+
+    /// <summary>
+    /// What the session still has to prove: <see cref="AppClaimTypes.MfaVerify"/>,
+    /// <see cref="AppClaimTypes.MfaEnrol"/>, or null when it may proceed.
+    /// </summary>
+    public static string? MfaOwed(ClaimsPrincipal principal, ResolvedAccess access, MfaOptions options)
+    {
+        if (principal.FindFirstValue(AppClaimTypes.AssuranceLevel) == "aal2")
+        {
+            return null;
+        }
+        if (access.HasVerifiedFactor)
+        {
+            return AppClaimTypes.MfaVerify;
+        }
+        return options.RequireMfaForAdmins && (access.IsPlatformAdmin || access.Role == UserRole.Admin)
+            ? AppClaimTypes.MfaEnrol
+            : null;
     }
 
     /// <summary>

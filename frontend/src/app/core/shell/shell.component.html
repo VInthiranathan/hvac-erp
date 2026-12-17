@@ -157,6 +157,10 @@
             </div>
           }
         </div>
+        <a mat-menu-item routerLink="/account/security">
+          <mat-icon>security</mat-icon>
+          <span>{{ 'nav.security' | transloco }}</span>
+        </a>
         <button mat-menu-item [matMenuTriggerFor]="langMenu">
           <mat-icon>language</mat-icon>
           <span>{{ 'nav.language' | transloco }}</span>

@@ -51,7 +51,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
-| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, CI dependency and secret scanning, audit trail done; client data export / anonymise open |
+| Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail done; client data export / anonymise open |
 | Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
@@ -638,7 +638,12 @@ Found by reading the code against a live-deployment threat model. Each item name
   to disable a person, RLS policies that give nothing without a membership; tests for the
   unknown-identity path at every layer.
 - [x] Invitations by e-mail, "forgot password" and the set-password page (§6).
-- [ ] Optional TOTP.
+- [x] Optional TOTP: anyone can set up an authenticator app under **Security** (user menu); from
+  then on a password-only (`aal1`) session gets nothing from the API but a 403 `{ "mfa": "verify" }`
+  and the SPA asks for the code (`/auth/mfa`). `Auth:RequireMfaForAdmins` makes it compulsory for
+  tenant Admins and platform administrators (`{ "mfa": "enrol" }` until they set one up). Whether
+  someone has a factor is read from Supabase's `auth.mfa_factors` at sign-in resolution and cached
+  with the rest of the access.
 - [x] Private documents: rows store the object's path (migration `PrivateDocumentStorage`, which
   strips the public prefix from stored URLs); `GET …/pdf-url` and `GET …/attachments/{id}/url`
   issue a signed link per click; the SPA opens documents through them. Branding assets, public by

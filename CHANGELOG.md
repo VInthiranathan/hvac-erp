@@ -24,6 +24,14 @@ same pull request as the change.
 - **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
   price lists and units from a previous system's CSV exports, repeatably and with a dry run
   ([README](README.md#importing-from-a-previous-system)). No migration.
+- **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
+  the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
+  `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
+
+### Deployment
+- Apply migration `AuditTrail` (the pre-deploy `migrate` does it).
+- Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
+  Supabase Auth → Multi-Factor (default); it needs no migration.
 
 ## 2026-12-17
 

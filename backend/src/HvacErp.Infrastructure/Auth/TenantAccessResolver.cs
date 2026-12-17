@@ -13,26 +13,30 @@ namespace HvacErp.Infrastructure.Auth;
 /// <param name="Role">The caller's role in that tenant.</param>
 /// <param name="StoreIds">The stores the request reads.</param>
 /// <param name="ActiveStoreId">The store new store-level rows go to, when unambiguous.</param>
+/// <param name="HasVerifiedFactor">The person enrolled a second factor, so a password-only session is not enough.</param>
 public sealed record ResolvedAccess(
     Guid UserId,
     bool IsPlatformAdmin,
     int? TenantId,
     UserRole? Role,
     IReadOnlyList<int> StoreIds,
-    int? ActiveStoreId)
+    int? ActiveStoreId,
+    bool HasVerifiedFactor = false)
 {
     /// <summary>A known person with no access to any tenant.</summary>
-    public static ResolvedAccess NoTenant(Guid userId, bool isPlatformAdmin) =>
-        new(userId, isPlatformAdmin, null, null, [], null);
+    public static ResolvedAccess NoTenant(Guid userId, bool isPlatformAdmin, bool hasVerifiedFactor = false) =>
+        new(userId, isPlatformAdmin, null, null, [], null, hasVerifiedFactor);
 }
 
 /// <summary>
 /// Turns a Supabase identity plus the tenant / store a request selected into what that request may
 /// touch. Access is granted, never assumed: an identity seen for the first time gets a profile row
 /// and nothing else; only a <see cref="TenantMembership"/> opens a tenant. Answers are reused for a
-/// few seconds through <see cref="AccessCache"/> when one is given.
+/// few seconds through <see cref="AccessCache"/> when one is given; so is whether the person has a
+/// second factor (<see cref="IMfaFactorLookup"/>), which the caller weighs against the session.
 /// </summary>
-public class TenantAccessResolver(AppDbContext context, IConfiguration configuration, AccessCache? cache = null)
+public class TenantAccessResolver(
+    AppDbContext context, IConfiguration configuration, AccessCache? cache = null, IMfaFactorLookup? mfa = null)
 {
     /// <summary>Configuration key of the e-mail that becomes the first administrator.</summary>
     public const string BootstrapAdminEmailKey = "Bootstrap:AdminEmail";
@@ -87,13 +91,14 @@ public class TenantAccessResolver(AppDbContext context, IConfiguration configura
             return ResolvedAccess.NoTenant(user.Id, isPlatformAdmin: false);
         }
 
+        var hasFactor = mfa is not null && await mfa.HasVerifiedFactorAsync(user.Id, cancellationToken);
         var memberships = user.Memberships.Where(m => m.Tenant.IsActive).OrderBy(m => m.TenantId).ToList();
         var membership = requestedTenantId is { } tenantId
             ? memberships.FirstOrDefault(m => m.TenantId == tenantId)
             : memberships.FirstOrDefault();
         if (membership is null)
         {
-            return ResolvedAccess.NoTenant(user.Id, user.IsPlatformAdmin);
+            return ResolvedAccess.NoTenant(user.Id, user.IsPlatformAdmin, hasFactor);
         }
 
         var stores = membership.AllStores
@@ -103,13 +108,13 @@ public class TenantAccessResolver(AppDbContext context, IConfiguration configura
         if (requestedStoreId is { } storeId)
         {
             return stores.Contains(storeId)
-                ? new ResolvedAccess(user.Id, user.IsPlatformAdmin, membership.TenantId, membership.Role, [storeId], storeId)
-                : ResolvedAccess.NoTenant(user.Id, user.IsPlatformAdmin);
+                ? new ResolvedAccess(user.Id, user.IsPlatformAdmin, membership.TenantId, membership.Role, [storeId], storeId, hasFactor)
+                : ResolvedAccess.NoTenant(user.Id, user.IsPlatformAdmin, hasFactor);
         }
 
         return new ResolvedAccess(
             user.Id, user.IsPlatformAdmin, membership.TenantId, membership.Role, stores,
-            stores.Count == 1 ? stores[0] : null);
+            stores.Count == 1 ? stores[0] : null, hasFactor);
     }
 
     /// <summary>
