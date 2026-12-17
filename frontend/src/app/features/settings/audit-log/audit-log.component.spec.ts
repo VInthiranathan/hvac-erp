@@ -119,4 +119,14 @@ describe('AuditLogComponent', () => {
       '+2 more',
     ]);
   });
+
+  it("says that a client's data was exported, an export changing nothing", () => {
+    const { el } = setup({}, [entry(1, { entity: 'Client', action: 'Exported', changes: {} })]);
+
+    const lines = [...el.querySelectorAll('.audit-log__changes li')].map((li) =>
+      li.textContent!.trim(),
+    );
+    expect(lines).toEqual(['auditLog.exported']);
+    expect(el.querySelector('mat-chip')!.className).toContain('status-chip--recalled');
+  });
 });

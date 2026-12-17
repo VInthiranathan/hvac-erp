@@ -606,7 +606,7 @@
     }
   },
   "auditLog": {
-    "subtitle": "Ogni modifica ad accessi, impostazioni, catalogo e clienti dell'azienda, e ogni preventivo, riparazione, installazione o registro F-gas eliminato. Le chiavi segrete risultano modificate, mai il loro valore.",
+    "subtitle": "Ogni modifica ad accessi, impostazioni, catalogo e clienti dell'azienda, e ogni preventivo, riparazione, installazione o registro F-gas eliminato. Le chiavi segrete risultano modificate, mai il loro valore. Anche le esportazioni dei dati di un cliente vengono registrate.",
     "search": "Cerca per persona o chiave del record",
     "empty": "Nessuna modifica registrata.",
     "at": "Quando",
@@ -616,11 +616,13 @@
     "action": "Azione",
     "changes": "Modifiche",
     "changed": "modificato",
+    "exported": "Sono stati esportati tutti i dati del cliente.",
     "more": "altre {{count}}",
     "actions": {
       "Created": "Creato",
       "Updated": "Modificato",
-      "Deleted": "Eliminato"
+      "Deleted": "Eliminato",
+      "Exported": "Esportato"
     },
     "entities": {
       "Tenant": "Azienda",
@@ -674,7 +676,10 @@
     "deletePrompt": "Eliminare definitivamente questo cliente?",
     "deleted": "Cliente eliminato",
     "deleteBlocked": "Il cliente ha ancora preventivi o riparazioni: eliminali prima di eliminare il cliente.",
-    "deleteError": "Impossibile eliminare il cliente"
+    "deleteError": "Impossibile eliminare il cliente",
+    "export": "Esporta dati",
+    "exportHint": "Tutto ciò che è registrato su questo cliente, in tutti i negozi, in un file (per una richiesta di accesso ai dati). L'esportazione viene registrata nel registro modifiche.",
+    "exportError": "Impossibile esportare i dati del cliente"
   },
   "quotes": {
     "title": "Preventivi",

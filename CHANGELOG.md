@@ -19,6 +19,10 @@ same pull request as the change.
   quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
   written in the same transaction as the change. Admins read it under Settings → Company → Audit
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
+- **Client data export**: for a data-access request, an Admin exports everything held about a client
+  (registry entry, quotes, ERP orders, repairs, installations, F-Gas records) as one JSON file from the
+  client dialog (`GET /api/clients/{id}/export`). Each export is logged in the audit log as *Exported*.
+  Needs migration `AuditExportedAction`.
 - The hosted copy of the roadmap dashboard is refreshed from `main` by whoever merges a roadmap change
   ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
 - **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
@@ -31,8 +35,14 @@ same pull request as the change.
   `GET {address}/ping` (new in the `Http` contract; the mock ERP answers it) and says whether the ERP
   answered, accepted the key, or could not be reached.
 
+### Fixed
+- An access change (a member, their stores, a store) saved with its audit entries could leave a
+  sign-in answer cached from just before the commit for up to the cache's lifetime: the access cache
+  is now cleared again when the transaction commits.
+
 ### Deployment
-- Apply migration `AuditTrail` (the pre-deploy `migrate` does it).
+- Apply migrations `AuditTrail` and `AuditExportedAction` (the pre-deploy `migrate` does it; the second
+  only widens the audit log's action check, so the previous release keeps working).
 - Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
   Supabase Auth → Multi-Factor (default); it needs no migration.
 - ERP integrations on the `Http` connector: add `GET {address}/ping` (2xx with the key) for *Test

@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { CLIENT_PICKER_SIZE, ClientsService } from './clients.service';
+import { EVERY_STORE } from '../interceptors/tenant.interceptor';
 import { Client } from '../models/client.model';
 import { PagedResult } from '../models/paging.model';
 
@@ -60,5 +61,13 @@ describe('ClientsService', () => {
       size: CLIENT_PICKER_SIZE,
     });
     expect(clients?.map((c) => c.fullName)).toEqual(['Rossi']);
+  });
+
+  it("asks for a client's data export across every store", () => {
+    service.exportData(3).subscribe();
+
+    const req = http.expectOne(`${base}/3/export`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(EVERY_STORE)).toBe(true);
   });
 });

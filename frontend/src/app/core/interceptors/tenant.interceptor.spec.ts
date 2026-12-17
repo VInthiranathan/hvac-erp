@@ -1,9 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { TenantSelectionService } from '../services/tenant-selection.service';
-import { tenantInterceptor } from './tenant.interceptor';
+import { EVERY_STORE, tenantInterceptor } from './tenant.interceptor';
 
 describe('tenantInterceptor', () => {
   let http: HttpClient;
@@ -44,6 +49,18 @@ describe('tenantInterceptor', () => {
     selection.select(7, null);
     http.get(`${environment.apiUrl}/quotes`).subscribe();
     const headers = controller.expectOne(`${environment.apiUrl}/quotes`).request.headers;
+    expect(headers.get('X-Tenant-Id')).toBe('7');
+    expect(headers.has('X-Store-Id')).toBe(false);
+  });
+
+  it('leaves the store out of a request that covers every store', () => {
+    selection.select(7, 12);
+    http
+      .get(`${environment.apiUrl}/clients/3/export`, {
+        context: new HttpContext().set(EVERY_STORE, true),
+      })
+      .subscribe();
+    const headers = controller.expectOne(`${environment.apiUrl}/clients/3/export`).request.headers;
     expect(headers.get('X-Tenant-Id')).toBe('7');
     expect(headers.has('X-Store-Id')).toBe(false);
   });
