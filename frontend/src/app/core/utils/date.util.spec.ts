@@ -1,4 +1,4 @@
-import { fromLocalDateIso, toLocalDateIso, toLocalDateTimeIso } from './date.util';
+import { fromLocalDateIso, localDayStart, toLocalDateIso, toLocalDateTimeIso } from './date.util';
 
 describe('toLocalDateTimeIso', () => {
   it('serializes the local calendar date at midnight, with no offset', () => {
@@ -25,5 +25,23 @@ describe('toLocalDateIso / fromLocalDateIso', () => {
   it('reads nothing from an absent or malformed day', () => {
     expect(fromLocalDateIso(null)).toBeNull();
     expect(fromLocalDateIso('31/12/2026')).toBeNull();
+  });
+});
+
+describe('localDayStart', () => {
+  it('writes the local midnight of a day with its offset, the same instant as the local Date', () => {
+    const start = localDayStart('2026-12-17')!;
+    expect(start).toMatch(/^2026-12-17T00:00:00[+-]\d{2}:\d{2}$/);
+    expect(new Date(start).getTime()).toBe(new Date(2026, 11, 17).getTime());
+  });
+
+  it('moves by whole local days, across a month and a year', () => {
+    expect(localDayStart('2026-12-31', 1)).toMatch(/^2027-01-01T00:00:00/);
+    expect(new Date(localDayStart('2026-12-31', 1)!).getTime()).toBe(new Date(2027, 0, 1).getTime());
+  });
+
+  it('reads nothing from an absent or malformed day', () => {
+    expect(localDayStart(undefined)).toBeNull();
+    expect(localDayStart('17/12/2026', 1)).toBeNull();
   });
 });

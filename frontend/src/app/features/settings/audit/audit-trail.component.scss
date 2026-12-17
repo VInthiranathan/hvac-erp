@@ -1,0 +1,62 @@
+// Layout, table and status-chip styling are shared — see `.hvac-page` / `.hvac-table` /
+// `.status-chip` in `src/styles.scss`.
+
+.audit__entity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.audit__key {
+  color: var(--mat-sys-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.audit__open {
+  --mat-icon-button-state-layer-size: 32px;
+  padding: 4px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.audit__changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    padding: 2px 0;
+  }
+}
+
+.audit__field {
+  font-size: 0.8125rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.audit__value {
+  // Long texts and JSON stay inside the cell.
+  overflow-wrap: anywhere;
+}
+
+.audit__arrow,
+.audit__note {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.audit__note {
+  font-style: italic;
+}
+
+.audit__more {
+  margin-left: -12px;
+}

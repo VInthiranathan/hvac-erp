@@ -75,6 +75,10 @@ export const SETTINGS_LEVELS: readonly SettingsLevel[] = [
           { path: 'erp-exports', icon: 'cloud_sync', key: 'erpExports' },
         ],
       },
+      {
+        key: 'oversight',
+        sections: [{ path: 'audit', icon: 'history', key: 'audit' }],
+      },
     ],
   },
 ];

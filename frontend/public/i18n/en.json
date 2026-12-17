@@ -205,7 +205,8 @@
       "tenancy": "Companies",
       "people": "People",
       "erp": "Main ERP",
-      "stores": "Stores"
+      "stores": "Stores",
+      "oversight": "Oversight"
     },
     "sections": {
       "deploymentLook": {
@@ -239,6 +240,10 @@
       "erpExports": {
         "title": "ERP exports",
         "hint": "Orders sent, waiting and failed; retry the failed ones."
+      },
+      "audit": {
+        "title": "Audit trail",
+        "hint": "Who changed what, and when: settings, prices, members and customer records."
       }
     },
     "stores": {
@@ -520,6 +525,58 @@
     "loadError": "Could not load the orders sent to the ERP.",
     "truncated": "Showing the 200 most recent."
   },
+  "audit": {
+    "subtitle": "Who created, changed, deleted or exported which record, and when. Personal data, keys and documents show as changed, without their values. Click an entry to see that record's history.",
+    "search": "Search by e-mail or record number",
+    "empty": "Nothing has been recorded yet.",
+    "at": "When",
+    "user": "Who",
+    "entity": "Record",
+    "action": "Action",
+    "changes": "Changes",
+    "from": "From",
+    "to": "To",
+    "system": "System",
+    "openRecord": "Open the record",
+    "recordFilter": "History of {{record}} {{id}}",
+    "clearRecord": "Show every record again",
+    "notRecorded": "changed, value not recorded",
+    "exportedNote": "Data exported",
+    "becomes": "becomes",
+    "showAll": "Show all {{count}} changes",
+    "showFewer": "Show fewer",
+    "yes": "yes",
+    "no": "no",
+    "actions": {
+      "Created": "Created",
+      "Updated": "Changed",
+      "Deleted": "Deleted",
+      "Exported": "Exported"
+    },
+    "entities": {
+      "Client": "Client",
+      "Quote": "Quote",
+      "Repair": "Repair",
+      "ScheduledInstallation": "Installation",
+      "FGasRecord": "F-Gas record",
+      "TenantMembership": "Membership",
+      "StoreAccess": "Store access",
+      "Store": "Store",
+      "Installer": "Installer",
+      "Operator": "Operator",
+      "TenantBranding": "Branding",
+      "TenantErpConnection": "ERP connection",
+      "PdfTemplate": "PDF template",
+      "ProductPriceList": "Price list",
+      "PriceListDiscountTier": "Discount tier",
+      "Product": "Product",
+      "ProductType": "Product type",
+      "ServiceItem": "Service item",
+      "ExtraType": "Extra",
+      "IncentiveScheme": "Incentive scheme",
+      "ClientSource": "Client source"
+    }
+  },
   "erpConnection": {
     "subtitle": "Where your company's confirmed orders are sent, and the key they are sent with. The key is stored encrypted and never shown again.",
     "notConfigured": "No connection yet: confirmed orders are not sent to an ERP.",
@@ -578,7 +635,10 @@
     "deletePrompt": "Permanently delete this client?",
     "deleted": "Client deleted",
     "deleteBlocked": "This client still has quotes or repairs — delete those first.",
-    "deleteError": "Could not delete the client"
+    "deleteError": "Could not delete the client",
+    "export": "Export data",
+    "exportHint": "Everything held about this client, in every store, as a file (for a data-access request). The export is recorded.",
+    "exportError": "Could not export the client's data"
   },
   "quotes": {
     "title": "Quotes",

@@ -91,6 +91,12 @@ export const SETTINGS_ROUTES: Routes = [
               import('./erp-exports/erp-exports.component').then((m) => m.ErpExportsComponent),
           },
           {
+            path: 'audit',
+            data: { crumb: 'settingsTree.sections.audit.title' },
+            loadComponent: () =>
+              import('./audit/audit-trail.component').then((m) => m.AuditTrailComponent),
+          },
+          {
             path: 'stores',
             data: { crumb: 'settingsTree.groups.stores' },
             children: [

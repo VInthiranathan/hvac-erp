@@ -1,0 +1,204 @@
+<div class="hvac-page audit">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'settingsTree.sections.audit.title' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ 'audit.subtitle' | transloco }}</p>
+    </div>
+  </header>
+
+  <hvac-data-table
+    label="settingsTree.sections.audit.title"
+    searchLabel="audit.search"
+    emptyText="audit.empty"
+    [columns]="columns"
+    [summary]="summary"
+    [query]="query"
+    [list]="entries"
+    (rowClick)="showHistory($event)"
+  >
+    @if (record(); as r) {
+      <button
+        hvacTableFilters
+        mat-stroked-button
+        type="button"
+        class="audit__record"
+        [attr.aria-label]="'audit.clearRecord' | transloco"
+        (click)="clearRecord()"
+      >
+        <mat-icon>close</mat-icon>
+        {{
+          'audit.recordFilter'
+            | transloco: { record: ('audit.entities.' + r.entityType | transloco), id: r.entityId }
+        }}
+      </button>
+    }
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'audit.entity' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.entityType ?? null"
+        (selectionChange)="setEntityType($event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (type of entityTypes; track type) {
+          <mat-option [value]="type">{{ 'audit.entities.' + type | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'audit.action' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.action ?? null"
+        (selectionChange)="query.setFilter('action', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (action of actions; track action) {
+          <mat-option [value]="action">{{ 'audit.actions.' + action | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'audit.user' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.userId ?? null"
+        (selectionChange)="query.setFilter('userId', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (person of people(); track person.userId) {
+          <mat-option [value]="person.userId">{{ person.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'audit.from' | transloco }}</mat-label>
+      <input
+        matInput
+        [matDatepicker]="fromPicker"
+        [value]="fromDay()"
+        (dateChange)="setDay('from', $event.value)"
+      />
+      <mat-datepicker-toggle matSuffix [for]="fromPicker" />
+      <mat-datepicker #fromPicker />
+    </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'audit.to' | transloco }}</mat-label>
+      <input
+        matInput
+        [matDatepicker]="toPicker"
+        [min]="fromDay()"
+        [value]="toDay()"
+        (dateChange)="setDay('to', $event.value)"
+      />
+      <mat-datepicker-toggle matSuffix [for]="toPicker" />
+      <mat-datepicker #toPicker />
+    </mat-form-field>
+
+    <ng-template hvacCell="at" let-entry>
+      {{ entry.at | date: 'dd/MM/yyyy HH:mm:ss' }}
+    </ng-template>
+
+    <ng-template hvacCell="user" let-entry>
+      {{ entry.userName ?? ('audit.system' | transloco) }}
+    </ng-template>
+
+    <ng-template hvacCell="entity" let-entry>
+      <span class="audit__entity">
+        {{ 'audit.entities.' + entry.entityType | transloco }}
+        <span class="audit__key">{{ entry.entityId }}</span>
+        @if (recordLink(entry); as link) {
+          <a
+            mat-icon-button
+            class="audit__open"
+            [routerLink]="link"
+            [attr.aria-label]="'audit.openRecord' | transloco"
+            [matTooltip]="'audit.openRecord' | transloco"
+            (click)="$event.stopPropagation()"
+          >
+            <mat-icon>open_in_new</mat-icon>
+          </a>
+        }
+      </span>
+    </ng-template>
+
+    <ng-template hvacCell="action" let-entry>
+      <mat-chip [class]="chipClass(entry.action)">{{
+        'audit.actions.' + entry.action | transloco
+      }}</mat-chip>
+    </ng-template>
+
+    <ng-template hvacCell="actionState" let-entry>
+      <mat-chip [class]="chipClass(entry.action)">{{
+        'audit.actions.' + entry.action | transloco
+      }}</mat-chip>
+    </ng-template>
+
+    <ng-template hvacCell="changes" let-entry>
+      <ng-container *ngTemplateOutlet="changeList; context: { $implicit: entry }" />
+    </ng-template>
+
+    <ng-template hvacSummaryCell let-entry>
+      <span class="hvac-table__primary">
+        {{ 'audit.entities.' + entry.entityType | transloco }} {{ entry.entityId }}
+      </span>
+      <span class="hvac-table__secondary">
+        {{ entry.at | date: 'dd/MM/yyyy HH:mm' }} ·
+        {{ entry.userName ?? ('audit.system' | transloco) }}
+      </span>
+      <ng-container *ngTemplateOutlet="changeList; context: { $implicit: entry }" />
+    </ng-template>
+
+    <ng-template #changeList let-entry>
+      @if (entry.action === 'Exported') {
+        <span class="audit__note">{{ 'audit.exportedNote' | transloco }}</span>
+      } @else if (entry.changes.length > 0) {
+        <ul class="audit__changes">
+          @for (change of visibleChanges(entry); track change.field) {
+            <li>
+              <code class="audit__field">{{ change.field }}</code>
+              @if (!change.recorded) {
+                <span class="audit__note">{{ 'audit.notRecorded' | transloco }}</span>
+              } @else if (entry.action === 'Created') {
+                <ng-container *ngTemplateOutlet="value; context: { $implicit: change.new }" />
+              } @else if (entry.action === 'Deleted') {
+                <ng-container *ngTemplateOutlet="value; context: { $implicit: change.old }" />
+              } @else {
+                <ng-container *ngTemplateOutlet="value; context: { $implicit: change.old }" />
+                <span class="audit__arrow" aria-hidden="true">→</span>
+                <span class="cdk-visually-hidden">{{ 'audit.becomes' | transloco }}</span>
+                <ng-container *ngTemplateOutlet="value; context: { $implicit: change.new }" />
+              }
+            </li>
+          }
+        </ul>
+        @if (entry.changes.length > changesShown) {
+          <button
+            mat-button
+            type="button"
+            class="audit__more"
+            (click)="toggleChanges(entry, $event)"
+          >
+            {{
+              expanded().has(entry.id)
+                ? ('audit.showFewer' | transloco)
+                : ('audit.showAll' | transloco: { count: entry.changes.length })
+            }}
+          </button>
+        }
+      }
+    </ng-template>
+
+    <ng-template #value let-value>
+      <span class="audit__value">
+        @if (isBoolean(value)) {
+          {{ (value ? 'audit.yes' : 'audit.no') | transloco }}
+        } @else {
+          {{ valueText(value) }}
+        }
+      </span>
+    </ng-template>
+  </hvac-data-table>
+</div>

@@ -22,3 +22,21 @@ export function fromLocalDateIso(value: string | null | undefined): Date | null 
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
 }
+
+/**
+ * The instant a local calendar day (`yyyy-MM-dd`) starts, `days` later, written with the offset in
+ * force at that midnight: `2026-12-17T00:00:00+01:00`. For filters on instants (the audit trail's
+ * `from` / `to`), where the day the user picked means their own midnights; a day across a
+ * daylight-saving change still runs from one local midnight to the next. Null when absent or malformed.
+ */
+export function localDayStart(day: string | null | undefined, days = 0): string | null {
+  const date = fromLocalDateIso(day);
+  if (!date) {
+    return null;
+  }
+  date.setDate(date.getDate() + days);
+  const minutes = -date.getTimezoneOffset();
+  const abs = Math.abs(minutes);
+  const offset = `${minutes < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+  return `${toLocalDateIso(date)}T00:00:00${offset}`;
+}

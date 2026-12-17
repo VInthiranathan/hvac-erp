@@ -94,6 +94,25 @@ public class AuditApiTests : IClassFixture<ApiFactory>
         Assert.Equal("admin@example.com", Assert.Single(page!.Items).UserName);
     }
 
+    [Fact]
+    public async Task A_time_range_is_read_with_its_offset()
+    {
+        // The SPA sends a picked day as its local midnights with their offset; '+' travels as %2B.
+        var client = await CreateClientAsync("AU3");
+        var now = DateTimeOffset.UtcNow;
+        string At(DateTimeOffset instant) =>
+            Uri.EscapeDataString(instant.ToOffset(TimeSpan.FromHours(5)).ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture));
+
+        var around = await As("Admin").GetFromJsonAsync<PagedResult<AuditEntryDto>>(
+            $"/api/admin/audit?entityType=Client&entityId={client.Id}&from={At(now.AddMinutes(-5))}&to={At(now.AddMinutes(5))}", Json);
+        var later = await As("Admin").GetFromJsonAsync<PagedResult<AuditEntryDto>>(
+            $"/api/admin/audit?entityType=Client&entityId={client.Id}&from={At(now.AddMinutes(5))}", Json);
+
+        // Read without its offset, the window would sit five hours ahead and miss the entry.
+        Assert.Single(around!.Items);
+        Assert.Empty(later!.Items);
+    }
+
     [Theory]
     [InlineData("sort=changes", "Sortable fields: at, entityType, user")]
     [InlineData("action=Renamed", "'Renamed' is not valid")]

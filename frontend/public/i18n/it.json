@@ -205,7 +205,8 @@
       "tenancy": "Aziende",
       "people": "Persone",
       "erp": "ERP principale",
-      "stores": "Negozi"
+      "stores": "Negozi",
+      "oversight": "Controllo"
     },
     "sections": {
       "deploymentLook": {
@@ -239,6 +240,10 @@
       "erpExports": {
         "title": "Invii all'ERP",
         "hint": "Ordini inviati, in attesa e non riusciti; riprova quelli non riusciti."
+      },
+      "audit": {
+        "title": "Registro delle modifiche",
+        "hint": "Chi ha modificato cosa, e quando: impostazioni, prezzi, membri e dati dei clienti."
       }
     },
     "stores": {
@@ -520,6 +525,58 @@
     "loadError": "Impossibile caricare gli ordini inviati all'ERP.",
     "truncated": "Sono mostrati i 200 più recenti."
   },
+  "audit": {
+    "subtitle": "Chi ha creato, modificato, eliminato o esportato quale dato, e quando. Dati personali, chiavi e documenti risultano modificati, senza i valori. Fai clic su una voce per vedere la storia di quel dato.",
+    "search": "Cerca per e-mail o numero",
+    "empty": "Non è stato ancora registrato nulla.",
+    "at": "Quando",
+    "user": "Chi",
+    "entity": "Dato",
+    "action": "Azione",
+    "changes": "Modifiche",
+    "from": "Dal",
+    "to": "Al",
+    "system": "Sistema",
+    "openRecord": "Apri il dato",
+    "recordFilter": "Storia di {{record}} {{id}}",
+    "clearRecord": "Mostra di nuovo tutti i dati",
+    "notRecorded": "modificato, valore non registrato",
+    "exportedNote": "Dati esportati",
+    "becomes": "diventa",
+    "showAll": "Mostra tutte le {{count}} modifiche",
+    "showFewer": "Mostra meno",
+    "yes": "sì",
+    "no": "no",
+    "actions": {
+      "Created": "Creato",
+      "Updated": "Modificato",
+      "Deleted": "Eliminato",
+      "Exported": "Esportato"
+    },
+    "entities": {
+      "Client": "Cliente",
+      "Quote": "Preventivo",
+      "Repair": "Riparazione",
+      "ScheduledInstallation": "Installazione",
+      "FGasRecord": "Registro F-Gas",
+      "TenantMembership": "Membro",
+      "StoreAccess": "Accesso al negozio",
+      "Store": "Negozio",
+      "Installer": "Installatore",
+      "Operator": "Operatore",
+      "TenantBranding": "Aspetto",
+      "TenantErpConnection": "Collegamento ERP",
+      "PdfTemplate": "Modello PDF",
+      "ProductPriceList": "Listino",
+      "PriceListDiscountTier": "Fascia di sconto",
+      "Product": "Prodotto",
+      "ProductType": "Tipo di prodotto",
+      "ServiceItem": "Voce di servizio",
+      "ExtraType": "Extra",
+      "IncentiveScheme": "Incentivo",
+      "ClientSource": "Provenienza cliente"
+    }
+  },
   "erpConnection": {
     "subtitle": "Dove vengono inviati gli ordini confermati della tua azienda e la chiave con cui vengono inviati. La chiave è conservata cifrata e non viene più mostrata.",
     "notConfigured": "Nessuna connessione: gli ordini confermati non vengono inviati a un ERP.",
@@ -578,7 +635,10 @@
     "deletePrompt": "Eliminare definitivamente questo cliente?",
     "deleted": "Cliente eliminato",
     "deleteBlocked": "Il cliente ha ancora preventivi o riparazioni: eliminali prima di eliminare il cliente.",
-    "deleteError": "Impossibile eliminare il cliente"
+    "deleteError": "Impossibile eliminare il cliente",
+    "export": "Esporta dati",
+    "exportHint": "Tutto ciò che è registrato su questo cliente, in tutti i negozi, in un file (per una richiesta di accesso ai dati). L'esportazione viene registrata.",
+    "exportError": "Impossibile esportare i dati del cliente"
   },
   "quotes": {
     "title": "Preventivi",
