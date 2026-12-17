@@ -1,8 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Client, ClientListQuery, UpsertClientRequest } from '../models/client.model';
+import {
+  Client,
+  ClientDataExport,
+  ClientListQuery,
+  UpsertClientRequest,
+} from '../models/client.model';
+import { EVERY_STORE } from '../interceptors/tenant.interceptor';
 import { PagedResult, pageParams } from '../models/paging.model';
 
 /** How many matches a client picker offers. */
@@ -36,6 +42,17 @@ export class ClientsService {
   /** Updates a client's registry data. */
   update(id: number, request: UpsertClientRequest): Observable<Client> {
     return this.http.put<Client>(`${this.baseUrl}/${id}`, request);
+  }
+
+  /**
+   * Everything held about a client, for a data-access request (Admin only; recorded in the audit
+   * trail). It covers every store, so it is asked without the selected store; the API answers 400
+   * when some of the company's stores are outside the user's own.
+   */
+  exportData(id: number): Observable<ClientDataExport> {
+    return this.http.get<ClientDataExport>(`${this.baseUrl}/${id}/export`, {
+      context: new HttpContext().set(EVERY_STORE, true),
+    });
   }
 
   /** Deletes a client with no quotes or repairs (Admin only; 400 with the reason otherwise). */

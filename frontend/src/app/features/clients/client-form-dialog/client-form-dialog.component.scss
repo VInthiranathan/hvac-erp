@@ -22,7 +22,13 @@ mat-form-field {
   width: 100%;
 }
 
-// Destructive action sits apart from Cancel / Save.
+// The record's own actions (export, delete) sit apart from Cancel / Save.
 .client-dialog__delete {
   margin-right: auto;
+}
+
+.client-dialog__export mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
 }

@@ -29,11 +29,12 @@ import { describeChanges } from './audit-changes';
 /** How many change lines a row shows before folding the rest into "+N". */
 const SHOWN_CHANGES = 3;
 
-/** The shared status-chip colour of each action: green, blue, red. */
+/** The shared status-chip colour of each action: green, blue, red, and amber for a copy taken. */
 const ACTION_CHIPS: Record<AuditAction, string> = {
   Created: 'closed',
   Updated: 'confirmed',
   Deleted: 'urgent',
+  Exported: 'recalled',
 };
 
 const COLUMNS: DataTableColumn<AuditEntry>[] = [
@@ -100,8 +101,11 @@ export class AuditLogComponent {
     this.query.setFilter('entityKey', (event.target as HTMLInputElement).value);
   }
 
-  /** The entry's changes, one line each. */
+  /** The entry's changes, one line each; an export changed nothing and says so. */
   protected changeLines(entry: AuditEntry): string[] {
+    if (entry.action === 'Exported') {
+      return [this.transloco.translate('auditLog.exported')];
+    }
     return describeChanges(entry.changes, this.transloco.translate('auditLog.changed'));
   }
 
