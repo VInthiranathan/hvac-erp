@@ -27,10 +27,12 @@ public class ErpConnectionTests
         return db;
     }
 
+    private readonly CheckingConnector _connector = new();
+
     private ErpConnectionService Service(
         AppDbContext? db = null, UserRole role = UserRole.Admin, ISecretProtector? secrets = null, ErpOptions? options = null) =>
         new(db ?? Db(), secrets ?? TestSecrets.Protector(), new ErpNetworkGuard(new StaticMonitor<ErpOptions>(options ?? new ErpOptions())),
-            new FakeCurrentUser("admin@example.com", "u1", role), _clock);
+            new FakeCurrentUser("admin@example.com", "u1", role), _clock, new ErpConnectorResolver([_connector]));
 
     private static UpdateErpConnectionRequest Request(
         string baseUrl = "https://erp.example.com/api/", string? apiKey = "s3cret-key", string? header = null, bool enabled = true) =>
@@ -183,6 +185,7 @@ public class ErpConnectionTests
             await Assert.ThrowsAsync<ForbiddenException>(() => Service(role: role).GetAsync());
             await Assert.ThrowsAsync<ForbiddenException>(() => Service(role: role).UpdateAsync(Request()));
             await Assert.ThrowsAsync<ForbiddenException>(() => Service(role: role).DeleteAsync());
+            await Assert.ThrowsAsync<ForbiddenException>(() => Service(role: role).TestAsync());
         }
 
         await Service().UpdateAsync(Request());
@@ -258,6 +261,48 @@ public class ErpConnectionTests
     private sealed class ManualClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task The_test_checks_the_saved_connection_even_while_it_is_switched_off()
+    {
+        await Service().UpdateAsync(Request(enabled: false));
+
+        var result = await Service().TestAsync();
+
+        Assert.Equal((true, ErpConnectionOutcomes.Ok, 200), (result.Success, result.Outcome, result.StatusCode));
+        Assert.Equal(("https://erp.example.com/api", "s3cret-key"), (_connector.Checked!.BaseUrl, _connector.Checked.ApiKey));
+    }
+
+    [Fact]
+    public async Task The_test_says_when_there_is_nothing_to_check_or_the_key_cannot_be_read()
+    {
+        Assert.Equal(ErpConnectionOutcomes.NotConfigured, (await Service().TestAsync()).Outcome);
+
+        await Service().UpdateAsync(Request());
+        var unreadable = await Service(secrets: TestSecrets.Protector("another-encryption-key-of-32-chars-or-more")).TestAsync();
+
+        Assert.Equal((false, ErpConnectionOutcomes.KeyUnreadable), (unreadable.Success, unreadable.Outcome));
+        Assert.Null(_connector.Checked);
+    }
+
+    private sealed class CheckingConnector : IErpConnector
+    {
+        public ErpConnectionSettings? Checked { get; private set; }
+
+        public string Name => "Http";
+
+        public Task<ErpPushResult> PushOrderAsync(ErpConnectionSettings connection, ErpOrder order, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("A test sends no order.");
+
+        public Task<ErpStatusResult> GetOrderStatusAsync(ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("A test reads no order.");
+
+        public Task<ErpCheckResult> CheckConnectionAsync(ErpConnectionSettings connection, CancellationToken cancellationToken = default)
+        {
+            Checked = connection;
+            return Task.FromResult(new ErpCheckResult(ErpConnectionOutcomes.Ok, "ok", 200));
+        }
     }
 }
 

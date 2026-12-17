@@ -17,6 +17,8 @@ namespace HvacErp.Infrastructure.Erp;
 /// The status of an accepted order is read with <c>GET {BaseUrl}/orders/{orderNumber}</c>,
 /// answering <c>{ "status": "Open|InProgress|Fulfilled|Invoiced|Cancelled", "statusLabel": "…",
 /// "invoiceNumber": "…" }</c> (label and invoice number optional).
+/// The Admin's connection check calls <c>GET {BaseUrl}/ping</c>, which must answer 2xx (any body)
+/// when the key is accepted and change nothing.
 /// </summary>
 public sealed class HttpJsonErpConnector(HttpClient http, IOptionsMonitor<ErpOptions> options) : IErpConnector
 {
@@ -108,6 +110,38 @@ public sealed class HttpJsonErpConnector(HttpClient http, IOptionsMonitor<ErpOpt
         }
     }
 
+    /// <inheritdoc />
+    public async Task<ErpCheckResult> CheckConnectionAsync(ErpConnectionSettings connection, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(connection.BaseUrl))
+        {
+            return new ErpCheckResult(ErpConnectionOutcomes.NotConfigured, "The ERP connection has no address.", null);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{connection.BaseUrl.TrimEnd('/')}/ping");
+        var (response, unreachable) = await SendAsync(request, connection, cancellationToken);
+        if (response is null)
+        {
+            return new ErpCheckResult(ErpConnectionOutcomes.Unreachable, unreachable!, null);
+        }
+
+        using (response)
+        {
+            var code = (int)response.StatusCode;
+            var answered = $"ERP answered {code} {response.ReasonPhrase}";
+            return response.StatusCode switch
+            {
+                _ when response.IsSuccessStatusCode =>
+                    new ErpCheckResult(ErpConnectionOutcomes.Ok, "The ERP answered and accepted the key.", code),
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
+                    new ErpCheckResult(ErpConnectionOutcomes.KeyRefused, $"{answered}: it refused the key.", code),
+                HttpStatusCode.NotFound =>
+                    new ErpCheckResult(ErpConnectionOutcomes.NotFound, $"{answered} for /ping: check the address.", code),
+                _ => new ErpCheckResult(ErpConnectionOutcomes.ErpError, answered, code),
+            };
+        }
+    }
+
     /// <summary>
     /// One of <see cref="ErpOrderStates"/> for the ERP's value, ignoring case and separators
     /// (<c>in_progress</c>, <c>In progress</c> …); null when it is none of them.
@@ -136,15 +170,24 @@ public sealed class HttpJsonErpConnector(HttpClient http, IOptionsMonitor<ErpOpt
             request.Headers.TryAddWithoutValidation(connection.ApiKeyHeader, connection.ApiKey);
         }
 
+        var seconds = options.CurrentValue.TimeoutSeconds;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(options.CurrentValue.TimeoutSeconds));
+            timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
             return (await http.SendAsync(request, timeout.Token), null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (null, $"ERP not reachable: {ex.Message}");
+            return (null, $"ERP not reachable: no answer within {seconds} s.");
+        }
+        catch (HttpRequestException ex)
+        {
+            // The handler wraps the reason (DNS, a refused address, TLS) in its own exception.
+            var reason = ex.InnerException is HttpRequestException or System.Net.Sockets.SocketException or System.Security.Authentication.AuthenticationException
+                ? ex.InnerException.Message
+                : ex.Message;
+            return (null, $"ERP not reachable: {reason}");
         }
     }
 

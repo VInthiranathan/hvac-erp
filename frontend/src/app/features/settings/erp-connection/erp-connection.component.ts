@@ -14,7 +14,11 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { ErpExportsService } from '../../../core/services/erp-exports.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
-import { ERP_CONNECTION_LIMITS, ErpConnection } from '../../../core/models/erp-export.model';
+import {
+  ERP_CONNECTION_LIMITS,
+  ErpConnection,
+  ErpConnectionTest,
+} from '../../../core/models/erp-export.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
 
 /** A full web address (spaces around it are trimmed on save); the API checks the rest (https, a public host, no user name or query). */
@@ -55,6 +59,9 @@ export class ErpConnectionComponent {
   protected loadFailed = signal(false);
   protected saving = signal(false);
   protected showKey = signal(false);
+  protected testing = signal(false);
+  /** The last test's result; cleared when the saved connection changes. */
+  protected testResult = signal<ErpConnectionTest | null>(null);
 
   /** What the server holds: the form goes back to it on revert and after a save. */
   protected readonly stored = signal<ErpConnection | null>(null);
@@ -151,6 +158,30 @@ export class ErpConnectionComponent {
       });
   }
 
+  /**
+   * Tests what is saved — not what is typed — so the result says what the sender will meet.
+   * Unsaved changes have to be saved (or reverted) first.
+   */
+  test(): void {
+    if (!this.configured() || this.form.dirty || this.testing()) {
+      return;
+    }
+
+    this.testing.set(true);
+    this.testResult.set(null);
+    this.api.testConnection().subscribe({
+      next: (result) => {
+        this.testing.set(false);
+        this.testResult.set(result);
+      },
+      error: (err: unknown) => {
+        this.testing.set(false);
+        const message = apiErrorMessage(err, this.transloco.translate('erpConnection.test.error'));
+        if (message) this.snackbar.error(message);
+      },
+    });
+  }
+
   revert(): void {
     const stored = this.stored();
     if (stored) {
@@ -184,6 +215,7 @@ export class ErpConnectionComponent {
 
   private show(connection: ErpConnection): void {
     this.stored.set(connection);
+    this.testResult.set(null);
     this.showKey.set(false);
     this.form.reset({
       enabled: connection.configured ? connection.enabled : true,

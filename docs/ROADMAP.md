@@ -342,8 +342,11 @@ users, roles and store access, per-store numbering and overrides.
   companies whose connection is on and which are active; the others wait without spending attempts.
   The address must be https and public, checked on save and on every connection after DNS
   (`ErpNetworkGuard`). The deployment-wide `Erp:Provider` / `BaseUrl` / `ApiKey` are gone.
-- [ ] *Test connection* button on the ERP connection screen (needs a harmless call every ERP
-  answers; the `Http` contract has none yet).
+- [x] *Test connection* button on the ERP connection screen: the `Http` contract gains
+  `GET {address}/ping` (2xx when the key is accepted, changes nothing; the mock ERP answers it).
+  `POST /api/admin/erp-connection/test` checks the saved connection, paused or not, and reports
+  ok / unreachable / key refused / no check at that address (404) / ERP error, with the time taken.
+  `IErpConnector.CheckConnectionAsync` has a default for connectors without such a call.
 - [x] **Settings as a tree** (deployment → company → store): one *Settings* entry in the side menu
   instead of one per screen; `/settings` shows every level the user may open, each level its
   sections, each store its own page (details, who works there, the company settings it uses) with

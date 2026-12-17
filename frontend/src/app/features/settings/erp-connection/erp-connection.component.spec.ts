@@ -36,6 +36,7 @@ describe('ErpConnectionComponent', () => {
     getConnection: ReturnType<typeof vi.fn>;
     updateConnection: ReturnType<typeof vi.fn>;
     deleteConnection: ReturnType<typeof vi.fn>;
+    testConnection: ReturnType<typeof vi.fn>;
   };
   let snackbar: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
@@ -51,6 +52,15 @@ describe('ErpConnectionComponent', () => {
         }),
       ),
       deleteConnection: vi.fn(() => of(undefined)),
+      testConnection: vi.fn(() =>
+        of({
+          success: false,
+          outcome: 'keyRefused',
+          message: 'ERP answered 401',
+          statusCode: 401,
+          elapsedMs: 42,
+        }),
+      ),
     };
     snackbar = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -73,6 +83,8 @@ describe('ErpConnectionComponent', () => {
       keyHintKey: () => string;
       save(): void;
       remove(): void;
+      test(): void;
+      testResult: () => { outcome: string } | null;
     };
   }
 
@@ -185,5 +197,38 @@ describe('ErpConnectionComponent', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(api.deleteConnection).toHaveBeenCalled();
     expect(api.getConnection).toHaveBeenCalledTimes(2);
+  });
+
+  it('tests the saved connection and shows what it found', () => {
+    const component = setup(stored);
+
+    component.test();
+
+    expect(api.testConnection).toHaveBeenCalledTimes(1);
+    expect(component.testResult()?.outcome).toBe('keyRefused');
+  });
+
+  it('does not test unsaved changes or a connection that does not exist', () => {
+    const edited = setup(stored);
+    edited.form.patchValue({ baseUrl: 'https://erp2.example.com/api' });
+    edited.form.markAsDirty();
+    edited.test();
+
+    expect(api.testConnection).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    setup(none).test();
+    expect(api.testConnection).not.toHaveBeenCalled();
+  });
+
+  it('forgets the last result once the connection is saved again', () => {
+    const component = setup(stored);
+    component.test();
+    component.form.patchValue({ baseUrl: 'https://erp2.example.com/api' });
+    component.form.markAsDirty();
+
+    component.save();
+
+    expect(component.testResult()).toBeNull();
   });
 });

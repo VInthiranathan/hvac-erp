@@ -20,6 +20,53 @@ public interface IErpConnector
     /// </summary>
     Task<ErpStatusResult> GetOrderStatusAsync(
         ErpConnectionSettings connection, string erpOrderNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Checks that the ERP answers at the connection's address and accepts its key, with a call that
+    /// changes nothing on the ERP side. A connector without such a call answers
+    /// <see cref="ErpConnectionOutcomes.NotSupported"/>.
+    /// </summary>
+    Task<ErpCheckResult> CheckConnectionAsync(ErpConnectionSettings connection, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ErpCheckResult(
+            ErpConnectionOutcomes.NotSupported, $"The {Name} connector cannot check a connection.", null));
+}
+
+/// <summary>What a connection check found; see <see cref="ErpConnectionOutcomes"/>.</summary>
+/// <param name="Outcome">One of <see cref="ErpConnectionOutcomes"/>.</param>
+/// <param name="Message">What happened, for the Admin; never the key.</param>
+/// <param name="StatusCode">The ERP's HTTP status, when it answered.</param>
+public sealed record ErpCheckResult(string Outcome, string Message, int? StatusCode)
+{
+    /// <summary>True when the ERP answered and accepted the key.</summary>
+    public bool Success => Outcome == ErpConnectionOutcomes.Ok;
+}
+
+/// <summary>Outcomes of a connection check, as the API returns them.</summary>
+public static class ErpConnectionOutcomes
+{
+    /// <summary>The ERP answered and accepted the key.</summary>
+    public const string Ok = "ok";
+
+    /// <summary>The company has no ERP connection.</summary>
+    public const string NotConfigured = "notConfigured";
+
+    /// <summary>A key is stored but the server can no longer decrypt it.</summary>
+    public const string KeyUnreadable = "keyUnreadable";
+
+    /// <summary>No answer: name resolution, a refused address, TLS, a timeout or the network.</summary>
+    public const string Unreachable = "unreachable";
+
+    /// <summary>The ERP answered 401 or 403: the key or its header is wrong.</summary>
+    public const string KeyRefused = "keyRefused";
+
+    /// <summary>The ERP answered 404 to the check: a wrong address, or an ERP without the check.</summary>
+    public const string NotFound = "notFound";
+
+    /// <summary>The ERP answered with another error.</summary>
+    public const string ErpError = "erpError";
+
+    /// <summary>The connection's connector has no way to check.</summary>
+    public const string NotSupported = "notSupported";
 }
 
 /// <summary>Where one company's ERP is and how to sign the calls to it.</summary>
