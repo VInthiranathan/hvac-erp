@@ -35,6 +35,9 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// </summary>
     public const string SupabaseIdentityHeader = "X-Test-Supabase-User";
 
+    /// <summary>The Supabase <c>aal</c> claim of a <see cref="SupabaseIdentityHeader"/> caller (<c>aal1</c> when absent).</summary>
+    public const string AssuranceHeader = "X-Test-Aal";
+
     /// <summary>Role value that signs a caller in without a membership in any tenant.</summary>
     public const string NoMembership = "None";
     public const string DefaultUserId = "00000000-0000-0000-0000-000000000001";
@@ -115,8 +118,13 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
     {
         if (Request.Headers.TryGetValue(ApiFactory.SupabaseIdentityHeader, out var supabaseUser))
         {
+            var aal = Request.Headers.TryGetValue(ApiFactory.AssuranceHeader, out var level) ? level.ToString() : "aal1";
             var raw = new ClaimsIdentity(
-                [new Claim("sub", supabaseUser.ToString()), new Claim("email", $"{supabaseUser}@example.com")], SchemeName);
+                [
+                    new Claim("sub", supabaseUser.ToString()),
+                    new Claim("email", $"{supabaseUser}@example.com"),
+                    new Claim(AppClaimTypes.AssuranceLevel, aal),
+                ], SchemeName);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(raw), SchemeName)));
         }
 

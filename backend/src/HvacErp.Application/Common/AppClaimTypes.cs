@@ -21,6 +21,22 @@ public static class AppClaimTypes
     /// <summary>Present (<c>true</c>) for a platform administrator.</summary>
     public const string PlatformAdmin = "platform_admin";
 
+    /// <summary>
+    /// Present when the session must prove a second factor before it may do anything: the value is
+    /// <see cref="MfaVerify"/> (the person has one) or <see cref="MfaEnrol"/> (their role requires
+    /// one and they have none). Such a principal carries no role, tenant or platform claims.
+    /// </summary>
+    public const string MfaRequired = "mfa_required";
+
+    /// <summary><see cref="MfaRequired"/> value: enter a code from the enrolled authenticator.</summary>
+    public const string MfaVerify = "verify";
+
+    /// <summary><see cref="MfaRequired"/> value: enrol an authenticator first.</summary>
+    public const string MfaEnrol = "enrol";
+
+    /// <summary>Supabase's authenticator assurance level claim: <c>aal1</c> (password) or <c>aal2</c> (second factor).</summary>
+    public const string AssuranceLevel = "aal";
+
     /// <summary>Request header selecting the tenant, for a user who belongs to several.</summary>
     public const string TenantHeader = "X-Tenant-Id";
 

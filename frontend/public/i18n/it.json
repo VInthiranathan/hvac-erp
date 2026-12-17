@@ -61,6 +61,24 @@
       "sentHint": "Il link funziona una sola volta. Controlla la cartella spam se non arriva entro qualche minuto.",
       "rateLimited": "Troppe richieste: attendi qualche minuto prima di chiedere un altro link.",
       "error": "Impossibile inviare il link. Riprova."
+    },
+    "mfa": {
+      "factorName": "Autenticatore",
+      "verifyTitle": "Inserisci il codice",
+      "verifySubtitle": "Apri l'app di autenticazione e inserisci il codice a 6 cifre che mostra per questo account.",
+      "code": "Codice a 6 cifre",
+      "verify": "Continua",
+      "invalidCode": "Codice errato o scaduto. Prova quello mostrato ora.",
+      "enrolTitle": "Configura un'app di autenticazione",
+      "enrolSubtitle": "Il tuo account deve usare il codice di un'app di autenticazione a ogni accesso. Ci vuole un minuto.",
+      "stepInstall": "Installa un'app di autenticazione sul telefono (Google Authenticator, Microsoft Authenticator, 1Password…).",
+      "stepScan": "Aggiungi un account nell'app inquadrando questo codice:",
+      "qrAlt": "Codice QR per aggiungere questo account a un'app di autenticazione",
+      "secret": "Oppure digita questa chiave:",
+      "stepCode": "Inserisci il codice a 6 cifre che l'app mostra ora.",
+      "activate": "Attiva",
+      "enrolError": "Impossibile avviare la configurazione. Ricarica la pagina e riprova.",
+      "loadError": "Impossibile leggere le impostazioni di accesso. Ricarica la pagina oppure esci e accedi di nuovo."
     }
   },
   "nav": {
@@ -75,6 +93,7 @@
     "comingSoon": "Prossimamente",
     "role": "Ruolo",
     "language": "Lingua",
+    "security": "Sicurezza",
     "languages": {
       "it": "Italiano",
       "en": "English"
@@ -95,6 +114,22 @@
     "company": "Azienda",
     "store": "Negozio",
     "allStores": "Tutti i negozi"
+  },
+  "account": {
+    "security": {
+      "title": "Sicurezza",
+      "subtitle": "Come accedi. Con un'app di autenticazione, dopo la password viene chiesto un codice dal telefono: una password rubata da sola non basta.",
+      "authenticators": "App di autenticazione",
+      "none": "Nessuna app di autenticazione configurata: accedi solo con la password.",
+      "add": "Configura un'app di autenticazione",
+      "addedOn": "Aggiunta il {{date}}",
+      "added": "App di autenticazione attivata: verrà chiesta a ogni accesso.",
+      "remove": "Rimuovi",
+      "removePrompt": "Rimuovere questa app di autenticazione? Accederai solo con la password.",
+      "removed": "App di autenticazione rimossa.",
+      "removeError": "Impossibile rimuovere l'app di autenticazione. Riprova.",
+      "loadError": "Impossibile leggere le impostazioni di accesso. Riprova."
+    }
   },
   "noAccess": {
     "title": "Nessun accesso",

@@ -1,0 +1,39 @@
+@if (failed()) {
+  <p class="totp-enrol__error">{{ 'auth.mfa.enrolError' | transloco }}</p>
+} @else if (enrolment(); as e) {
+  <ol class="totp-enrol__steps">
+    <li>{{ 'auth.mfa.stepInstall' | transloco }}</li>
+    <li>
+      {{ 'auth.mfa.stepScan' | transloco }}
+      <img class="totp-enrol__qr" [src]="e.qrCode" [alt]="'auth.mfa.qrAlt' | transloco" />
+      <span class="totp-enrol__secret-label">{{ 'auth.mfa.secret' | transloco }}</span>
+      <code class="totp-enrol__secret">{{ e.secret }}</code>
+    </li>
+    <li>{{ 'auth.mfa.stepCode' | transloco }}</li>
+  </ol>
+
+  <form (ngSubmit)="verify()">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ 'auth.mfa.code' | transloco }}</mat-label>
+      <input
+        matInput
+        [formControl]="code"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+      />
+      @if (invalidCode()) {
+        <mat-hint class="totp-enrol__error">{{ 'auth.mfa.invalidCode' | transloco }}</mat-hint>
+      }
+    </mat-form-field>
+    <button mat-flat-button color="primary" type="submit" [disabled]="code.invalid || submitting()">
+      @if (submitting()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ 'auth.mfa.activate' | transloco }}
+      }
+    </button>
+  </form>
+} @else {
+  <div class="totp-enrol__loading"><mat-spinner diameter="32" /></div>
+}

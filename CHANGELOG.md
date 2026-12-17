@@ -15,6 +15,13 @@ same pull request as the change.
   this changelog.
 - CI checks every relative link and `#anchor` in the repository's Markdown files
   (`.github/scripts/check-links.mjs`).
+- **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
+  the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
+  `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
+
+### Deployment
+- Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
+  Supabase Auth → Multi-Factor (default). No migration.
 
 ## 2026-12-17
 

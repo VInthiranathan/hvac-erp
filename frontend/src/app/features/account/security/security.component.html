@@ -1,0 +1,57 @@
+<div class="hvac-page">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'account.security.title' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ 'account.security.subtitle' | transloco }}</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="hvac-loading">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else if (loadFailed()) {
+    <p class="hvac-empty">{{ 'account.security.loadError' | transloco }}</p>
+  } @else {
+    <mat-card class="hvac-card security">
+      <h2 class="security__heading">{{ 'account.security.authenticators' | transloco }}</h2>
+
+      @for (factor of factors(); track factor.id) {
+        <div class="security__factor">
+          <mat-icon>phonelink_lock</mat-icon>
+          <div class="security__factor-text">
+            <strong>{{ factor.name }}</strong>
+            <span>{{
+              'account.security.addedOn'
+                | transloco: { date: (factor.createdAt | date: 'mediumDate') }
+            }}</span>
+          </div>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="removing() === factor.id"
+            (click)="remove(factor)"
+          >
+            {{ 'account.security.remove' | transloco }}
+          </button>
+        </div>
+      } @empty {
+        <p class="security__none">{{ 'account.security.none' | transloco }}</p>
+      }
+
+      @if (adding()) {
+        <div class="security__enrol">
+          <hvac-totp-enrol (enrolled)="added()" />
+          <button mat-button type="button" (click)="adding.set(false)">
+            {{ 'common.cancel' | transloco }}
+          </button>
+        </div>
+      } @else if (factors().length === 0) {
+        <button mat-flat-button color="primary" type="button" (click)="adding.set(true)">
+          <mat-icon>add</mat-icon>
+          {{ 'account.security.add' | transloco }}
+        </button>
+      }
+    </mat-card>
+  }
+</div>

@@ -49,6 +49,9 @@ So that a report can say which layer failed:
   context, composite foreign keys, and row-level security on every table. See *Tenancy* in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#tenancy).
 - **Access is granted, never assumed**: only a membership opens a company, and roles are per company.
+- **Two-step sign-in**: once someone sets up an authenticator app (compulsory for Admins with
+  `Auth:RequireMfaForAdmins`), the API serves their session only after the code was entered; the
+  password alone gets a 403.
 - **Documents** live in a private bucket. Only their path is stored, and short-lived signed links are
   issued by endpoints that first load the owning record.
 - **Secrets stored in the database** (each company's ERP API key) are encrypted with AES-256-GCM under

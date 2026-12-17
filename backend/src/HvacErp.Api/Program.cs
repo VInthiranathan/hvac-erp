@@ -214,6 +214,8 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 
 app.UseAuthentication();
+// A password-only session of someone who owes a second factor gets a 403 naming it, nothing else.
+app.UseMfaGate();
 // After authentication, so a signed-in caller is limited as a user rather than as an address.
 app.UseRateLimiter();
 app.UseAuthorization();

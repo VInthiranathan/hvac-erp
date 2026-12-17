@@ -55,6 +55,8 @@ public static class DependencyInjection
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<TenantAccessResolver>();
+        services.AddScoped<IMfaFactorLookup, SupabaseMfaFactorLookup>();
+        services.AddOptions<MfaOptions>().Bind(configuration.GetSection(MfaOptions.Section));
         services.AddScoped<IPlatformTenantService, PlatformTenantService>();
         services.AddTransient<IClaimsTransformation, SupabaseUserClaimsTransformation>();
 

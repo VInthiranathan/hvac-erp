@@ -16,7 +16,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { filter, take } from 'rxjs';
-import { AuthService } from '../../../core/services/auth.service';
+import { AuthService, MFA_PATH, SET_PASSWORD_PATH } from '../../../core/services/auth.service';
 import { BrandingService } from '../../../core/services/branding.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 
@@ -102,6 +102,12 @@ export class SetPasswordComponent {
     const { error } = await this.auth.setPassword(this.form.controls.password.value);
     this.submitting.set(false);
 
+    if (error?.code === 'insufficient_aal') {
+      // The account has an authenticator: Supabase wants its code before the password changes.
+      // The link stays remembered for this tab, so the form is back after the code.
+      await this.router.navigate([MFA_PATH], { queryParams: { returnUrl: SET_PASSWORD_PATH } });
+      return;
+    }
     if (error) {
       this.snackbar.error(this.errorMessage(error.code));
       return;

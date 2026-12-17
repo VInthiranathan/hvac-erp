@@ -61,6 +61,24 @@
       "sentHint": "The link works once. Check the spam folder if it does not arrive within a few minutes.",
       "rateLimited": "Too many requests: wait a few minutes before asking for another link.",
       "error": "Could not send the link. Try again."
+    },
+    "mfa": {
+      "factorName": "Authenticator",
+      "verifyTitle": "Enter your code",
+      "verifySubtitle": "Open your authenticator app and enter the 6-digit code it shows for this account.",
+      "code": "6-digit code",
+      "verify": "Continue",
+      "invalidCode": "Wrong or expired code. Try the one shown now.",
+      "enrolTitle": "Set up an authenticator app",
+      "enrolSubtitle": "Your account must use a code from an authenticator app at every sign-in. It takes a minute.",
+      "stepInstall": "Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password…).",
+      "stepScan": "Add an account in the app by scanning this code:",
+      "qrAlt": "QR code to add this account to an authenticator app",
+      "secret": "Or type this key:",
+      "stepCode": "Enter the 6-digit code the app now shows.",
+      "activate": "Turn on",
+      "enrolError": "Could not start the set-up. Reload the page and try again.",
+      "loadError": "Could not read your sign-in settings. Reload the page or sign out and in again."
     }
   },
   "nav": {
@@ -75,6 +93,7 @@
     "comingSoon": "Coming soon",
     "role": "Role",
     "language": "Language",
+    "security": "Security",
     "languages": {
       "it": "Italiano",
       "en": "English"
@@ -95,6 +114,22 @@
     "company": "Company",
     "store": "Store",
     "allStores": "All stores"
+  },
+  "account": {
+    "security": {
+      "title": "Security",
+      "subtitle": "How you sign in. With an authenticator app, a code from your phone is asked after the password, so a stolen password alone is not enough.",
+      "authenticators": "Authenticator app",
+      "none": "No authenticator app set up: you sign in with your password only.",
+      "add": "Set up an authenticator app",
+      "addedOn": "Added on {{date}}",
+      "added": "Authenticator app turned on: it will be asked at every sign-in.",
+      "remove": "Remove",
+      "removePrompt": "Remove this authenticator app? You will sign in with your password only.",
+      "removed": "Authenticator app removed.",
+      "removeError": "Could not remove the authenticator app. Try again.",
+      "loadError": "Could not read your sign-in settings. Try again."
+    }
   },
   "noAccess": {
     "title": "No access yet",
