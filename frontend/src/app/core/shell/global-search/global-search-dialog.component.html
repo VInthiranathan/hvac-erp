@@ -1,0 +1,88 @@
+<div class="global-search">
+  <div class="global-search__field">
+    <mat-icon aria-hidden="true">search</mat-icon>
+    <input
+      class="global-search__input"
+      type="search"
+      cdkFocusInitial
+      autocomplete="off"
+      spellcheck="false"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls="global-search-results"
+      [attr.aria-expanded]="entries().length > 0"
+      [attr.aria-activedescendant]="entries().length > 0 ? optionId(active()) : null"
+      [attr.aria-label]="'search.label' | transloco"
+      [placeholder]="'search.placeholder' | transloco"
+      [value]="term()"
+      (input)="onInput($event)"
+      (keydown)="onKeydown($event)"
+    />
+    <kbd class="global-search__esc">Esc</kbd>
+  </div>
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  } @else {
+    <div class="global-search__bar"></div>
+  }
+
+  <div class="global-search__body">
+    @if (entries().length > 0) {
+      <ul
+        id="global-search-results"
+        class="global-search__results"
+        role="listbox"
+        [attr.aria-label]="'search.label' | transloco"
+      >
+        @for (entry of entries(); track $index) {
+          @if (startsGroup($index)) {
+            <li class="global-search__heading" role="presentation">
+              {{ 'search.kinds.' + entry.kind | transloco }}
+            </li>
+          }
+          <li
+            class="global-search__option"
+            role="option"
+            [id]="optionId($index)"
+            [class.global-search__option--active]="$index === active()"
+            [class.global-search__option--more]="entry.translate"
+            [attr.aria-selected]="$index === active()"
+            (click)="open(entry)"
+            (mousemove)="active.set($index)"
+          >
+            <mat-icon class="global-search__icon" aria-hidden="true">{{ entry.icon }}</mat-icon>
+            <span class="global-search__text">
+              <span class="global-search__title">{{
+                entry.translate ? (entry.title | transloco) : entry.title
+              }}</span>
+              @if (entry.details.length > 0) {
+                <span class="global-search__details">
+                  @for (detail of entry.details; track $index) {
+                    @if ($index > 0) {
+                      <span aria-hidden="true"> · </span>
+                    }
+                    {{ detail.key ? (detail.key | transloco) : detail.text }}
+                  }
+                </span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    } @else if (failed()) {
+      <p class="global-search__message" role="alert">{{ 'search.failed' | transloco }}</p>
+    } @else if (answered() !== null && !loading()) {
+      <p class="global-search__message" role="status">
+        {{ 'search.none' | transloco: { term: answered() } }}
+      </p>
+    } @else if (!searchable()) {
+      <p class="global-search__message">{{ 'search.hint' | transloco }}</p>
+    }
+  </div>
+
+  <div class="global-search__footer" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> {{ 'search.keys.move' | transloco }}</span>
+    <span><kbd>Enter</kbd> {{ 'search.keys.open' | transloco }}</span>
+    <span><kbd>Esc</kbd> {{ 'search.keys.close' | transloco }}</span>
+  </div>
+</div>

@@ -138,6 +138,11 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   - a new `NOT NULL` column without a default: add it nullable, backfill, then constrain it.
   CI's *Migration safety* job flags `DropTable` / `DropColumn` / `Rename*` / `AlterColumn` in a
   pull request's new migrations for the reviewer to check against this rule.
+- **A Postgres extension is enabled by the migration that first needs it**, in the `extensions`
+  schema where one exists (Supabase keeps `public` free of them) and otherwise the default, and
+  objects using it are named through the schema the extension is actually in (see
+  `GlobalSearchIndexes`). Indexes EF cannot model (an expression with an operator class) are raw SQL
+  in the migration, with a Postgres test showing the planner uses them.
 - **Every public type and member has a `<summary>`** — enforced by `XmlDocumentationCoverageTests`,
   surfaced in Swagger.
 - **A list endpoint returns a page.** Its query derives from `PageRequest` (page, size ≤ 100, sort,

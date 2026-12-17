@@ -134,6 +134,17 @@
         </mat-menu>
       }
 
+      <button
+        mat-icon-button
+        class="shell__search"
+        aria-keyshortcuts="Control+K Meta+K /"
+        [attr.aria-label]="'search.label' | transloco"
+        [matTooltip]="'search.open' | transloco"
+        (click)="openSearch()"
+      >
+        <mat-icon>search</mat-icon>
+      </button>
+
       <button mat-icon-button [matTooltip]="'nav.toggleTheme' | transloco" (click)="toggleTheme()">
         <mat-icon>{{ theme.mode() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
       </button>

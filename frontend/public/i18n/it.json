@@ -109,6 +109,25 @@
     "companies": "Aziende",
     "settings": "Impostazioni"
   },
+  "search": {
+    "label": "Cerca",
+    "open": "Cerca (Ctrl+K)",
+    "placeholder": "Cliente, numero preventivo, riparazione…",
+    "hint": "Nome, codice, telefono o codice fiscale di un cliente; un numero di preventivo come 12/1; il numero di una riparazione o parole della sua descrizione.",
+    "none": "Nessun risultato per “{{term}}”.",
+    "failed": "La ricerca non è riuscita. Riprova.",
+    "showAll": "Mostra tutti nell'elenco",
+    "kinds": {
+      "clients": "Clienti",
+      "quotes": "Preventivi",
+      "repairs": "Riparazioni e Revisioni"
+    },
+    "keys": {
+      "move": "sposta",
+      "open": "apri",
+      "close": "chiudi"
+    }
+  },
   "workspace": {
     "switch": "Cambia azienda o negozio",
     "company": "Azienda",

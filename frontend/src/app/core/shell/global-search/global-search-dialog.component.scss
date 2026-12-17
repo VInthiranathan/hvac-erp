@@ -1,0 +1,147 @@
+:host {
+  display: block;
+}
+
+.global-search {
+  display: flex;
+  flex-direction: column;
+  max-height: min(70vh, 640px);
+
+  &__field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+
+    mat-icon {
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-title-medium);
+
+    &::placeholder {
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    // The browser's own clear button duplicates Esc.
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+
+  &__bar {
+    height: 4px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  &__body {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 64px;
+  }
+
+  &__results {
+    list-style: none;
+    margin: 0;
+    padding: 4px 8px 8px;
+  }
+
+  &__heading {
+    padding: 12px 8px 4px;
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &--active {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+
+    &--more .global-search__title {
+      color: var(--mat-sys-primary);
+    }
+  }
+
+  &__icon {
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__title,
+  &__details {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__title {
+    font: var(--mat-sys-body-large);
+  }
+
+  &__details {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__message {
+    margin: 0;
+    padding: 20px 24px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &__footer {
+    display: flex;
+    gap: 16px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+
+    // Keys are for keyboards; a phone has none.
+    @media (max-width: 599.98px) {
+      display: none;
+    }
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 1.4em;
+    margin-right: 2px;
+    padding: 0 4px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 4px;
+    font: var(--mat-sys-label-small);
+    text-align: center;
+  }
+}
+
+// After the kbd rule above, which would otherwise win: a phone has no Esc key.
+@media (max-width: 599.98px) {
+  .global-search .global-search__esc {
+    display: none;
+  }
+}

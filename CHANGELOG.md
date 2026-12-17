@@ -28,6 +28,9 @@ same pull request as the change.
 - **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
   price lists and units from a previous system's CSV exports, repeatably and with a dry run
   ([README](README.md#importing-from-a-previous-system)). No migration.
+- **Global search** in the toolbar (`Ctrl+K`, `⌘K` or `/`): clients, quotes and repairs in one box,
+  keyboard driven (`GET /api/search`). Needs migration `GlobalSearchIndexes`, which enables the
+  `pg_trgm` extension and adds trigram indexes.
 - **Optional two-step sign-in (TOTP)**: set up an authenticator app under *Security* in the user menu;
   the API then refuses a password-only session (403 with `mfa`) and the SPA asks for the code.
   `Auth:RequireMfaForAdmins` makes it compulsory for Admins and platform administrators.
@@ -43,6 +46,9 @@ same pull request as the change.
 ### Deployment
 - Apply migrations `AuditTrail` and `AuditExportedAction` (the pre-deploy `migrate` does it; the second
   only widens the audit log's action check, so the previous release keeps working).
+- Apply migration `GlobalSearchIndexes` (pre-deploy `migrate`). It runs `CREATE EXTENSION pg_trgm`
+  when the extension is not there yet, so the migrating role needs that right (Supabase's `postgres`
+  role has it); the indexes are built in the migration's transaction, quick for a few thousand rows.
 - Optional: `Auth__RequireMfaForAdmins=true` to require an authenticator for Admins. TOTP must be on in
   Supabase Auth → Multi-Factor (default); it needs no migration.
 - ERP integrations on the `Http` connector: add `GET {address}/ping` (2xx with the key) for *Test
