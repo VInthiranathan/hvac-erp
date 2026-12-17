@@ -227,6 +227,10 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -239,6 +243,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_client_sources");
+
+                    b.HasIndex("TenantId", "Description", "Id")
+                        .HasDatabaseName("ix_client_sources_tenant_id_description_id");
 
                     b.ToTable("client_sources", (string)null);
                 });
@@ -798,6 +805,10 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
                     b.Property<int?>("Crew")
                         .HasColumnType("integer")
                         .HasColumnName("crew");
@@ -830,6 +841,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_installers");
 
+                    b.HasIndex("TenantId", "Name", "Id")
+                        .HasDatabaseName("ix_installers_tenant_id_name_id");
+
                     b.ToTable("installers", (string)null);
                 });
 
@@ -841,6 +855,10 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -869,6 +887,9 @@ namespace HvacErp.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_operators");
+
+                    b.HasIndex("TenantId", "Name", "Id")
+                        .HasDatabaseName("ix_operators_tenant_id_name_id");
 
                     b.ToTable("operators", (string)null);
                 });

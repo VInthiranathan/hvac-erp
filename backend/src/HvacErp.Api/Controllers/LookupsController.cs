@@ -11,17 +11,17 @@ namespace HvacErp.Api.Controllers;
 [Route("api/lookups")]
 public class LookupsController(ILookupService lookups) : ControllerBase
 {
-    /// <summary>Installers and their crews.</summary>
+    /// <summary>Installers and their crews, retired ones included (<c>active</c> false): offer only active ones for a new choice.</summary>
     [HttpGet("installers")]
     public async Task<ActionResult<List<InstallerDto>>> GetInstallers(CancellationToken cancellationToken) =>
         Ok(await lookups.GetInstallersAsync(cancellationToken));
 
-    /// <summary>Sales operators / agents.</summary>
+    /// <summary>Sales operators / agents, retired ones included (<c>active</c> false).</summary>
     [HttpGet("operators")]
     public async Task<ActionResult<List<OperatorDto>>> GetOperators(CancellationToken cancellationToken) =>
         Ok(await lookups.GetOperatorsAsync(cancellationToken));
 
-    /// <summary>How a client found the business (marketing source).</summary>
+    /// <summary>How a client found the business (marketing source), retired ones included (<c>active</c> false).</summary>
     [HttpGet("client-sources")]
     public async Task<ActionResult<List<ClientSourceDto>>> GetClientSources(CancellationToken cancellationToken) =>
         Ok(await lookups.GetClientSourcesAsync(cancellationToken));

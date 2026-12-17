@@ -1,0 +1,54 @@
+<div class="hvac-page">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'settingsTree.sections.' + config.kind + '.title' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ texts + '.subtitle' | transloco }}</p>
+    </div>
+    <div class="hvac-page__actions">
+      <button mat-flat-button color="primary" (click)="openCreate()">
+        <mat-icon>add</mat-icon>
+        {{ texts + '.new' | transloco }}
+      </button>
+    </div>
+  </header>
+
+  <hvac-data-table
+    [label]="'settingsTree.sections.' + config.kind + '.title'"
+    searchLabel="referenceLists.search"
+    [emptyText]="texts + '.empty'"
+    [columns]="config.columns"
+    [summary]="config.summary"
+    [query]="query"
+    [list]="entries"
+    (rowClick)="openEdit($event)"
+  >
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'admin.status' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.active ?? null"
+        (selectionChange)="setActive($event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        <mat-option [value]="true">{{ 'admin.active' | transloco }}</mat-option>
+        <mat-option [value]="false">{{ 'referenceLists.retired' | transloco }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <ng-template hvacCell="active" let-entry>
+      <ng-container *ngTemplateOutlet="status; context: { $implicit: entry }" />
+    </ng-template>
+    <ng-template hvacCell="activeCompact" let-entry>
+      <ng-container *ngTemplateOutlet="status; context: { $implicit: entry }" />
+    </ng-template>
+  </hvac-data-table>
+</div>
+
+<ng-template #status let-entry>
+  <mat-chip
+    class="status-chip"
+    [class.status-chip--ready]="entry.active"
+    [class.status-chip--on-hold]="!entry.active"
+  >
+    {{ (entry.active ? 'admin.active' : 'referenceLists.retired') | transloco }}
+  </mat-chip>
+</ng-template>

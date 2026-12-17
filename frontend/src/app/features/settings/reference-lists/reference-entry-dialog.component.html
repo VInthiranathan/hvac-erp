@@ -1,0 +1,63 @@
+<h2 mat-dialog-title>{{ texts + (isEdit ? '.editTitle' : '.newTitle') | transloco }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="form-grid">
+    @for (field of config.fields; track field.key; let first = $first) {
+      <mat-form-field appearance="outline" [class.span-2]="field.wide">
+        <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
+        @if (field.type === 'int') {
+          <input
+            matInput
+            type="number"
+            inputmode="numeric"
+            [formControlName]="field.key"
+            [min]="field.min ?? null"
+            [max]="field.max ?? null"
+            [attr.cdkFocusInitial]="first ? '' : null"
+          />
+        } @else {
+          <input
+            matInput
+            [type]="field.type === 'email' ? 'email' : 'text'"
+            [formControlName]="field.key"
+            [maxlength]="field.maxLength ?? null"
+            [required]="!!field.required"
+            autocomplete="off"
+            [attr.cdkFocusInitial]="first ? '' : null"
+          />
+        }
+        @if (form.controls[field.key].invalid && form.controls[field.key].touched) {
+          <mat-error>{{ 'referenceLists.invalid' | transloco }}</mat-error>
+        }
+      </mat-form-field>
+    }
+
+    <div class="span-2">
+      <mat-slide-toggle formControlName="active">{{ 'admin.active' | transloco }}</mat-slide-toggle>
+      <p class="hvac-page__subtitle">{{ 'referenceLists.activeHint' | transloco }}</p>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    @if (isEdit) {
+      <button
+        mat-button
+        type="button"
+        color="warn"
+        class="reference-dialog__delete"
+        [disabled]="busy()"
+        (click)="remove()"
+      >
+        {{ 'common.delete' | transloco }}
+      </button>
+    }
+    <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | transloco }}</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || busy()">
+      @if (busy()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ (isEdit ? 'common.save' : 'referenceLists.create') | transloco }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

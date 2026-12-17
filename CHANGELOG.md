@@ -19,6 +19,11 @@ same pull request as the change.
   quote, repair, installation or F-Gas record, with old and new values (secrets only as changed),
   written in the same transaction as the change. Admins read it under Settings → Company → Audit
   log (`GET /api/audit-entries`). Needs migration `AuditTrail`.
+- **Reference lists**: a company's Admin adds, edits, retires and deletes its installers, operators and
+  client sources under Settings → Company → Reference lists (`/api/admin/installers`, `/operators`,
+  `/client-sources`). An entry a record names cannot be deleted, only retired (`active` false), and the
+  pickers stop offering it. Needs migration `ReferenceListsActive` (adds `active`, default true, and one
+  index per list); the previous release keeps working on the migrated schema.
 - **Client data export**: for a data-access request, an Admin exports everything held about a client
   (registry entry, quotes, ERP orders, repairs, installations, F-Gas records) as one JSON file from the
   client dialog (`GET /api/clients/{id}/export`). Each export is logged in the audit log as *Exported*.

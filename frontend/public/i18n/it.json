@@ -260,7 +260,8 @@
       "people": "Persone",
       "erp": "ERP principale",
       "stores": "Negozi",
-      "history": "Storico"
+      "history": "Storico",
+      "lists": "Elenchi"
     },
     "sections": {
       "deploymentLook": {
@@ -298,6 +299,18 @@
       "auditLog": {
         "title": "Registro modifiche",
         "hint": "Chi ha cambiato accessi, impostazioni, catalogo e clienti, e chi ha eliminato un record."
+      },
+      "installers": {
+        "title": "Installatori",
+        "hint": "Chi installa e ripara, con la sua squadra."
+      },
+      "operators": {
+        "title": "Operatori",
+        "hint": "Gli agenti commerciali indicati sui preventivi."
+      },
+      "clientSources": {
+        "title": "Provenienze clienti",
+        "hint": "Come i clienti hanno conosciuto l'azienda."
       }
     },
     "stores": {
@@ -666,6 +679,48 @@
       "Repair": "Riparazione",
       "ScheduledInstallation": "Installazione",
       "FGasRecord": "Registro F-gas"
+    }
+  },
+  "referenceLists": {
+    "search": "Cerca",
+    "retired": "Dismesso",
+    "activeHint": "Una voce dismessa resta sui record che la indicano, ma non viene più proposta nelle scelte.",
+    "invalid": "Controlla questo valore.",
+    "create": "Aggiungi",
+    "created": "Aggiunto.",
+    "updated": "Salvato.",
+    "deleted": "Eliminato.",
+    "deletePrompt": "Eliminare \"{{name}}\"? Si può eliminare solo una voce che nessun record indica; altrimenti dismettila.",
+    "fields": {
+      "name": "Nome",
+      "crew": "Squadra",
+      "department": "Reparto",
+      "mobile": "Cellulare",
+      "email": "E-mail",
+      "code": "Codice",
+      "extension": "Interno",
+      "description": "Descrizione"
+    },
+    "installers": {
+      "subtitle": "Le persone che installano e riparano. Gli installatori con lo stesso numero di squadra lavorano come una squadra nel calendario.",
+      "new": "Nuovo installatore",
+      "newTitle": "Nuovo installatore",
+      "editTitle": "Modifica installatore",
+      "empty": "Nessun installatore."
+    },
+    "operators": {
+      "subtitle": "Gli agenti commerciali indicati sui preventivi. Il codice è quello con cui li conosce l'ERP principale.",
+      "new": "Nuovo operatore",
+      "newTitle": "Nuovo operatore",
+      "editTitle": "Modifica operatore",
+      "empty": "Nessun operatore."
+    },
+    "clientSources": {
+      "subtitle": "Come i clienti hanno conosciuto l'azienda, scelto su ogni cliente.",
+      "new": "Nuova provenienza",
+      "newTitle": "Nuova provenienza cliente",
+      "editTitle": "Modifica provenienza cliente",
+      "empty": "Nessuna provenienza."
     }
   },
   "clients": {

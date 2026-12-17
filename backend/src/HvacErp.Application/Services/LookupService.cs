@@ -11,17 +11,17 @@ public class LookupService(IAppDbContext context) : ILookupService
 {
     public async Task<List<InstallerDto>> GetInstallersAsync(CancellationToken cancellationToken = default) =>
         await context.Installers.OrderBy(i => i.Name)
-            .Select(i => new InstallerDto(i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew))
+            .Select(i => new InstallerDto(i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<OperatorDto>> GetOperatorsAsync(CancellationToken cancellationToken = default) =>
         await context.Operators.OrderBy(o => o.Name)
-            .Select(o => new OperatorDto(o.Id, o.Code, o.Name, o.Extension, o.Email))
+            .Select(o => new OperatorDto(o.Id, o.Code, o.Name, o.Extension, o.Email, o.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<ClientSourceDto>> GetClientSourcesAsync(CancellationToken cancellationToken = default) =>
         await context.ClientSources.OrderBy(s => s.Description)
-            .Select(s => new ClientSourceDto(s.Id, s.Description))
+            .Select(s => new ClientSourceDto(s.Id, s.Description, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<ProductTypeDto>> GetProductTypesAsync(CancellationToken cancellationToken = default) =>

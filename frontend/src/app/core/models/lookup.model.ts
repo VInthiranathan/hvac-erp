@@ -1,10 +1,14 @@
-export interface ClientSource {
+/** Every reference-list entry: retired ones (`active` false) stay on the records that name them. */
+export interface ReferenceEntry {
   id: number;
+  active: boolean;
+}
+
+export interface ClientSource extends ReferenceEntry {
   description: string;
 }
 
-export interface Installer {
-  id: number;
+export interface Installer extends ReferenceEntry {
   name: string;
   mobile?: string;
   email?: string;
@@ -12,8 +16,7 @@ export interface Installer {
   crew?: number;
 }
 
-export interface Operator {
-  id: number;
+export interface Operator extends ReferenceEntry {
   code: string;
   name: string;
   extension?: number;

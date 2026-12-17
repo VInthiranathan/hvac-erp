@@ -31,6 +31,7 @@ import { RepairDetail, RepairStatus, RepairType, UpsertRepairRequest } from '../
 import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { openDocument } from '../../../core/utils/open-document';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 type ServiceItemGroup = FormGroup<{
   serviceItemId: FormControl<number | null>;
@@ -40,6 +41,7 @@ type ServiceItemGroup = FormGroup<{
 @Component({
   selector: 'hvac-repair-form',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     RouterLink,
     DatePipe,

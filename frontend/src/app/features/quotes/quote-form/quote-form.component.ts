@@ -57,6 +57,7 @@ import {
 import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { PriceEstimate, defaultQuoteAmount, estimateQuotePrice } from '../quote-price-estimate';
 import { openDocument } from '../../../core/utils/open-document';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 type UnitGroup = FormGroup<{
   productId: FormControl<number | null>;
@@ -104,6 +105,7 @@ type ExtraGroup = FormGroup<{
 @Component({
   selector: 'hvac-quote-form',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     RouterLink,
     DatePipe,
