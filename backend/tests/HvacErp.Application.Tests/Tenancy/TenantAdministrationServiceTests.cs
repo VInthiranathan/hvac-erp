@@ -270,4 +270,26 @@ public class TenantAdministrationServiceTests
         await Assert.ThrowsAsync<ForbiddenException>(() => sut.CreateStoreAsync(new UpsertStoreRequest("X", null, null, null, null)));
         await Assert.ThrowsAsync<ForbiddenException>(() => sut.AddMemberAsync(new AddMemberRequest("x@alfa.example", UserRole.Admin, AllStores: true), null));
     }
+
+    [Fact]
+    public async Task A_member_keeps_a_retired_installer_link_but_cannot_be_given_one()
+    {
+        var aldo = new Installer { Name = "Aldo" };
+        var gone = new Installer { Name = "Gone", Active = false };
+        _db.Installers.AddRange(aldo, gone);
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _sut.AddMemberAsync(new AddMemberRequest("fitter@alfa.example", UserRole.Warehouse, AllStores: true, InstallerId: gone.Id), null));
+        Assert.Contains("Gone", refused.Message);
+
+        var member = await _sut.AddMemberAsync(new AddMemberRequest("fitter@alfa.example", UserRole.Warehouse, AllStores: true, InstallerId: aldo.Id), null);
+        aldo.Active = false;
+        await _db.SaveChangesAsync();
+
+        var kept = await _sut.UpdateMemberAsync(member.Id, new UpdateMemberRequest(UserRole.Sales, AllStores: true, InstallerId: aldo.Id));
+        Assert.Equal((aldo.Id, "Sales"), (kept.InstallerId, kept.Role));
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _sut.UpdateMemberAsync(member.Id, new UpdateMemberRequest(UserRole.Sales, AllStores: true, InstallerId: gone.Id)));
+    }
 }

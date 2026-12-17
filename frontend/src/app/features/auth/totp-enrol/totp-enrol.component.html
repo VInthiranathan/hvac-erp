@@ -28,12 +28,12 @@
     </mat-form-field>
     <button mat-flat-button color="primary" type="submit" [disabled]="code.invalid || submitting()">
       @if (submitting()) {
-        <mat-spinner diameter="20" />
+        <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
       } @else {
         {{ 'auth.mfa.activate' | transloco }}
       }
     </button>
   </form>
 } @else {
-  <div class="totp-enrol__loading"><mat-spinner diameter="32" /></div>
+  <div class="totp-enrol__loading"><mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" /></div>
 }

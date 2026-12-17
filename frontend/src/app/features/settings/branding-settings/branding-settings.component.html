@@ -23,7 +23,7 @@
         [disabled]="loading() || loadFailed() || form.invalid || saving() || !canSave()"
       >
         @if (saving()) {
-          <mat-spinner diameter="20" />
+          <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
         } @else {
           {{ 'settings.save' | transloco }}
         }
@@ -54,7 +54,7 @@
 
   @if (loading()) {
     <div class="hvac-loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else if (loadFailed()) {
     <p class="hvac-empty">{{ 'admin.loadError' | transloco }}</p>
@@ -74,7 +74,7 @@
             [attr.aria-label]="'settings.primarySeed' | transloco"
           />
           <mat-form-field appearance="outline" class="seed-row__hex" subscriptSizing="dynamic">
-            <input matInput formControlName="primarySeed" maxlength="7" autocomplete="off" spellcheck="false" />
+            <input matInput formControlName="primarySeed" [attr.aria-label]="('settings.primarySeed' | transloco) + ' (hex)'" maxlength="7" autocomplete="off" spellcheck="false" />
             @if (form.controls.primarySeed.invalid && form.controls.primarySeed.touched) {
               <mat-error>{{ 'settings.hexError' | transloco }}</mat-error>
             }
@@ -91,7 +91,7 @@
             [attr.aria-label]="'settings.tertiarySeed' | transloco"
           />
           <mat-form-field appearance="outline" class="seed-row__hex" subscriptSizing="dynamic">
-            <input matInput formControlName="tertiarySeed" maxlength="7" autocomplete="off" spellcheck="false" />
+            <input matInput formControlName="tertiarySeed" [attr.aria-label]="('settings.tertiarySeed' | transloco) + ' (hex)'" maxlength="7" autocomplete="off" spellcheck="false" />
             @if (form.controls.tertiarySeed.invalid && form.controls.tertiarySeed.touched) {
               <mat-error>{{ 'settings.hexError' | transloco }}</mat-error>
             }
@@ -108,7 +108,7 @@
             [attr.aria-label]="'settings.neutralSeed' | transloco"
           />
           <mat-form-field appearance="outline" class="seed-row__hex" subscriptSizing="dynamic">
-            <input matInput formControlName="neutralSeed" maxlength="7" autocomplete="off" spellcheck="false" />
+            <input matInput formControlName="neutralSeed" [attr.aria-label]="('settings.neutralSeed' | transloco) + ' (hex)'" maxlength="7" autocomplete="off" spellcheck="false" />
             @if (form.controls.neutralSeed.invalid && form.controls.neutralSeed.touched) {
               <mat-error>{{ 'settings.hexError' | transloco }}</mat-error>
             }
@@ -157,7 +157,7 @@
                   [disabled]="uploading() !== null"
                 >
                   @if (uploading() === slot.kind) {
-                    <mat-spinner diameter="18" />
+                    <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
                   } @else {
                     {{ 'settings.upload' | transloco }}
                   }

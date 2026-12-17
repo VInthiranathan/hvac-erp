@@ -8,7 +8,7 @@
 
   @if (loading()) {
     <div class="hvac-loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else if (loadFailed()) {
     <p class="hvac-empty">{{ 'account.security.loadError' | transloco }}</p>

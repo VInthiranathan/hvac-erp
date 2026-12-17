@@ -133,9 +133,7 @@ public class InstallationService(
 
         installation.Notes = request.Notes;
         installation.FloorPlanSketchJson = FloorPlanSketchValidator.Validate(request.FloorPlanSketch);
-        context.InstallationInstallers.RemoveRange(installation.Installers);
-        installation.Installers.Clear();
-        await ApplyScheduleAsync(installation, request.Date, request.Slot, request.InstallerIds, cancellationToken);
+        await ReplaceScheduleAsync(installation, request.Date, request.Slot, request.InstallerIds, cancellationToken);
 
         await SaveGuardingConcurrencyAsync(cancellationToken);
 
@@ -160,9 +158,7 @@ public class InstallationService(
 
         ValidateNotInThePast(request.Date);
 
-        context.InstallationInstallers.RemoveRange(installation.Installers);
-        installation.Installers.Clear();
-        await ApplyScheduleAsync(installation, request.Date, request.Slot, request.InstallerIds, cancellationToken);
+        await ReplaceScheduleAsync(installation, request.Date, request.Slot, request.InstallerIds, cancellationToken);
 
         await SaveGuardingConcurrencyAsync(cancellationToken);
 
@@ -192,16 +188,28 @@ public class InstallationService(
         }
     }
 
-    private async Task ApplyScheduleAsync(ScheduledInstallation installation, DateTime date, string slot, List<int> installerIds, CancellationToken cancellationToken)
+    /// <summary>
+    /// Replaces the date, slot and installers of a scheduled installation. Installers it already had
+    /// may stay although retired since; newly added ones must be active.
+    /// </summary>
+    private async Task ReplaceScheduleAsync(ScheduledInstallation installation, DateTime date, string slot, List<int> installerIds, CancellationToken cancellationToken)
+    {
+        var previous = installation.Installers.Select(i => i.InstallerId).ToList();
+        context.InstallationInstallers.RemoveRange(installation.Installers);
+        installation.Installers.Clear();
+        await ApplyScheduleAsync(installation, date, slot, installerIds, cancellationToken, previous);
+    }
+
+    private async Task ApplyScheduleAsync(
+        ScheduledInstallation installation, DateTime date, string slot, List<int> installerIds,
+        CancellationToken cancellationToken, IReadOnlyCollection<int>? previous = null)
     {
         installation.Date = date;
         installation.Slot = slot;
 
+        await context.EnsureOfferedInstallersAsync(installerIds, previous ?? [], cancellationToken);
         foreach (var installerId in installerIds.Distinct())
         {
-            _ = await context.Installers.FindAsync([installerId], cancellationToken)
-                ?? throw new NotFoundException(nameof(Installer), installerId);
-
             installation.Installers.Add(new InstallationInstaller { InstallerId = installerId });
         }
 

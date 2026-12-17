@@ -9,7 +9,11 @@
     "next": "Avanti",
     "back": "Indietro",
     "forbidden": "Il tuo ruolo non consente questa operazione.",
-    "documentError": "Impossibile aprire il documento."
+    "documentError": "Impossibile aprire il documento.",
+    "remove": "Rimuovi",
+    "more": "Altre azioni",
+    "clear": "Cancella",
+    "loading": "Caricamento"
   },
   "table": {
     "empty": "Ancora nessun elemento.",
@@ -107,7 +111,10 @@
     "company": "Azienda",
     "members": "Membri",
     "companies": "Aziende",
-    "settings": "Impostazioni"
+    "settings": "Impostazioni",
+    "account": "Account",
+    "mainMenu": "Menu principale",
+    "skipToContent": "Vai al contenuto"
   },
   "search": {
     "label": "Cerca",
@@ -1132,6 +1139,16 @@
     "title": "Planimetria",
     "emptyHint": "Disegna la pianta con il mouse, una penna o il dito.",
     "colour": "Colore",
+    "colours": {
+      "black": "Nero",
+      "red": "Rosso",
+      "orange": "Arancione",
+      "yellow": "Giallo",
+      "lightGreen": "Verde chiaro",
+      "green": "Verde",
+      "lightBlue": "Azzurro",
+      "blue": "Blu"
+    },
     "width": "Spessore tratto",
     "tool": "Strumento",
     "widths": {

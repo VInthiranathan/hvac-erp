@@ -99,6 +99,10 @@ jobs:
         # Every key, placeholder and language name in every language file; the language lists agree.
         run: node scripts/check-i18n.mjs
 
+      - name: Accessible names in templates
+        # Icon-only buttons and toggles, progress indicators and images all carry a name.
+        run: node scripts/check-a11y.mjs
+
       - run: npm ci
 
       - name: Build (production)

@@ -9,7 +9,11 @@
     "next": "Next",
     "back": "Back",
     "forbidden": "Your role is not allowed to perform this action.",
-    "documentError": "Could not open the document."
+    "documentError": "Could not open the document.",
+    "remove": "Remove",
+    "more": "More actions",
+    "clear": "Clear",
+    "loading": "Loading"
   },
   "table": {
     "empty": "Nothing here yet.",
@@ -107,7 +111,10 @@
     "company": "Company",
     "members": "Members",
     "companies": "Companies",
-    "settings": "Settings"
+    "settings": "Settings",
+    "account": "Account",
+    "mainMenu": "Main menu",
+    "skipToContent": "Skip to content"
   },
   "search": {
     "label": "Search",
@@ -1132,6 +1139,16 @@
     "title": "Floor plan",
     "emptyHint": "Draw the layout with the mouse, a pen or your finger.",
     "colour": "Colour",
+    "colours": {
+      "black": "Black",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "lightGreen": "Light green",
+      "green": "Green",
+      "lightBlue": "Light blue",
+      "blue": "Blue"
+    },
     "width": "Line width",
     "tool": "Tool",
     "widths": {

@@ -1,11 +1,11 @@
 <div class="quote-form">
   @if (loading()) {
     <div class="quote-form__loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else {
     <div class="quote-form__header">
-      <button mat-icon-button routerLink="/quotes" [matTooltip]="'common.cancel' | transloco">
+      <button mat-icon-button routerLink="/quotes" [matTooltip]="'common.cancel' | transloco" [attr.aria-label]="'common.cancel' | transloco">
         <mat-icon>arrow_back</mat-icon>
       </button>
       @if (quote(); as q) {
@@ -137,7 +137,7 @@
                   <mat-label>{{ 'quotes.quantity' | transloco }}</mat-label>
                   <input matInput type="number" formControlName="quantity" />
                 </mat-form-field>
-                <button mat-icon-button type="button" (click)="removeInternalUnit(i)">
+                <button mat-icon-button type="button" (click)="removeInternalUnit(i)" [attr.aria-label]="'common.remove' | transloco">
                   <mat-icon>delete</mat-icon>
                 </button>
               </div>
@@ -206,7 +206,7 @@
                       <button
                         mat-icon-button
                         type="button"
-                        (click)="removeOutlet(i, j)"
+                        (click)="removeOutlet(i, j)" [attr.aria-label]="'common.remove' | transloco"
                         [disabled]="control.controls.outlets.length <= 1"
                       >
                         <mat-icon>delete</mat-icon>
@@ -331,7 +331,7 @@
                       <mat-label>{{ 'quotes.quantity' | transloco }}</mat-label>
                       <input matInput type="number" formControlName="quantity" />
                     </mat-form-field>
-                    <button mat-icon-button type="button" (click)="removeServiceItem(i)">
+                    <button mat-icon-button type="button" (click)="removeServiceItem(i)" [attr.aria-label]="'common.remove' | transloco">
                       <mat-icon>delete</mat-icon>
                     </button>
                   </div>
@@ -407,7 +407,7 @@
               <button mat-button matStepperPrevious type="button">{{ 'common.back' | transloco }}</button>
               <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
                 @if (saving()) {
-                  <mat-spinner diameter="20" />
+                  <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
                 } @else {
                   {{ (quoteId() ? 'common.save' : 'quotes.create') | transloco }}
                 }
@@ -449,7 +449,7 @@
           }
           <button mat-stroked-button type="button" (click)="generatePdf()" [disabled]="generatingPdf()">
             @if (generatingPdf()) {
-              <mat-spinner diameter="18" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
             } @else {
               <mat-icon>picture_as_pdf</mat-icon>
             }
@@ -505,7 +505,7 @@
                   @if (!isFinalErpState(exp.erpState)) {
                     <button mat-button type="button" [disabled]="checkingErp()" (click)="checkErpStatus()">
                       @if (checkingErp()) {
-                        <mat-spinner diameter="18" />
+                        <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
                       } @else {
                         <mat-icon>sync</mat-icon>
                       }
@@ -520,7 +520,7 @@
             @if (erpExport()?.status !== 'Sent') {
               <button mat-stroked-button type="button" [disabled]="sendingToErp()" (click)="sendToErp()">
                 @if (sendingToErp()) {
-                  <mat-spinner diameter="18" />
+                  <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
                 } @else {
                   <mat-icon>send</mat-icon>
                 }
@@ -542,7 +542,7 @@
                 {{ attachment.fileName }}
               </button>
               <span class="attachments__date">{{ attachment.uploadedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
-              <button mat-icon-button type="button" (click)="removeAttachment(attachment)">
+              <button mat-icon-button type="button" (click)="removeAttachment(attachment)" [attr.aria-label]="'common.remove' | transloco">
                 <mat-icon>delete</mat-icon>
               </button>
             </div>
@@ -550,7 +550,7 @@
           <input #fileInput type="file" hidden (change)="onFileSelected($event)" accept="image/*,.pdf" />
           <button mat-stroked-button type="button" (click)="fileInput.click()" [disabled]="uploadingAttachment()">
             @if (uploadingAttachment()) {
-              <mat-spinner diameter="18" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
             } @else {
               <mat-icon>attach_file</mat-icon>
             }

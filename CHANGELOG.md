@@ -29,7 +29,8 @@ same pull request as the change.
   `/service-items`, `/extra-types`, `/price-lists`). Service items and extra types a quote or repair names
   are retired, not deleted; coded service items the pricing reads keep their code and stay active. The
   lookups now return retired service items and extra types (`active` false), and the quote and repair
-  forms offer them only where already used. Needs migration `CatalogueAdmin` (adds `active` to
+  forms offer them only where already used (the API refuses one newly put on a quote or repair, 400).
+  Needs migration `CatalogueAdmin` (adds `active` to
   `service_items`, default true, and one index per list); the previous release keeps working on the
   migrated schema.
 - **Client data export**: for a data-access request, an Admin exports everything held about a client
@@ -61,7 +62,16 @@ same pull request as the change.
   answer 404. `GET /api/me` now lists the modules that are on (`modules`). Nothing to do for a
   deployment that keeps everything; no migration.
 
+- **Accessibility pass** (WCAG 2.1 AA, checked with axe-core): named icon buttons, toggles and
+  spinners, one navigation and banner landmark, a *Skip to content* link, a named search dialog,
+  heading order, labelled colour fields, readable month-view day numbers, and `main` / `h1` on the
+  sign-in pages. `npm run check:a11y` runs in CI; `frontend/scripts/a11y-audit.mjs` is the full
+  audit. No migration.
+
 ### Fixed
+- The API refused nothing when a client, quote, installation, repair visit or member was given a
+  retired installer, operator or client source (only the pickers hid them): such a newly chosen entry
+  is now refused with 400, while a record keeps the one it already names. No migration.
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
   sign-in answer cached from just before the commit for up to the cache's lifetime: the access cache
   is now cleared again when the transaction commits.

@@ -307,9 +307,14 @@
   background: var(--mat-sys-surface-container-low);
   transition: background 120ms ease, border-color 120ms ease;
 
+  // Days of the next or previous month: told apart by a plain background and a muted day number,
+  // not by fading the whole cell (that took the number below the 4.5:1 contrast of WCAG AA).
   &--out {
     background: var(--mat-sys-surface);
-    opacity: 0.5;
+
+    .cal__mcell-dom {
+      color: var(--mat-sys-on-surface-variant);
+    }
   }
 
   &--today {

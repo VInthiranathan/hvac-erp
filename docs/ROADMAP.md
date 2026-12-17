@@ -482,7 +482,14 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   number as a tap-to-call link), so it fits a phone without scrolling sideways
   (`core/layout/compact-layout.ts`). `hvac-data-table` does it from a `summary` and `compact`
   columns, or an `hvacSummaryCell` template when the lines need icons or translated labels.
-- [ ] Accessibility pass.
+- [x] Accessibility pass: axe-core (WCAG 2.1 A/AA and best practices) over the main screens, light,
+  dark and phone (`frontend/scripts/a11y-audit.mjs`, against a stubbed API) found unnamed icon
+  buttons, toggles and spinners, a duplicate navigation landmark and the toolbar outside any, a
+  dialog without a name, a skipped heading level, unlabelled hex fields, a scroll region out of
+  keyboard reach, faded day numbers at 3.2:1 in the month view, and sign-in pages without `main` or
+  `h1`; all fixed, none left. A *Skip to content* link leads the Tab order. `npm run check:a11y`
+  (CI) fails on an icon-only button or toggle, spinner or progress bar without `aria-label`, or an
+  image without `alt`. Screen-reader passes (NVDA, VoiceOver) by a person are still to do.
 - [x] **Global search** in the toolbar (`Ctrl+K`, `⌘K`, `/`): `GET /api/search` over clients (name,
   code, phone, mobile, tax code), quotes (number, `12/1.2` included) and repairs (id, description),
   five of each with a "show all" into the list, keyboard driven (`GlobalSearchDialogComponent`).
@@ -755,7 +762,7 @@ new policy shape.
   paged screen per list on `/api/admin/{installers,operators,client-sources}` (`AdminOnly`), with an
   `active` flag on each entry (migration `ReferenceListsActive`). Deleting an entry a record names
   is refused (409) — it is retired instead, and pickers offer only active entries plus the one a
-  record already names.*
+  record already names; the API refuses a newly chosen retired entry (400).*
 - [ ] Generic editor for the structural lookups (labels, colours, order and active flag of
   statuses, VAT options, day slots, departments). They are shared by every company and the SPA
   translates them by code, so this is a platform administrator's screen.
@@ -763,7 +770,8 @@ new policy shape.
 - [x] Product types, service items, extra types, price lists and their discount ladder. *Done:
   Settings → Company → Catalogue, on `/api/admin/{product-types,service-items,extra-types,price-lists}`
   (`AdminOnly`, migration `CatalogueAdmin`: `active` on service items, one index per list). Service
-  items and extra types are retired, not deleted, once a quote or repair names them; a coded service
+  items and extra types are retired, not deleted, once a quote or repair names them, and a quote or
+  repair cannot be newly given a retired one (400); a coded service
   item the pricing reads keeps its code and stays active; an extra type's code is fixed once added;
   product types and price lists are deleted only when nothing names them.*
 - [ ] Products (every field, photo, active flag) on the same screens; price history.

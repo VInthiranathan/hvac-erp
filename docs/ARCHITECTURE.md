@@ -117,10 +117,11 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   sources, service items, extra types, like the lookup tables) carry `active`. A delete of one a
   record still names is refused with 409 — a `SET NULL` foreign key would otherwise blank history
   silently — and the entry is retired instead. Lists return retired entries too; a picker offers
-  the active ones plus the one the record already names (the SPA's `selectable` pipe). An entry
-  without `active` (product types, price lists) can only be deleted once nothing names it. A row the
-  pricing engine reads by code (`service_items.code`) can be neither retired nor deleted, and a code
-  is fixed once set.
+  the active ones plus the one the record already names (the SPA's `selectable` pipe), and the
+  service saving the record checks the same (`OfferedReferences`: 400 for a retired entry newly put
+  on it, as for incentive schemes). An entry without `active` (product types, price lists) can only
+  be deleted once nothing names it. A row the pricing engine reads by code (`service_items.code`)
+  can be neither retired nor deleted, and a code is fixed once set.
 - **Domain exceptions map to HTTP in one place.** `ApiExceptionHandler`: `NotFoundException` → 404,
   `ConflictException` → 409, `BusinessRuleException` → 400, `ForbiddenException` → 403, Postgres
   check / foreign-key violations → 400. Throw the domain exception; don't set status codes in
@@ -220,6 +221,12 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   after DNS, so a host that re-resolves to a private address is refused — no redirects, no proxy,
   a timeout and a capped response. `Erp:AllowInsecureHttp` / `Erp:AllowPrivateNetworks` exist for
   the mock ERP on localhost and are never set in deployment.
+- **Every control has a name a screen reader can read.** An icon-only button or toggle carries an
+  `aria-label` (its tooltip is not a name), a spinner or progress bar says *Loading*, an image has
+  `alt` (`""` when it repeats text beside it), a page has one `h1` and steps down one level at a
+  time, and colour never carries meaning alone. `npm run check:a11y` (CI) checks the templates;
+  `frontend/scripts/a11y-audit.mjs` runs axe over the screens after a layout change (README,
+  *Accessibility*).
 - **Tests with every change**: Application tests for logic, API tests for endpoints and policies,
   Vitest for frontend services and components.
 

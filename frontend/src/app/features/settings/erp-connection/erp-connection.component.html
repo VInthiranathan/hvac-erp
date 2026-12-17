@@ -14,7 +14,7 @@
 
   @if (loading()) {
     <div class="hvac-loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else if (loadFailed()) {
     <p class="hvac-empty">{{ 'erpConnection.loadError' | transloco }}</p>
@@ -163,7 +163,7 @@
               [title]="form.dirty ? ('erpConnection.test.saveFirst' | transloco) : ''"
             >
               @if (testing()) {
-                <mat-spinner diameter="20" />
+                <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
               } @else {
                 {{ 'erpConnection.test.button' | transloco }}
               }
@@ -185,7 +185,7 @@
             [disabled]="form.invalid || saving() || (s.configured && form.pristine)"
           >
             @if (saving()) {
-              <mat-spinner diameter="20" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
             } @else {
               {{ 'common.save' | transloco }}
             }

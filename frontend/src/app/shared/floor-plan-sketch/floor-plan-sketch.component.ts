@@ -40,6 +40,8 @@ const ERASE_RADIUS = 12;
 
 // The legacy `disPlan` palette (MSINKAUT named colours), in draw order.
 const PALETTE = ['#1a1c1d', '#c0392b', '#e67e22', '#f1c40f', '#7dcea0', '#27ae60', '#5dade2', '#2471a3'];
+/** The colours' names for screen readers (`floorPlanSketch.colours.*`), in palette order. */
+const PALETTE_NAMES = ['black', 'red', 'orange', 'yellow', 'lightGreen', 'green', 'lightBlue', 'blue'];
 
 interface Snapshot {
   sheets: FloorPlanStroke[][];
@@ -60,6 +62,7 @@ export class FloorPlanSketchComponent implements ControlValueAccessor {
   private canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
 
   protected readonly palette = PALETTE;
+  protected readonly paletteNames = PALETTE_NAMES;
   protected readonly color = signal(PALETTE[0]);
   protected readonly size = signal<SizeKey>('medium');
   protected readonly mode = signal<Mode>('pen');

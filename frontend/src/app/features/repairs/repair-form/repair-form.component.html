@@ -1,11 +1,11 @@
 <div class="repair-form">
   @if (loading()) {
     <div class="repair-form__loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else {
     <div class="repair-form__header">
-      <button mat-icon-button routerLink="/repairs" [matTooltip]="'common.cancel' | transloco">
+      <button mat-icon-button routerLink="/repairs" [matTooltip]="'common.cancel' | transloco" [attr.aria-label]="'common.cancel' | transloco">
         <mat-icon>arrow_back</mat-icon>
       </button>
       @if (repair(); as r) {
@@ -88,7 +88,7 @@
         </mat-form-field>
       </div>
 
-      <h3>{{ 'repairs.serviceItems' | transloco }}</h3>
+      <h2 class="hvac-form-section-title">{{ 'repairs.serviceItems' | transloco }}</h2>
       <div formArrayName="serviceItems" class="repeatable-list">
         @for (control of form.controls.serviceItems.controls; track control; let i = $index) {
           <div [formGroupName]="i" class="repeatable-row">
@@ -104,7 +104,7 @@
               <mat-label>{{ 'repairs.quantity' | transloco }}</mat-label>
               <input matInput type="number" formControlName="quantity" />
             </mat-form-field>
-            <button mat-icon-button type="button" (click)="removeServiceItem(i)">
+            <button mat-icon-button type="button" (click)="removeServiceItem(i)" [attr.aria-label]="'common.remove' | transloco">
               <mat-icon>delete</mat-icon>
             </button>
           </div>
@@ -115,7 +115,7 @@
         {{ 'repairs.addServiceItem' | transloco }}
       </button>
 
-      <h3>{{ 'floorPlanSketch.title' | transloco }}</h3>
+      <h2 class="hvac-form-section-title">{{ 'floorPlanSketch.title' | transloco }}</h2>
       <hvac-floor-plan-sketch formControlName="floorPlanSketch" />
 
       <div class="summary-card">
@@ -126,7 +126,7 @@
       <div class="step-actions">
         <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
           @if (saving()) {
-            <mat-spinner diameter="20" />
+            <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
           } @else {
             {{ (repairId() ? 'common.save' : 'repairs.create') | transloco }}
           }
@@ -149,7 +149,7 @@
         <div class="repair-form__actions">
           <button mat-stroked-button type="button" (click)="generatePdf()" [disabled]="generatingPdf()">
             @if (generatingPdf()) {
-              <mat-spinner diameter="18" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
             } @else {
               <mat-icon>picture_as_pdf</mat-icon>
             }
@@ -202,7 +202,7 @@
           </mat-form-field>
           <button mat-stroked-button type="button" [disabled]="!scheduleDate.value || addingSchedule()" (click)="addSchedule()">
             @if (addingSchedule()) {
-              <mat-spinner diameter="18" />
+              <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
             } @else {
               <mat-icon>event</mat-icon>
             }
