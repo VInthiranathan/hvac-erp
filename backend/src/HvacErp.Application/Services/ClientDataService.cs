@@ -24,7 +24,7 @@ public class ClientDataService(
     {
         currentUser.EnsureInRole("export a client's data", UserRole.Admin);
         var client = await clients.GetByIdAsync(clientId, cancellationToken);
-        await EnsureEveryStoreAsync(cancellationToken);
+        await context.EnsureEveryStoreAsync("A client's data export", cancellationToken);
 
         var referredBy = client.ReferredByClientId is { } referrerId
             ? await context.Clients.Where(c => c.Id == referrerId).Select(c => c.Code).FirstOrDefaultAsync(cancellationToken)
@@ -87,17 +87,6 @@ public class ClientDataService(
 
     // Store-owned records are filtered to the caller's stores: an export from a narrower view would
     // silently miss records, so it is refused instead.
-    private async Task EnsureEveryStoreAsync(CancellationToken cancellationToken)
-    {
-        var stores = await context.Stores.Select(s => s.Id).ToListAsync(cancellationToken);
-        var missing = stores.Except(context.Tenant.StoreIds).Count();
-        if (missing > 0)
-        {
-            throw new BusinessRuleException(
-                $"A client's data export covers every store, and {missing} of the company's {stores.Count} stores are outside your current view. Work across all stores, with access to each, and try again.");
-        }
-    }
-
     private static string? Cut(string? text) =>
         text is null || text.Length <= AuditEntry.UserMaxLength ? text : text[..AuditEntry.UserMaxLength];
 

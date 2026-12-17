@@ -1,13 +1,16 @@
 namespace HvacErp.Application.Dtos;
 
-/// <summary>An installer and their crew.</summary>
-public record InstallerDto(int Id, string Name, string? Mobile, string? Email, string? Department, int? Crew);
+/// <summary>
+/// An installer and their crew. <paramref name="Active"/> false: kept on the records that name them,
+/// not offered for new ones.
+/// </summary>
+public record InstallerDto(int Id, string Name, string? Mobile, string? Email, string? Department, int? Crew, bool Active);
 
-/// <summary>A sales operator / agent.</summary>
-public record OperatorDto(int Id, string Code, string Name, int? Extension, string? Email);
+/// <summary>A sales operator / agent; an inactive one is not offered for new quotes.</summary>
+public record OperatorDto(int Id, string Code, string Name, int? Extension, string? Email, bool Active);
 
-/// <summary>A client marketing source.</summary>
-public record ClientSourceDto(int Id, string Description);
+/// <summary>A client marketing source; an inactive one is not offered for new clients.</summary>
+public record ClientSourceDto(int Id, string Description, bool Active);
 
 /// <summary>A product type.</summary>
 public record ProductTypeDto(int Id, string Name, string? Description);

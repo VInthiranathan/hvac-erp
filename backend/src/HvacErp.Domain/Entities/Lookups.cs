@@ -10,7 +10,15 @@ public class Installer : ITenantOwned
     public string? Mobile { get; set; }
     public string? Email { get; set; }
     public string? Department { get; set; }
+
+    /// <summary>Crew number: installers sharing it work together and share a lane in the calendar.</summary>
     public int? Crew { get; set; }
+
+    /// <summary>
+    /// Offered when a record is created or edited. An inactive one stays on the records that already
+    /// name it; only one nothing names can be deleted.
+    /// </summary>
+    public bool Active { get; set; } = true;
 }
 
 /// <summary>A sales operator / agent who owns quotes.</summary>
@@ -23,6 +31,12 @@ public class Operator : ITenantOwned
     public string Name { get; set; } = string.Empty;
     public int? Extension { get; set; }
     public string? Email { get; set; }
+
+    /// <summary>
+    /// Offered when a record is created or edited. An inactive one stays on the records that already
+    /// name it; only one nothing names can be deleted.
+    /// </summary>
+    public bool Active { get; set; } = true;
 }
 
 /// <summary>How a client found the business (marketing source).</summary>
@@ -32,6 +46,12 @@ public class ClientSource : ITenantOwned
 
     public int Id { get; set; }
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Offered when a record is created or edited. An inactive one stays on the records that already
+    /// name it; only one nothing names can be deleted.
+    /// </summary>
+    public bool Active { get; set; } = true;
 }
 
 /// <summary>Classification of products and service items.</summary>
