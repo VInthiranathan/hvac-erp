@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { APP_MODULES, AppModule } from '../models/app-module';
 import { CurrentUser } from '../models/branding.model';
 import { TenantSelectionService } from './tenant-selection.service';
 
@@ -43,6 +44,16 @@ export class CurrentUserService {
     const storeId = this.userSignal()?.storeId ?? null;
     return this.stores().find((s) => s.id === storeId) ?? null;
   });
+  /** The switchable modules that are on: every one until the profile says otherwise. */
+  readonly modules = computed<ReadonlySet<AppModule>>(
+    () => new Set(this.userSignal()?.modules ?? APP_MODULES),
+  );
+
+  /** Whether `module` is on for this deployment (reactive inside templates and `computed`). */
+  moduleOn(module: AppModule): boolean {
+    return this.modules().has(module);
+  }
+
   /** Whether there is anything to switch between. */
   readonly canSwitch = computed(() => this.tenants().length > 1 || this.stores().length > 1);
 

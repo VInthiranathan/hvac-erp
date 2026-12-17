@@ -1,3 +1,5 @@
+import { AppModule } from './app-module';
+
 /** Mirrors the backend `PortalBrandingDto` (`GET /api/branding`). */
 export interface PortalBranding {
   primarySeed: string;
@@ -76,4 +78,6 @@ export interface CurrentUser {
   tenantId: number | null;
   storeId: number | null;
   tenants: TenantAccess[];
+  /** The switchable modules on for this deployment; absent from an API that predates them (all on). */
+  modules?: AppModule[];
 }

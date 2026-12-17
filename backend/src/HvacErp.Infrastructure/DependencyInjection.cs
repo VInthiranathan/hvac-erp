@@ -7,9 +7,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using HvacErp.Application.Common;
 using HvacErp.Application.Erp;
 using HvacErp.Application.Interfaces;
+using HvacErp.Application.Modules;
 using HvacErp.Infrastructure.Auth;
 using HvacErp.Infrastructure.Erp;
 using HvacErp.Infrastructure.Health;
+using HvacErp.Infrastructure.Modules;
 using HvacErp.Infrastructure.Persistence;
 using HvacErp.Infrastructure.Security;
 using HvacErp.Infrastructure.Services.Pdf;
@@ -76,6 +78,15 @@ public static class DependencyInjection
         services.AddSingleton<IQuoteDocumentGenerator, QuestPdfQuoteDocumentGenerator>();
         services.AddSingleton<IRepairDocumentGenerator, QuestPdfRepairDocumentGenerator>();
         services.AddSingleton<IInstallationDocumentGenerator, QuestPdfInstallationDocumentGenerator>();
+
+        // Modules a deployment does not use (Modules:Disabled); an unknown name stops the start.
+        services.AddOptions<ModuleOptions>()
+            .Bind(configuration.GetSection(ModuleOptions.Section))
+            .Validate(
+                o => o.DisabledNames.All(name => AppModules.Find(name) is not null),
+                $"Modules:Disabled names an unknown module; known: {string.Join(", ", AppModules.All)}.")
+            .ValidateOnStart();
+        services.AddSingleton<IModuleSwitches, ConfiguredModuleSwitches>();
 
         // Secrets stored in the database (a company's ERP API key) are encrypted with the server's key.
         services.AddOptions<SecretsOptions>()

@@ -98,7 +98,7 @@
           {{ 'settingsTree.store.inheritsHint' | transloco: { company: companyName() } }}
         </p>
         <ul class="store-settings__inherits">
-          @for (section of inherits; track section.path) {
+          @for (section of inherits(); track section.path) {
             <li>
               <a [routerLink]="companyRoute + '/' + section.path">
                 <mat-icon>{{ section.icon }}</mat-icon>

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { adminGuard, platformAdminGuard, settingsGuard } from '../../core/guards/admin.guard';
+import { moduleGuard } from '../../core/guards/module.guard';
 import { SettingsLayoutComponent } from './layout/settings-layout.component';
 
 const referenceList = () =>
@@ -93,6 +94,7 @@ export const SETTINGS_ROUTES: Routes = [
           ...REFERENCE_LIST_ROUTES,
           {
             path: 'erp-connection',
+            canActivate: [moduleGuard('Erp')],
             data: { crumb: 'settingsTree.sections.erpConnection.title' },
             loadComponent: () =>
               import('./erp-connection/erp-connection.component').then(
@@ -101,6 +103,7 @@ export const SETTINGS_ROUTES: Routes = [
           },
           {
             path: 'erp-exports',
+            canActivate: [moduleGuard('Erp')],
             data: { crumb: 'settingsTree.sections.erpExports.title' },
             loadComponent: () =>
               import('./erp-exports/erp-exports.component').then((m) => m.ErpExportsComponent),

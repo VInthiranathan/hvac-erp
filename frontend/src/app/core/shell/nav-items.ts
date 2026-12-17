@@ -1,3 +1,5 @@
+import { AppModule } from '../models/app-module';
+
 export interface NavItem {
   labelKey: string;
   icon: string;
@@ -6,6 +8,8 @@ export interface NavItem {
   withoutTenant?: boolean;
   /** Hidden unless the user administers something: their company, or the deployment. */
   settings?: boolean;
+  /** Hidden while the deployment switches this module off. */
+  module?: AppModule;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -14,7 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.quotes', icon: 'description', route: '/quotes' },
   { labelKey: 'nav.repairs', icon: 'build', route: '/repairs' },
   { labelKey: 'nav.installations', icon: 'event', route: '/installations' },
-  { labelKey: 'nav.fgas', icon: 'eco' },
+  { labelKey: 'nav.fgas', icon: 'eco', module: 'FGas' },
   // Every setting, drilled down from the deployment to a company to one of its stores.
   { labelKey: 'nav.settings', icon: 'settings', route: '/settings', settings: true, withoutTenant: true },
 ];
@@ -22,13 +26,19 @@ export const NAV_ITEMS: NavItem[] = [
 /**
  * The entries a user may open: one rule for the side navigation and the dashboard shortcuts.
  * `hasTenant` is false for a platform administrator who belongs to no company: only the entries
- * that need none are left.
+ * that need none are left. `moduleOn` drops the entries of switched-off modules.
  */
-export function visibleNavItems(user: { isAdmin: boolean; isPlatformAdmin: boolean; hasTenant: boolean }): NavItem[] {
+export function visibleNavItems(user: {
+  isAdmin: boolean;
+  isPlatformAdmin: boolean;
+  hasTenant: boolean;
+  moduleOn?: (module: AppModule) => boolean;
+}): NavItem[] {
   return NAV_ITEMS.filter(
     (item) =>
       (!item.settings || user.isAdmin || user.isPlatformAdmin) &&
-      (user.hasTenant || item.withoutTenant),
+      (user.hasTenant || item.withoutTenant) &&
+      (!item.module || (user.moduleOn?.(item.module) ?? true)),
   );
 }
 

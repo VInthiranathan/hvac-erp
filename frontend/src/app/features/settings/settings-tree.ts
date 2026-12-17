@@ -1,3 +1,5 @@
+import { AppModule } from '../../core/models/app-module';
+
 /**
  * Settings, organised the way the product is: the **deployment** (every company, run by a platform
  * administrator) → a **company** (the current tenant, run by its Admins) → its **stores**. Each
@@ -17,6 +19,8 @@ export interface SettingsSection {
   icon: string;
   /** Translation keys under `settingsTree.sections.<key>`: `title`, `hint`. */
   key: string;
+  /** Hidden while the deployment switches this module off. */
+  module?: AppModule;
 }
 
 export interface SettingsGroup {
@@ -79,8 +83,13 @@ export const SETTINGS_LEVELS: readonly SettingsLevel[] = [
       {
         key: 'erp',
         sections: [
-          { path: 'erp-connection', icon: 'settings_ethernet', key: 'erpConnection' },
-          { path: 'erp-exports', icon: 'cloud_sync', key: 'erpExports' },
+          {
+            path: 'erp-connection',
+            icon: 'settings_ethernet',
+            key: 'erpConnection',
+            module: 'Erp',
+          },
+          { path: 'erp-exports', icon: 'cloud_sync', key: 'erpExports', module: 'Erp' },
         ],
       },
       {
@@ -102,20 +111,35 @@ export function storeSettingsLink(storeId: number): string {
 /**
  * The levels a user may open: the deployment for a platform administrator, the company for an
  * Admin of the current one. Being a platform administrator is not a pass into a company: that
- * still takes an Admin membership.
+ * still takes an Admin membership. `moduleOn` drops the sections of switched-off modules, and a
+ * group left empty.
  */
 export function visibleSettingsLevels(user: {
   isAdmin: boolean;
   isPlatformAdmin: boolean;
+  moduleOn?: (module: AppModule) => boolean;
 }): SettingsLevel[] {
   return SETTINGS_LEVELS.filter((level) =>
     level.key === 'deployment' ? user.isPlatformAdmin : user.isAdmin,
-  );
+  ).map((level) => ({
+    ...level,
+    groups: level.groups
+      .map((group) => ({ ...group, sections: sectionsOn(group.sections, user.moduleOn) }))
+      .filter((group) => group.sections.length > 0),
+  }));
+}
+
+/** `sections` without those of switched-off modules. */
+export function sectionsOn(
+  sections: readonly SettingsSection[],
+  moduleOn: (module: AppModule) => boolean = () => true,
+): SettingsSection[] {
+  return sections.filter((section) => !section.module || moduleOn(section.module));
 }
 
 /** What a store takes from its company today (no per-store override exists yet). */
 export const STORE_INHERITS: readonly SettingsSection[] = [
   { path: 'look', icon: 'palette', key: 'companyLook' },
   { path: 'pdf-templates', icon: 'picture_as_pdf', key: 'pdfTemplates' },
-  { path: 'erp-connection', icon: 'settings_ethernet', key: 'erpConnection' },
+  { path: 'erp-connection', icon: 'settings_ethernet', key: 'erpConnection', module: 'Erp' },
 ];

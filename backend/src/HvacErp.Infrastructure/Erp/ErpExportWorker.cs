@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
 using HvacErp.Application.Erp;
+using HvacErp.Application.Modules;
 using HvacErp.Infrastructure.Persistence;
 using HvacErp.Infrastructure.Telemetry;
 
@@ -19,6 +20,7 @@ namespace HvacErp.Infrastructure.Erp;
 public sealed class ErpExportWorker(
     IServiceScopeFactory scopes,
     IOptionsMonitor<ErpOptions> options,
+    IModuleSwitches modules,
     AppMetrics metrics,
     TimeProvider clock,
     ILogger<ErpExportWorker> logger) : BackgroundService
@@ -38,7 +40,8 @@ public sealed class ErpExportWorker(
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 using var system = db.AsSystem();
                 var connections = scope.ServiceProvider.GetRequiredService<IErpConnections>();
-                if (await connections.AnyEnabledAsync(stoppingToken))
+                // A switched-off module sends nothing; its queue waits for the module to come back.
+                if (modules.IsEnabled(AppModules.Erp) && await connections.AnyEnabledAsync(stoppingToken))
                 {
                     worked = true;
                     var exports = scope.ServiceProvider.GetRequiredService<IErpExportService>();

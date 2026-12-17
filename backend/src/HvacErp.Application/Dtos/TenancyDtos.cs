@@ -13,13 +13,15 @@ namespace HvacErp.Application.Dtos;
 /// <param name="TenantId">The tenant this request works in.</param>
 /// <param name="StoreId">The store new quotes and repairs go to; null when several are open and none is selected.</param>
 /// <param name="Tenants">Every tenant the caller belongs to, with the stores they may work in.</param>
+/// <param name="Modules">The switchable modules on for this deployment (<c>AppModules</c>: <c>Erp</c>, <c>FGas</c>).</param>
 public record CurrentUserDto(
     string Email,
     string? Role,
     bool IsPlatformAdmin,
     int? TenantId,
     int? StoreId,
-    IReadOnlyList<TenantAccessDto> Tenants);
+    IReadOnlyList<TenantAccessDto> Tenants,
+    IReadOnlyList<string> Modules);
 
 /// <summary>A tenant the caller belongs to.</summary>
 /// <param name="Id">Tenant id, sent back as <c>X-Tenant-Id</c> to work in it.</param>

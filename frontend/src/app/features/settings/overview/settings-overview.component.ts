@@ -40,6 +40,7 @@ export class SettingsOverviewComponent {
     visibleSettingsLevels({
       isAdmin: this.currentUser.isAdmin(),
       isPlatformAdmin: this.currentUser.isPlatformAdmin(),
+      moduleOn: (module) => this.currentUser.moduleOn(module),
     }).filter((level) => this.only === null || level.key === this.only),
   );
 
