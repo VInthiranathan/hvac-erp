@@ -17,6 +17,7 @@ import { Member, StoreDetail, USER_ROLES } from '../../../core/models/admin.mode
 import { UserRole } from '../../../core/models/branding.model';
 import { Installer } from '../../../core/models/lookup.model';
 import { apiErrorMessage } from '../../../core/utils/api-error';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 export interface MemberFormDialogData {
   member?: Member;
@@ -35,6 +36,7 @@ export type MemberDialogResult =
 @Component({
   selector: 'hvac-member-form-dialog',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     MatDialogModule,
     MatFormFieldModule,

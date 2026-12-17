@@ -11,6 +11,9 @@ public class Installer : ITenantOwned
     public string? Email { get; set; }
     public string? Department { get; set; }
     public int? Crew { get; set; }
+
+    /// <summary>False once retired: kept for the records that name them, no longer offered for new ones.</summary>
+    public bool Active { get; set; } = true;
 }
 
 /// <summary>A sales operator / agent who owns quotes.</summary>
@@ -23,6 +26,9 @@ public class Operator : ITenantOwned
     public string Name { get; set; } = string.Empty;
     public int? Extension { get; set; }
     public string? Email { get; set; }
+
+    /// <summary>False once retired: kept for the quotes that name them, no longer offered for new ones.</summary>
+    public bool Active { get; set; } = true;
 }
 
 /// <summary>How a client found the business (marketing source).</summary>
@@ -32,6 +38,9 @@ public class ClientSource : ITenantOwned
 
     public int Id { get; set; }
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>False once retired: kept for the clients that name it, no longer offered for new ones.</summary>
+    public bool Active { get; set; } = true;
 }
 
 /// <summary>Classification of products and service items.</summary>

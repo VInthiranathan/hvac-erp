@@ -11,7 +11,7 @@
       <mat-label>{{ 'clients.source' | transloco }}</mat-label>
       <mat-select formControlName="sourceId">
         <mat-option [value]="null"></mat-option>
-        @for (source of clientSources(); track source.id) {
+        @for (source of clientSources() | selectable: form.controls.sourceId.value; track source.id) {
           <mat-option [value]="source.id">{{ source.description }}</mat-option>
         }
       </mat-select>

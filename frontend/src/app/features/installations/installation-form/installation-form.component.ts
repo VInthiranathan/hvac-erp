@@ -28,10 +28,12 @@ import { DaySlot, ScheduledInstallation, UpsertScheduledInstallationRequest } fr
 import { FloorPlanSketchComponent } from '../../../shared/floor-plan-sketch/floor-plan-sketch.component';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { openDocument } from '../../../core/utils/open-document';
+import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 @Component({
   selector: 'hvac-installation-form',
   imports: [
+    SelectablePipe,
     ReactiveFormsModule,
     RouterLink,
     MatFormFieldModule,

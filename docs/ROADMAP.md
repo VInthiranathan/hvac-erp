@@ -52,7 +52,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
-| Administration: users, catalogue, reference data | 🟡 | Users: the Members screen (§6). Catalogue and reference data: §12 — today: SQL |
+| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators and client sources done; catalogue, incentive schemes, structural lookups and crews board open (today: SQL) |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
@@ -715,10 +715,11 @@ Found by reading the code against a live-deployment threat model. Each item name
 
 Goal: nothing a business changes in normal operation needs SQL or a release.
 
-**Today** — the API has no write endpoint for products, price lists, discount tiers, service
-items, extra types, incentive schemes, installers, operators, client sources, the lookup tables or
-users; `LookupsController` is read-only and `seed` is the only writer. RLS already limits these
-tables to Admin writes, so the screens add no new policy shape.
+**Today** — members, stores, companies, installers, operators and client sources have their
+screens (below). The API has no write endpoint for products, price lists, discount tiers, service
+items, extra types, incentive schemes or the lookup tables: `LookupsController` is read-only and
+`seed` is the only writer. RLS already limits these tables to Admin writes, so the screens add no
+new policy shape.
 
 **Screens** (all `AdminOnly`, all on the §8 data table)
 - **Members** (§6, §11): the tenant's members — invite, role, stores, linked installer, disable;
@@ -747,8 +748,17 @@ tables to Admin writes, so the screens add no new policy shape.
   message is enough).
 
 **Steps**
-- [ ] Tenants, stores and members screens (with §6 and §11).
-- [ ] Generic lookup editor + installers / crews / operators.
+- [x] Tenants, stores and members screens (with §6 and §11). *Done: the settings tree (deployment →
+  company → store), with the companies, stores and members screens.*
+- [x] Installers, operators and client sources. *Done: Settings → Company → Reference lists, one
+  paged screen per list on `/api/admin/{installers,operators,client-sources}` (`AdminOnly`), with an
+  `active` flag on each entry (migration `ReferenceListsActive`). Deleting an entry a record names
+  is refused (409) — it is retired instead, and pickers offer only active entries plus the one a
+  record already names.*
+- [ ] Generic editor for the structural lookups (labels, colours, order and active flag of
+  statuses, VAT options, day slots, departments). They are shared by every company and the SPA
+  translates them by code, so this is a platform administrator's screen.
+- [ ] Crews board: drag installers between crews (today: the crew number in the installer form).
 - [ ] Products, price lists and tiers, service items, extra types; price history.
 - [ ] Incentive schemes editor.
 - [ ] Price-list import / export; reprice policy.
