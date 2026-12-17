@@ -2,7 +2,7 @@
   <h2>{{ 'fgas.title' | transloco }}</h2>
 
   @if (loading()) {
-    <mat-spinner diameter="24" />
+    <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="24" />
   } @else {
     @if (records().length === 0) {
       <p class="fgas-section__empty">{{ 'fgas.empty' | transloco }}</p>
@@ -19,7 +19,7 @@
               <span class="fgas-section__tag">{{ 'fgas.extraCharge' | transloco }}</span>
             }
             <span class="fgas-section__date">{{ record.recordedAt | date: 'dd/MM/yyyy' }}</span>
-            <button mat-icon-button type="button" (click)="remove(record)">
+            <button mat-icon-button type="button" (click)="remove(record)" [attr.aria-label]="'common.remove' | transloco">
               <mat-icon>delete</mat-icon>
             </button>
           </div>
@@ -45,7 +45,7 @@
       <mat-checkbox formControlName="hasExtraCharge">{{ 'fgas.extraCharge' | transloco }}</mat-checkbox>
       <button mat-stroked-button type="submit" [disabled]="form.invalid || adding()">
         @if (adding()) {
-          <mat-spinner diameter="18" />
+          <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="18" />
         } @else {
           <mat-icon>add</mat-icon>
         }

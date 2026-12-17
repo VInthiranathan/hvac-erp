@@ -16,7 +16,7 @@
 
   @if (loading()) {
     <div class="hvac-loading">
-      <mat-spinner diameter="32" />
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
     </div>
   } @else if (members().length === 0) {
     <p class="hvac-empty">{{ 'admin.members.empty' | transloco }}</p>

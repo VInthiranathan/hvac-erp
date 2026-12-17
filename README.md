@@ -68,6 +68,8 @@ The installation calendar needs every appointment of the weeks it shows rather t
 
 **Lists on phones** — below 720 px wide, the clients, quotes, repairs, installations, stores and members lists swap their columns for two: a summary (the name in bold, then code, number, date or role in small type) and a trailing cell (status and amount, or the client's number as a tap-to-call link). The table then fits the screen instead of scrolling sideways; wider screens keep the full columns (`core/layout/compact-layout.ts`).
 
+**Accessibility** — the screens meet WCAG 2.1 AA as axe-core checks it (`frontend/scripts/a11y-audit.mjs`: the dashboard, the four lists, the quote, repair and installation forms, the calendar's week and month views, the search and client dialogs, the settings screens, the security page and the sign-in pages, in light and dark and on a phone; no violations). The shell has a *Skip to content* link as the first Tab stop, one banner (the toolbar), one labelled navigation and one `main`; the menu is a labelled dialog on phones. Every icon-only control is named (a tooltip is not a name), every spinner says *Loading*, the floor-plan colours are named and announce which is selected, and form pages step headings one level at a time. Contrast comes from the Material 3 roles; the calendar's days of other months are muted by colour, not by fading the cell. `npm run check:a11y` holds the template part in CI; run the audit after a layout change.
+
 **Tenants and stores** — a **tenant** is a company using the product; a **store** is one of its branches. A user works in a tenant because an administrator made them a **member** of it, with a role (`Admin` / `Sales` / `Warehouse`) and either every store or a list of stores. A person can belong to several tenants, with a different role in each. Someone who signs in without a membership gets a profile and nothing else — the app shows them a "no access yet" page.
 
 - Quotes, repairs, installations, F-Gas records and ERP exports live in **one store**; quote numbers run per store and are claimed under a per-store lock so simultaneous quotes never collide. Clients, the catalogue, incentive schemes and PDF templates belong to the **tenant** and are shared by its stores. The structural lookups (statuses, VAT options, day slots, departments) and the deployment's look are shared by every tenant; a tenant can have its own look and has its own ERP connection.
@@ -272,6 +274,13 @@ cd frontend && npx ng test --watch=false
 
 # Translations: every key, placeholder and language name in every language file
 cd frontend && npm run check:i18n
+
+# Accessible names in templates (icon buttons, toggles, spinners, images)
+cd frontend && npm run check:a11y
+
+# Accessibility audit (axe-core, WCAG 2.1 AA) of the main screens, with `npm start` running;
+# the API is stubbed. Needs Playwright's Chromium (`npx playwright install chromium`)
+cd frontend && node scripts/a11y-audit.mjs [--dark] [--phone]
 ```
 
 Guard-rail tests worth knowing about:
@@ -281,6 +290,7 @@ Guard-rail tests worth knowing about:
 - `npm run check:i18n` (CI) fails when a language file lacks a key `en.json` has, carries one it
   does not, or changes a `{{ placeholder }}`; `PdfLanguageTests` fails when a PDF language lacks a
   caption or a default heading English has.
+- `npm run check:a11y` (CI) fails when an icon-only button or toggle, a spinner or progress bar has no `aria-label`, or an image has no `alt` (see *Accessibility*).
 - `TenancyCoverageTests` fails when a tenant-owned table, or a reference between two of them, is missing from a migration's lists — and so from its tenant key, composite foreign key or policies.
 - `LoadBudgetPostgresTests` (with `POSTGRES_TEST_CONNECTION`) is the **performance budget**: it seeds `seed-demo --scale 10` (about 1 300 clients, 2 200 quotes, 1 600 repairs, 1 200 installations, 500 catalogue units) and fails when a list's first page, a filtered or searched page, the product picker or the toolbar search takes more than 300 ms (median of five runs after a warm-up). Each takes 2–6 ms on CI's Postgres today; the timings are in the test output.
 - `MultiTenancyPostgresTests` (with `POSTGRES_TEST_CONNECTION`) runs the row-level-security policies as the Data API would, as members of different tenants and stores, and checks the data move and rollback of the migration.

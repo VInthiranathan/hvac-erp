@@ -53,6 +53,12 @@ same pull request as the change.
   answer 404. `GET /api/me` now lists the modules that are on (`modules`). Nothing to do for a
   deployment that keeps everything; no migration.
 
+- **Accessibility pass** (WCAG 2.1 AA, checked with axe-core): named icon buttons, toggles and
+  spinners, one navigation and banner landmark, a *Skip to content* link, a named search dialog,
+  heading order, labelled colour fields, readable month-view day numbers, and `main` / `h1` on the
+  sign-in pages. `npm run check:a11y` runs in CI; `frontend/scripts/a11y-audit.mjs` is the full
+  audit. No migration.
+
 ### Fixed
 - The API refused nothing when a client, quote, installation, repair visit or member was given a
   retired installer, operator or client source (only the pickers hid them): such a newly chosen entry

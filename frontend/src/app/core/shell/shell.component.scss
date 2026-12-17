@@ -1,3 +1,22 @@
+// Off screen until focused by the keyboard, then over the top-left corner.
+.shell__skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-large);
+  text-decoration: none;
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
 .shell {
   height: 100vh;
   // Behind the rail: the same recessed canvas the routed content scrolls on, so
@@ -109,6 +128,11 @@
 
   &__content {
     padding: 0;
+
+    // Focused by the skip link only, to move the reading position; no ring around the page.
+    &:focus {
+      outline: none;
+    }
   }
 
   // Floating chrome over the content: a rounded white panel inset from the app-root

@@ -218,6 +218,12 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   after DNS, so a host that re-resolves to a private address is refused — no redirects, no proxy,
   a timeout and a capped response. `Erp:AllowInsecureHttp` / `Erp:AllowPrivateNetworks` exist for
   the mock ERP on localhost and are never set in deployment.
+- **Every control has a name a screen reader can read.** An icon-only button or toggle carries an
+  `aria-label` (its tooltip is not a name), a spinner or progress bar says *Loading*, an image has
+  `alt` (`""` when it repeats text beside it), a page has one `h1` and steps down one level at a
+  time, and colour never carries meaning alone. `npm run check:a11y` (CI) checks the templates;
+  `frontend/scripts/a11y-audit.mjs` runs axe over the screens after a layout change (README,
+  *Accessibility*).
 - **Tests with every change**: Application tests for logic, API tests for endpoints and policies,
   Vitest for frontend services and components.
 

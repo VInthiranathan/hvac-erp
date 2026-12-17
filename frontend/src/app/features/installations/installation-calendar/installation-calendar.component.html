@@ -49,11 +49,11 @@
         <mat-button-toggle value="month">{{ 'installations.calendar.viewMonth' | transloco }}</mat-button-toggle>
       </mat-button-toggle-group>
 
-      <button mat-icon-button (click)="shift(-1)" [matTooltip]="'installations.calendar.prevPeriod' | transloco">
+      <button mat-icon-button (click)="shift(-1)" [matTooltip]="'installations.calendar.prevPeriod' | transloco" [attr.aria-label]="'installations.calendar.prevPeriod' | transloco">
         <mat-icon>chevron_left</mat-icon>
       </button>
       <button mat-stroked-button (click)="goToday()">{{ 'installations.calendar.today' | transloco }}</button>
-      <button mat-icon-button (click)="shift(1)" [matTooltip]="'installations.calendar.nextPeriod' | transloco">
+      <button mat-icon-button (click)="shift(1)" [matTooltip]="'installations.calendar.nextPeriod' | transloco" [attr.aria-label]="'installations.calendar.nextPeriod' | transloco">
         <mat-icon>chevron_right</mat-icon>
       </button>
       <span class="cal__range">
@@ -86,7 +86,7 @@
       </mat-form-field>
 
       @if (installerFilter.value.length || crewFilter.value != null) {
-        <button mat-icon-button (click)="clearFilters()" [matTooltip]="'installations.calendar.clearFilters' | transloco">
+        <button mat-icon-button (click)="clearFilters()" [matTooltip]="'installations.calendar.clearFilters' | transloco" [attr.aria-label]="'installations.calendar.clearFilters' | transloco">
           <mat-icon>filter_alt_off</mat-icon>
         </button>
       }
@@ -94,9 +94,15 @@
   </div>
 
   @if (loading()) {
-    <div class="hvac-loading"><mat-spinner diameter="32" /></div>
+    <div class="hvac-loading"><mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" /></div>
   } @else if (viewMode() === 'week') {
-    <div class="cal__week" cdkDropListGroup>
+    <div
+      class="cal__week"
+      cdkDropListGroup
+      tabindex="0"
+      role="region"
+      [attr.aria-label]="'installations.calendar.viewWeek' | transloco"
+    >
       <div class="cal__corner"></div>
       @for (head of weekdayHeaders(); track head.day) {
         <div class="cal__dayhead" [class.cal__dayhead--today]="head.isToday">

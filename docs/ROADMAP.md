@@ -481,7 +481,14 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   number as a tap-to-call link), so it fits a phone without scrolling sideways
   (`core/layout/compact-layout.ts`). `hvac-data-table` does it from a `summary` and `compact`
   columns, or an `hvacSummaryCell` template when the lines need icons or translated labels.
-- [ ] Accessibility pass.
+- [x] Accessibility pass: axe-core (WCAG 2.1 A/AA and best practices) over the main screens, light,
+  dark and phone (`frontend/scripts/a11y-audit.mjs`, against a stubbed API) found unnamed icon
+  buttons, toggles and spinners, a duplicate navigation landmark and the toolbar outside any, a
+  dialog without a name, a skipped heading level, unlabelled hex fields, a scroll region out of
+  keyboard reach, faded day numbers at 3.2:1 in the month view, and sign-in pages without `main` or
+  `h1`; all fixed, none left. A *Skip to content* link leads the Tab order. `npm run check:a11y`
+  (CI) fails on an icon-only button or toggle, spinner or progress bar without `aria-label`, or an
+  image without `alt`. Screen-reader passes (NVDA, VoiceOver) by a person are still to do.
 - [x] **Global search** in the toolbar (`Ctrl+K`, `⌘K`, `/`): `GET /api/search` over clients (name,
   code, phone, mobile, tax code), quotes (number, `12/1.2` included) and repairs (id, description),
   five of each with a "show all" into the list, keyboard driven (`GlobalSearchDialogComponent`).
