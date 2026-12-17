@@ -1,0 +1,133 @@
+# Changelog
+
+What changed in HVAC ERP, newest first. `main` deploys continuously and there are no version numbers, so
+entries are grouped by the day they reached `main`. A **Deployment** line names whatever an operator must
+do: a migration to apply, or a setting to add. The detail of each change is in its commit and in the
+[README](README.md); the plans are in the [roadmap](docs/ROADMAP.md).
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add your line under *Unreleased* in the
+same pull request as the change.
+
+## Unreleased
+
+### Added
+- `CONTRIBUTING.md`, `SECURITY.md` (private vulnerability reporting, scope, how data is protected) and
+  this changelog.
+- CI checks every relative link and `#anchor` in the repository's Markdown files
+  (`.github/scripts/check-links.mjs`).
+
+## 2026-12-17
+
+### Added
+- **Migrations on deploy**: `dotnet HvacErp.Api.dll migrate` applies pending migrations and exits
+  (`--list` only shows them). It is meant as the host's pre-deploy command, and a failure stops the
+  deploy. CI's *Migration safety* job flags drops, renames and retypes in new migrations; the two-release
+  rule is in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **More languages as data**: a third UI or PDF language is a translation file, not code. CI fails when
+  a key is missing from any language.
+
+### Deployment
+- Optional: Render's Pre-Deploy Command `dotnet HvacErp.Api.dll migrate`, with the session-pooler
+  connection string.
+
+## 2026-12-16
+
+### Added
+- **Lists page, sort and filter on the server**: clients, quotes, repairs and installations take `page`,
+  `size`, `sort`, `search` and their own filters, and answer `{ items, total, page, size }`. This removes
+  the silent 100-row cap. The SPA's shared `hvac-data-table` keeps the list state in the URL.
+- **Settings as one tree**: deployment → company → store, with a breadcrumb, replacing nine separate
+  menu entries.
+- **Per-company look and ERP connection**: each company has its own colours, title and logos after sign-in
+  (and on its PDFs), and its own ERP address and API key. The key is encrypted at rest and never sent
+  back.
+- **ERP order status read back**: the order's state in the ERP and its invoice number appear on the quote
+  and in Settings → ERP exports.
+- **Telemetry**: OpenTelemetry traces and metrics, including ERP outbox depth and age and job outcomes,
+  to any OTLP collector.
+- **Edge protection**: rate limits per user and per client address, HSTS, and forwarded headers from a
+  configured number of proxies. The mock ERP is refused in Production unless explicitly allowed.
+- **Dependency and secret scanning** in CI: NuGet and npm advisories, and gitleaks over the whole history.
+- A roadmap dashboard generated from `docs/ROADMAP.md`, and a pull request template.
+
+### Changed
+- Sign-in resolution is cached for 5 seconds per user. Access changes made on the same instance apply at
+  once.
+- Angular 21.2 patch release and fixed tooling dependencies.
+
+### Fixed
+- Two quotes created at the same moment in one store could get the same number. Numbers are now taken
+  under a per-store database lock.
+
+### Deployment
+- Migrations `ErpOrderStatus`, `TenantSettings`, `ClientListIndex`, `ListIndexes`.
+- New settings: `Secrets__EncryptionKey` (before any company saves an ERP key) and
+  `Edge__ForwardedHops=1` on Render. Optional: `OTEL_EXPORTER_OTLP_ENDPOINT` / `_HEADERS`,
+  `Auth__AccessCacheSeconds`. `Erp__Provider`, `Erp__BaseUrl` and `Erp__ApiKey` are gone: each company
+  sets its own connection.
+- If the mock ERP must keep running in Production, add `MockErp__AllowInProduction=true`.
+
+## 2026-12-15
+
+### Added
+- Administration screens: **Stores**, **Members** (invitations by e-mail), **Company** for a company's
+  Admin, and **Companies** for the platform administrator.
+- **Set-password** page for invitations and recovery links, and **Forgot password?** on the login page.
+- ERP exports: an admin list with bulk retry and a dashboard alert when an export failed. The outbox
+  claims each export with `FOR UPDATE SKIP LOCKED`, so several API instances never push an order twice.
+
+### Changed
+- Lists fit a phone: compact two-column rows below 720 px.
+
+### Security
+- Patched two high-severity package advisories (SignalR Redis backplane, `Microsoft.Bcl.Cryptography`).
+
+### Deployment
+- Supabase Auth: Site URL set to the SPA, and the SPA's `/auth/set-password` in Redirect URLs.
+
+## 2026-11-10
+
+### Added
+- **Multi-tenancy**: companies (tenants), stores and memberships. Isolation is enforced by the database
+  context, composite foreign keys and row-level security. Access comes only from a membership, and there
+  is a company and store switcher in the toolbar.
+- Tenant administration API (stores, members, e-mail invitations) and platform API (create a company with
+  its first store, defaults and Admin).
+- `docs/ROADMAP.md`, `docs/ARCHITECTURE.md` and the contributor guide (`CLAUDE.md`).
+
+### Security
+- Documents (PDFs, attachments) are **private**: rows keep the path, and endpoints issue ten-minute
+  signed links after loading the record.
+- Attachments are accepted by their bytes (photos and PDF only).
+- A quote cannot be deleted once it is scheduled or its order is in the ERP.
+- Sign-in no longer provisions unknown users as Sales.
+
+### Deployment
+- Migrations `MultiTenancy` (apply together with this release; Postgres 15 or later) and
+  `PrivateDocumentStorage`. Then follow the bucket steps in the README: create the public bucket, run
+  `move-branding-assets`, then make the documents bucket private. `Bootstrap__AdminEmail` for a fresh
+  database.
+
+## 2026-11-09
+
+### Added
+- Per-quote extended warranty, as a fixed € or a % of the equipment list total.
+- **Main-ERP integration**: confirming a quote queues its order in an outbox, and a worker pushes it with
+  back-off. Includes a mock ERP for development.
+- Line options priced per line, as a % of the list price or a fixed € per unit.
+
+### Deployment
+- Migrations `LineIncentiveMode`, `QuoteLevelWarranty`, `ErpIntegration`.
+
+## 2026-11-07
+
+### Added
+- **Initial public release**: clients, quotes with a pricing engine and PDFs, repairs and revisions,
+  installations with a real-time calendar, F-Gas records, white-label branding, a PDF template editor and
+  a floor-plan sketch. English defaults, with Italian built in.
+- **Incentive schemes as data**: tax incentives, fees, invoice discounts and line options are rows, not
+  code.
+
+### Deployment
+- A new database applies every migration up to `IncentiveSchemes` (on a fresh database: the `migrate`
+  command).

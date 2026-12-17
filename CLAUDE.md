@@ -56,6 +56,8 @@ npm run build              # production build (needs the HVAC_* variables)
   step with `QuotePricingService`.
 - Update the README and `docs/ROADMAP.md` in the same change when behaviour or status changes, then
   regenerate the dashboard: `node docs/dashboard/build.mjs` (CI's `--check` fails on a stale page).
+  Add a line under *Unreleased* in [`CHANGELOG.md`](CHANGELOG.md), with what a deployment must do.
+  Relative links and `#anchors` in Markdown must resolve (`node .github/scripts/check-links.mjs`).
 - Migrations are applied by the deployment's pre-deploy `migrate` command (or by hand), not by CI;
   note in the commit when a deployment needs one. A migration must keep the previous release
   working: drops, renames and retypes take two releases (ARCHITECTURE.md, *Migrations*).
@@ -68,6 +70,6 @@ npm run build              # production build (needs the HVAC_* variables)
   section or write "n/a", and tick only what was actually run. When the layout needs to change,
   change the template in its own commit rather than improvising one PR at a time.
 - The *Deployment* section lists every migration the PR adds; CI does not apply them.
-- Merge only when every check is green: CI (backend, API image, frontend, roadmap dashboard) and
-  Security (NuGet, npm, secrets). If `main` moved, merge it into the branch and run the checks again
-  first.
+- Merge only when every check is green: CI (backend, API image, frontend, roadmap dashboard,
+  Markdown links) and Security (NuGet, npm, secrets). If `main` moved, merge it into the branch and
+  run the checks again first.
