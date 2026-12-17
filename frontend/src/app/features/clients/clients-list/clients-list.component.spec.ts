@@ -45,7 +45,7 @@ describe('ClientsListComponent', () => {
         { provide: ClientsService, useValue: { list } },
         {
           provide: LookupsService,
-          useValue: { getClientSources: () => of([{ id: 3, description: 'Web' }]) },
+          useValue: { getClientSources: () => of([{ id: 3, description: 'Web', active: true }]) },
         },
         {
           provide: ActivatedRoute,

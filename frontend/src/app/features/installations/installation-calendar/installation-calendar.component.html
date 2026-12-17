@@ -69,7 +69,7 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'installations.calendar.filterInstaller' | transloco }}</mat-label>
         <mat-select [formControl]="installerFilter" multiple>
-          @for (installer of allInstallers(); track installer.id) {
+          @for (installer of shownInstallers(); track installer.id) {
             <mat-option [value]="installer.id">{{ installer.name }}</mat-option>
           }
         </mat-select>

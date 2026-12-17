@@ -258,6 +258,7 @@
       "identity": "Identity",
       "tenancy": "Companies",
       "people": "People",
+      "lists": "Lists",
       "erp": "Main ERP",
       "stores": "Stores",
       "history": "History"
@@ -286,6 +287,18 @@
       "members": {
         "title": "Members",
         "hint": "Who works here, with which role and in which stores."
+      },
+      "installers": {
+        "title": "Installers",
+        "hint": "Who installs, and in which crew: crews are the lanes of the installation calendar."
+      },
+      "operators": {
+        "title": "Operators",
+        "hint": "The sales operators named on quotes."
+      },
+      "clientSources": {
+        "title": "Client sources",
+        "hint": "How clients found the company, chosen on the client form."
       },
       "erpConnection": {
         "title": "ERP connection",
@@ -546,6 +559,68 @@
       "create": "Create",
       "created": "Company created.",
       "updated": "Company updated."
+    },
+    "referenceData": {
+      "details": "Details",
+      "fields": {
+        "name": "Name",
+        "crew": "Crew",
+        "department": "Department",
+        "mobile": "Mobile",
+        "email": "E-mail",
+        "code": "Code",
+        "extension": "Extension",
+        "description": "Description"
+      },
+      "crewLabel": "Crew {{crew}}",
+      "noCrew": "No crew",
+      "extensionLabel": "Ext. {{extension}}",
+      "crewHint": "Installers with the same number share a lane in the calendar.",
+      "active": "Active",
+      "inUse": "Records already name it, so it can be deactivated but not deleted.",
+      "deleteError": "Could not delete it.",
+      "installers": {
+        "title": "Installers",
+        "subtitle": "The company's installers and their crews. Installers with the same crew number share a lane in the installation calendar.",
+        "new": "New installer",
+        "newTitle": "New installer",
+        "editTitle": "Edit installer",
+        "empty": "No installers yet.",
+        "name": "Installer",
+        "created": "Installer added.",
+        "updated": "Installer updated.",
+        "deleted": "Installer deleted.",
+        "deletePrompt": "Delete {{name}}?",
+        "activeHint": "A deactivated installer stays on the jobs and visits that name them, and is no longer offered for new ones."
+      },
+      "operators": {
+        "title": "Operators",
+        "subtitle": "Sales operators, named on the quotes they handle.",
+        "new": "New operator",
+        "newTitle": "New operator",
+        "editTitle": "Edit operator",
+        "empty": "No operators yet.",
+        "name": "Operator",
+        "created": "Operator added.",
+        "updated": "Operator updated.",
+        "deleted": "Operator deleted.",
+        "deletePrompt": "Delete {{name}}?",
+        "activeHint": "A deactivated operator stays on their quotes and is no longer offered for new ones."
+      },
+      "clientSources": {
+        "title": "Client sources",
+        "subtitle": "How clients found the company: chosen on the client form, and a filter of the client list.",
+        "new": "New source",
+        "newTitle": "New client source",
+        "editTitle": "Edit client source",
+        "empty": "No client sources yet.",
+        "name": "Source",
+        "created": "Client source added.",
+        "updated": "Client source updated.",
+        "deleted": "Client source deleted.",
+        "deletePrompt": "Delete the source \"{{name}}\"?",
+        "activeHint": "A deactivated source stays on the clients who came from it and is no longer offered for new ones."
+      }
     }
   },
   "erpExports": {

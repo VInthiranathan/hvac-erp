@@ -37,6 +37,11 @@ same pull request as the change.
 - **Test connection** on the ERP connection screen: checks the saved connection with
   `GET {address}/ping` (new in the `Http` contract; the mock ERP answers it) and says whether the ERP
   answered, accepted the key, or could not be reached.
+- **Installers, operators and client sources** are edited by the company's Admin under Settings →
+  Company (`/api/admin/installers`, `/api/admin/operators`, `/api/admin/client-sources`): add, edit,
+  deactivate, and delete one nothing names yet. An inactive one is no longer offered for new choices but
+  stays on the records that name it; `GET /api/lookups/*` flags it `active: false`. Needs migration
+  `ReferenceDataActiveFlags`.
 
 ### Fixed
 - An access change (a member, their stores, a store) saved with its audit entries could leave a
@@ -53,6 +58,9 @@ same pull request as the change.
   Supabase Auth → Multi-Factor (default); it needs no migration.
 - ERP integrations on the `Http` connector: add `GET {address}/ping` (2xx with the key) for *Test
   connection*; orders and status reads work without it.
+- Apply migration `ReferenceDataActiveFlags` (pre-deploy `migrate`): it adds `active` to installers,
+  operators and client sources with a default of `true`, so every existing row stays offered and the
+  previous release keeps inserting active rows.
 
 ## 2026-12-17
 

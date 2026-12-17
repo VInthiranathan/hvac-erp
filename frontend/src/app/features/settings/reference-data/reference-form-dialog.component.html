@@ -1,0 +1,56 @@
+<h2 mat-dialog-title>{{ prefix + (isEdit ? '.editTitle' : '.newTitle') | transloco }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="form-grid" formGroupName="fields">
+    @for (field of list.fields; track field.key) {
+      <mat-form-field appearance="outline" [class.span-2]="field.wide">
+        <mat-label>{{ 'admin.referenceData.fields.' + field.key | transloco }}</mat-label>
+        <input
+          matInput
+          [type]="inputType(field)"
+          [formControlName]="field.key"
+          [attr.min]="field.min ?? null"
+          [attr.max]="field.max ?? null"
+          [attr.maxlength]="field.maxLength ?? null"
+        />
+        @if (field.key === 'crew') {
+          <mat-hint>{{ 'admin.referenceData.crewHint' | transloco }}</mat-hint>
+        }
+      </mat-form-field>
+    }
+
+    @if (isEdit) {
+      <div class="span-2">
+        <mat-slide-toggle [formControl]="active">{{ 'admin.referenceData.active' | transloco }}</mat-slide-toggle>
+        <p class="hvac-page__subtitle">{{ prefix + '.activeHint' | transloco }}</p>
+        @if (row?.inUse) {
+          <p class="hvac-page__subtitle">{{ 'admin.referenceData.inUse' | transloco }}</p>
+        }
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    @if (isEdit && !row?.inUse) {
+      <button
+        mat-button
+        color="warn"
+        type="button"
+        class="reference-dialog__delete"
+        [disabled]="submitting()"
+        (click)="remove()"
+      >
+        <mat-icon>delete</mat-icon>
+        {{ 'common.delete' | transloco }}
+      </button>
+    }
+    <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | transloco }}</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || submitting()">
+      @if (submitting()) {
+        <mat-spinner diameter="20" />
+      } @else {
+        {{ 'common.save' | transloco }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -1,6 +1,8 @@
 export interface ClientSource {
   id: number;
   description: string;
+  /** False once deactivated: kept on the records that name it, no longer offered for new ones (`offered()`). */
+  active: boolean;
 }
 
 export interface Installer {
@@ -10,6 +12,8 @@ export interface Installer {
   email?: string;
   department?: string;
   crew?: number;
+  /** False once deactivated: kept on the records that name it, no longer offered for new ones (`offered()`). */
+  active: boolean;
 }
 
 export interface Operator {
@@ -18,6 +22,8 @@ export interface Operator {
   name: string;
   extension?: number;
   email?: string;
+  /** False once deactivated: kept on the records that name it, no longer offered for new ones (`offered()`). */
+  active: boolean;
 }
 
 export interface ProductType {

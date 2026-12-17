@@ -258,6 +258,7 @@
       "identity": "Identità",
       "tenancy": "Aziende",
       "people": "Persone",
+      "lists": "Elenchi",
       "erp": "ERP principale",
       "stores": "Negozi",
       "history": "Storico"
@@ -286,6 +287,18 @@
       "members": {
         "title": "Membri",
         "hint": "Chi lavora qui, con quale ruolo e in quali negozi."
+      },
+      "installers": {
+        "title": "Installatori",
+        "hint": "Chi installa e in quale squadra: le squadre sono le righe del calendario installazioni."
+      },
+      "operators": {
+        "title": "Operatori",
+        "hint": "Gli operatori commerciali indicati sui preventivi."
+      },
+      "clientSources": {
+        "title": "Provenienze clienti",
+        "hint": "Come i clienti hanno conosciuto l'azienda, da scegliere nella scheda cliente."
       },
       "erpConnection": {
         "title": "Connessione ERP",
@@ -546,6 +559,68 @@
       "create": "Crea",
       "created": "Azienda creata.",
       "updated": "Azienda aggiornata."
+    },
+    "referenceData": {
+      "details": "Dettagli",
+      "fields": {
+        "name": "Nome",
+        "crew": "Squadra",
+        "department": "Reparto",
+        "mobile": "Cellulare",
+        "email": "E-mail",
+        "code": "Codice",
+        "extension": "Interno",
+        "description": "Descrizione"
+      },
+      "crewLabel": "Squadra {{crew}}",
+      "noCrew": "Nessuna squadra",
+      "extensionLabel": "Int. {{extension}}",
+      "crewHint": "Gli installatori con lo stesso numero condividono una riga del calendario.",
+      "active": "Attivo",
+      "inUse": "È già indicato su dei record: si può disattivare, non eliminare.",
+      "deleteError": "Impossibile eliminarlo.",
+      "installers": {
+        "title": "Installatori",
+        "subtitle": "Gli installatori dell'azienda e le loro squadre. Gli installatori con lo stesso numero di squadra condividono una riga del calendario installazioni.",
+        "new": "Nuovo installatore",
+        "newTitle": "Nuovo installatore",
+        "editTitle": "Modifica installatore",
+        "empty": "Nessun installatore.",
+        "name": "Installatore",
+        "created": "Installatore aggiunto.",
+        "updated": "Installatore aggiornato.",
+        "deleted": "Installatore eliminato.",
+        "deletePrompt": "Eliminare {{name}}?",
+        "activeHint": "Un installatore disattivato resta sui lavori e sugli interventi che lo indicano e non viene più proposto per i nuovi."
+      },
+      "operators": {
+        "title": "Operatori",
+        "subtitle": "Gli operatori commerciali, indicati sui preventivi che seguono.",
+        "new": "Nuovo operatore",
+        "newTitle": "Nuovo operatore",
+        "editTitle": "Modifica operatore",
+        "empty": "Nessun operatore.",
+        "name": "Operatore",
+        "created": "Operatore aggiunto.",
+        "updated": "Operatore aggiornato.",
+        "deleted": "Operatore eliminato.",
+        "deletePrompt": "Eliminare {{name}}?",
+        "activeHint": "Un operatore disattivato resta sui suoi preventivi e non viene più proposto per i nuovi."
+      },
+      "clientSources": {
+        "title": "Provenienze clienti",
+        "subtitle": "Come i clienti hanno conosciuto l'azienda: si sceglie nella scheda cliente ed è un filtro dell'elenco clienti.",
+        "new": "Nuova provenienza",
+        "newTitle": "Nuova provenienza",
+        "editTitle": "Modifica provenienza",
+        "empty": "Nessuna provenienza.",
+        "name": "Provenienza",
+        "created": "Provenienza aggiunta.",
+        "updated": "Provenienza aggiornata.",
+        "deleted": "Provenienza eliminata.",
+        "deletePrompt": "Eliminare la provenienza \"{{name}}\"?",
+        "activeHint": "Una provenienza disattivata resta sui clienti che ne arrivano e non viene più proposta per i nuovi."
+      }
     }
   },
   "erpExports": {

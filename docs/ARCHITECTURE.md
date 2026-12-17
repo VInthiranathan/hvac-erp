@@ -122,6 +122,14 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   tenant `PlatformAdmin`; reads need a membership (the default and fallback policy — being signed
   in is not enough). Re-check role-dependent sub-operations in Application with
   `ICurrentUser.EnsureInRole`. `AuthorizationMatrixTests` fails on a mutating action without a policy.
+- **Reference data is deactivated, never deleted, once something names it.** A row people choose
+  from (installer, operator, client source) has an `active` flag (added with a database default of
+  `true`, not an EF one, so older code inserting without it stays correct). Pickers offer active rows
+  plus the ones the record already names (`core/utils/offered.ts`); the API refuses a newly chosen
+  inactive row with 400 and lets a record keep the one it has (`OfferedReferences`). Delete answers
+  409 while any record names the row. A check that must see every store of the company (deleting a
+  row that store-owned records name, a client's data export) calls `EnsureEveryStoreAsync` first and
+  answers 400 when the caller's view is narrower; the SPA sends such calls with `EVERY_STORE`.
 - **Every new table ships with RLS in its own migration** (`ENABLE ROW LEVEL SECURITY` + policies
   mirroring the API rule, built with the `TenancySql` helper — see *Tenancy*), and is added to the
   RLS coverage test. Supabase's Data API exposes `public` with the

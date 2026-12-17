@@ -8,6 +8,8 @@ const branding = () =>
   import('./branding-settings/branding-settings.component').then(
     (m) => m.BrandingSettingsComponent,
   );
+const referenceData = () =>
+  import('./reference-data/reference-data.component').then((m) => m.ReferenceDataComponent);
 
 /**
  * Settings as a tree: `/settings` → `deployment` (platform administrators) and `company` (the
@@ -75,6 +77,22 @@ export const SETTINGS_ROUTES: Routes = [
             data: { crumb: 'settingsTree.sections.members.title' },
             loadComponent: () =>
               import('./members/members.component').then((m) => m.MembersComponent),
+          },
+          // Installers (and crews), operators and client sources: one screen, one list per route.
+          {
+            path: 'installers',
+            data: { crumb: 'settingsTree.sections.installers.title', list: 'installers' },
+            loadComponent: referenceData,
+          },
+          {
+            path: 'operators',
+            data: { crumb: 'settingsTree.sections.operators.title', list: 'operators' },
+            loadComponent: referenceData,
+          },
+          {
+            path: 'client-sources',
+            data: { crumb: 'settingsTree.sections.clientSources.title', list: 'clientSources' },
+            loadComponent: referenceData,
           },
           {
             path: 'erp-connection',
