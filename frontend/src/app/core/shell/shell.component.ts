@@ -22,7 +22,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../services/auth.service';
 import { BrandingService } from '../services/branding.service';
 import { CurrentUserService } from '../services/current-user.service';
@@ -70,6 +70,7 @@ export class ShellComponent implements AfterViewInit {
   private selection = inject(TenantSelectionService);
   private document = inject(DOCUMENT);
   private dialog = inject(MatDialog);
+  private transloco = inject(TranslocoService);
   private search: MatDialogRef<GlobalSearchDialogComponent> | null = null;
 
   @ViewChild(MatSidenavContainer) private sidenavContainer!: MatSidenavContainer;
@@ -157,6 +158,12 @@ export class ShellComponent implements AfterViewInit {
     }
   }
 
+  /** Moves focus to the page content without touching the route (a `#` link would). */
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.document.getElementById('main-content')?.focus();
+  }
+
   openSearch(): void {
     if (this.search) {
       return;
@@ -166,6 +173,7 @@ export class ShellComponent implements AfterViewInit {
       maxWidth: '95vw',
       position: { top: '10vh' },
       autoFocus: 'input',
+      ariaLabel: this.transloco.translate('search.label'),
     });
     this.search.afterClosed().subscribe(() => (this.search = null));
   }

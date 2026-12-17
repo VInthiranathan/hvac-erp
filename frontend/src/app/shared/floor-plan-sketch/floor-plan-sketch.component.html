@@ -1,14 +1,16 @@
 <div class="fps" [class.fps--disabled]="disabled()">
   <div class="fps__toolbar">
     <div class="fps__colors" role="group" [attr.aria-label]="'floorPlanSketch.colour' | transloco">
-      @for (swatch of palette; track swatch) {
+      @for (swatch of palette; track swatch; let i = $index) {
         <button
           type="button"
           class="fps__swatch"
           [class.fps__swatch--active]="color() === swatch && mode() !== 'eraser' && mode() !== 'pan'"
+          [attr.aria-pressed]="color() === swatch && mode() !== 'eraser' && mode() !== 'pan'"
           [style.background]="swatch"
           [disabled]="disabled()"
-          [matTooltip]="'floorPlanSketch.colour' | transloco"
+          [matTooltip]="'floorPlanSketch.colours.' + paletteNames[i] | transloco"
+          [attr.aria-label]="'floorPlanSketch.colours.' + paletteNames[i] | transloco"
           (click)="pickColor(swatch)"
         ></button>
       }
@@ -22,13 +24,25 @@
       [hideSingleSelectionIndicator]="true"
       [attr.aria-label]="'floorPlanSketch.width' | transloco"
     >
-      <mat-button-toggle value="thin" [matTooltip]="'floorPlanSketch.widths.thin' | transloco">
+      <mat-button-toggle
+        value="thin"
+        [matTooltip]="'floorPlanSketch.widths.thin' | transloco"
+        [aria-label]="'floorPlanSketch.widths.thin' | transloco"
+      >
         <span class="fps__dot fps__dot--thin"></span>
       </mat-button-toggle>
-      <mat-button-toggle value="medium" [matTooltip]="'floorPlanSketch.widths.medium' | transloco">
+      <mat-button-toggle
+        value="medium"
+        [matTooltip]="'floorPlanSketch.widths.medium' | transloco"
+        [aria-label]="'floorPlanSketch.widths.medium' | transloco"
+      >
         <span class="fps__dot fps__dot--medium"></span>
       </mat-button-toggle>
-      <mat-button-toggle value="thick" [matTooltip]="'floorPlanSketch.widths.thick' | transloco">
+      <mat-button-toggle
+        value="thick"
+        [matTooltip]="'floorPlanSketch.widths.thick' | transloco"
+        [aria-label]="'floorPlanSketch.widths.thick' | transloco"
+      >
         <span class="fps__dot fps__dot--thick"></span>
       </mat-button-toggle>
     </mat-button-toggle-group>
@@ -41,16 +55,32 @@
       [hideSingleSelectionIndicator]="true"
       [attr.aria-label]="'floorPlanSketch.tool' | transloco"
     >
-      <mat-button-toggle value="pen" [matTooltip]="'floorPlanSketch.tools.pen' | transloco">
+      <mat-button-toggle
+        value="pen"
+        [matTooltip]="'floorPlanSketch.tools.pen' | transloco"
+        [aria-label]="'floorPlanSketch.tools.pen' | transloco"
+      >
         <mat-icon>edit</mat-icon>
       </mat-button-toggle>
-      <mat-button-toggle value="highlighter" [matTooltip]="'floorPlanSketch.tools.highlighter' | transloco">
+      <mat-button-toggle
+        value="highlighter"
+        [matTooltip]="'floorPlanSketch.tools.highlighter' | transloco"
+        [aria-label]="'floorPlanSketch.tools.highlighter' | transloco"
+      >
         <mat-icon>brush</mat-icon>
       </mat-button-toggle>
-      <mat-button-toggle value="eraser" [matTooltip]="'floorPlanSketch.tools.eraser' | transloco">
+      <mat-button-toggle
+        value="eraser"
+        [matTooltip]="'floorPlanSketch.tools.eraser' | transloco"
+        [aria-label]="'floorPlanSketch.tools.eraser' | transloco"
+      >
         <mat-icon>backspace</mat-icon>
       </mat-button-toggle>
-      <mat-button-toggle value="pan" [matTooltip]="'floorPlanSketch.tools.pan' | transloco">
+      <mat-button-toggle
+        value="pan"
+        [matTooltip]="'floorPlanSketch.tools.pan' | transloco"
+        [aria-label]="'floorPlanSketch.tools.pan' | transloco"
+      >
         <mat-icon>pan_tool</mat-icon>
       </mat-button-toggle>
     </mat-button-toggle-group>
@@ -61,7 +91,7 @@
       mat-icon-button
       type="button"
       [disabled]="disabled() || !canUndo()"
-      [matTooltip]="'floorPlanSketch.undo' | transloco"
+      [matTooltip]="'floorPlanSketch.undo' | transloco" [attr.aria-label]="'floorPlanSketch.undo' | transloco"
       (click)="undo()"
     >
       <mat-icon>undo</mat-icon>
@@ -70,7 +100,7 @@
       mat-icon-button
       type="button"
       [disabled]="disabled() || !canRedo()"
-      [matTooltip]="'floorPlanSketch.redo' | transloco"
+      [matTooltip]="'floorPlanSketch.redo' | transloco" [attr.aria-label]="'floorPlanSketch.redo' | transloco"
       (click)="redo()"
     >
       <mat-icon>redo</mat-icon>
@@ -79,7 +109,7 @@
       mat-icon-button
       type="button"
       [disabled]="disabled() || currentEmpty()"
-      [matTooltip]="'floorPlanSketch.clear' | transloco"
+      [matTooltip]="'floorPlanSketch.clear' | transloco" [attr.aria-label]="'floorPlanSketch.clear' | transloco"
       (click)="clearSheet()"
     >
       <mat-icon>delete_sweep</mat-icon>
@@ -103,7 +133,7 @@
       type="button"
       class="fps__sheet-btn"
       [disabled]="disabled() || !canAddSheet()"
-      [matTooltip]="'floorPlanSketch.addSheet' | transloco"
+      [matTooltip]="'floorPlanSketch.addSheet' | transloco" [attr.aria-label]="'floorPlanSketch.addSheet' | transloco"
       (click)="addSheet()"
     >
       <mat-icon>add</mat-icon>
@@ -113,7 +143,7 @@
       type="button"
       class="fps__sheet-btn"
       [disabled]="disabled() || !canRemoveSheet()"
-      [matTooltip]="'floorPlanSketch.removeSheet' | transloco"
+      [matTooltip]="'floorPlanSketch.removeSheet' | transloco" [attr.aria-label]="'floorPlanSketch.removeSheet' | transloco"
       (click)="removeSheet()"
     >
       <mat-icon>delete</mat-icon>
@@ -141,6 +171,7 @@
         type="button"
         [disabled]="disabled() || zoomPercent() <= 100"
         [matTooltip]="'floorPlanSketch.zoomOut' | transloco"
+        [attr.aria-label]="'floorPlanSketch.zoomOut' | transloco"
         (click)="zoomOut()"
       >
         <mat-icon>remove</mat-icon>
@@ -159,6 +190,7 @@
         type="button"
         [disabled]="disabled() || zoomPercent() >= 600"
         [matTooltip]="'floorPlanSketch.zoomIn' | transloco"
+        [attr.aria-label]="'floorPlanSketch.zoomIn' | transloco"
         (click)="zoomIn()"
       >
         <mat-icon>add</mat-icon>

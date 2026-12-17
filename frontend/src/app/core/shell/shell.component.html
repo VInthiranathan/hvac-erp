@@ -1,3 +1,6 @@
+<!-- First stop of the Tab key: past the menu and the toolbar to the page itself (WCAG 2.4.1). -->
+<a class="shell__skip" href="#main-content" (click)="skipToContent($event)">{{ 'nav.skipToContent' | transloco }}</a>
+
 <mat-sidenav-container class="shell">
   <mat-sidenav
     #sidenav
@@ -7,14 +10,16 @@
     [mode]="isMobile() ? 'over' : 'side'"
     [opened]="!isMobile()"
     [fixedInViewport]="isMobile()"
-    [attr.role]="isMobile() ? 'dialog' : 'navigation'"
+    [attr.role]="isMobile() ? 'dialog' : null"
+    [attr.aria-label]="isMobile() ? ('nav.mainMenu' | transloco) : null"
   >
     <div class="shell__brand">
       @if (branding.logoUrl(); as logo) {
-        <img class="shell__brand-logo" [src]="logo" [alt]="branding.portalTitle()" />
+        <!-- The toolbar names the portal; the menu's brand repeats it for the eye only. -->
+        <img class="shell__brand-logo" [src]="logo" alt="" />
       } @else {
-        <mat-icon class="shell__brand-mark">ac_unit</mat-icon>
-        <span class="shell__brand-name">{{ branding.portalTitle() }}</span>
+        <mat-icon class="shell__brand-mark" aria-hidden="true">ac_unit</mat-icon>
+        <span class="shell__brand-name" aria-hidden="true">{{ branding.portalTitle() }}</span>
       }
 
       @if (isMobile()) {
@@ -40,7 +45,7 @@
       }
     </div>
 
-    <mat-nav-list>
+    <mat-nav-list [attr.aria-label]="'nav.mainMenu' | transloco">
       @for (item of navItems(); track item.labelKey) {
         @if (item.route) {
           <a
@@ -74,7 +79,7 @@
   </mat-sidenav>
 
   <mat-sidenav-content>
-    <mat-toolbar color="primary">
+    <mat-toolbar color="primary" role="banner">
       @if (isMobile()) {
         <button
           mat-icon-button
@@ -145,11 +150,11 @@
         <mat-icon>search</mat-icon>
       </button>
 
-      <button mat-icon-button [matTooltip]="'nav.toggleTheme' | transloco" (click)="toggleTheme()">
+      <button mat-icon-button [matTooltip]="'nav.toggleTheme' | transloco" [attr.aria-label]="'nav.toggleTheme' | transloco" (click)="toggleTheme()">
         <mat-icon>{{ theme.mode() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
       </button>
 
-      <button mat-icon-button [matMenuTriggerFor]="userMenu">
+      <button mat-icon-button [matMenuTriggerFor]="userMenu" [attr.aria-label]="'nav.account' | transloco">
         <mat-icon>account_circle</mat-icon>
       </button>
       <mat-menu #userMenu="matMenu">
@@ -191,7 +196,7 @@
       </mat-menu>
     </mat-toolbar>
 
-    <main class="shell__content">
+    <main id="main-content" class="shell__content" tabindex="-1">
       <router-outlet />
     </main>
   </mat-sidenav-content>

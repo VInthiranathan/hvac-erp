@@ -38,6 +38,7 @@ npm install
 npm start                  # http://localhost:4200
 npx ng test --watch=false  # Vitest
 npm run check:i18n         # every key in every language file (CI)
+npm run check:a11y         # accessible names in templates (CI); node scripts/a11y-audit.mjs: axe over the screens
 npm run build              # production build (needs the HVAC_* variables)
 ```
 
