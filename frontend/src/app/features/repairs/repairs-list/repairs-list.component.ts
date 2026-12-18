@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { formatDate, DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -27,12 +27,34 @@ import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
 const TYPES: readonly RepairType[] = ['Repair', 'Revision'];
 
 const COLUMNS: DataTableColumn<RepairListItem>[] = [
-  { key: 'type', header: 'repairs.type', sort: 'type' },
+  {
+    key: 'type',
+    header: 'repairs.type',
+    sort: 'type',
+    exportValue: (r, t) =>
+      t('repairs.types.' + r.type) + (r.urgent ? ' · ' + t('repairs.urgent') : ''),
+  },
   { key: 'client', header: 'repairs.client', sort: 'client', value: (r) => r.clientName },
   { key: 'brand', header: 'repairs.brand', sort: 'brand', value: (r) => r.brand || '-' },
-  { key: 'status', header: 'repairs.status', sort: 'status' },
-  { key: 'total', header: 'repairs.total', sort: 'total', align: 'end' },
-  { key: 'insertedAt', header: 'repairs.insertedAt', sort: 'insertedAt' },
+  {
+    key: 'status',
+    header: 'repairs.status',
+    sort: 'status',
+    exportValue: (r, t) => t('repairs.statuses.' + r.status),
+  },
+  {
+    key: 'total',
+    header: 'repairs.total',
+    sort: 'total',
+    align: 'end',
+    exportValue: (r) => r.total,
+  },
+  {
+    key: 'insertedAt',
+    header: 'repairs.insertedAt',
+    sort: 'insertedAt',
+    exportValue: (r) => formatDate(r.insertedAt, 'dd/MM/yyyy', 'en'),
+  },
   // Narrow screens: after the client, type, brand and date, the status over the total.
   { key: 'statusAndTotal', header: 'repairs.status', layout: 'compact' },
 ];

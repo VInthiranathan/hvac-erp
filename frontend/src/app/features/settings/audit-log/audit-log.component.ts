@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { formatDate, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -37,13 +37,38 @@ const ACTION_CHIPS: Record<AuditAction, string> = {
   Exported: 'recalled',
 };
 
+function changeLines(entry: AuditEntry, t: (key: string) => string): string[] {
+  return entry.action === 'Exported'
+    ? [t('auditLog.exported')]
+    : describeChanges(entry.changes, t('auditLog.changed'));
+}
+
 const COLUMNS: DataTableColumn<AuditEntry>[] = [
-  { key: 'at', header: 'auditLog.at', sort: 'at' },
+  {
+    key: 'at',
+    header: 'auditLog.at',
+    sort: 'at',
+    exportValue: (e) => formatDate(e.at, 'dd/MM/yyyy HH:mm:ss', 'en'),
+  },
   { key: 'user', header: 'auditLog.user', sort: 'user', value: (e) => e.userName ?? '—' },
-  { key: 'entity', header: 'auditLog.entity', sort: 'entity' },
+  {
+    key: 'entity',
+    header: 'auditLog.entity',
+    sort: 'entity',
+    exportValue: (e, t) => t('auditLog.entities.' + e.entity),
+  },
   { key: 'key', header: 'auditLog.key', value: (e) => e.entityKey },
-  { key: 'action', header: 'auditLog.action', sort: 'action' },
-  { key: 'changes', header: 'auditLog.changes' },
+  {
+    key: 'action',
+    header: 'auditLog.action',
+    sort: 'action',
+    exportValue: (e, t) => t('auditLog.actions.' + e.action),
+  },
+  {
+    key: 'changes',
+    header: 'auditLog.changes',
+    exportValue: (e, t) => changeLines(e, t).join('\n'),
+  },
   // Narrow screens: after the record, when and who, what happened to it.
   { key: 'actionCompact', header: 'auditLog.action', layout: 'compact' },
 ];
@@ -104,10 +129,7 @@ export class AuditLogComponent {
 
   /** The entry's changes, one line each; an export changed nothing and says so. */
   protected changeLines(entry: AuditEntry): string[] {
-    if (entry.action === 'Exported') {
-      return [this.transloco.translate('auditLog.exported')];
-    }
-    return describeChanges(entry.changes, this.transloco.translate('auditLog.changed'));
+    return changeLines(entry, (key) => this.transloco.translate(key));
   }
 
   protected shown(lines: string[]): string[] {

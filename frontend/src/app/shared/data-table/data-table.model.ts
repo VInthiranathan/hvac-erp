@@ -8,6 +8,8 @@ export interface DataTableColumn<T> {
   sort?: string;
   /** The cell text when no `hvacCell` template is given. */
   value?: (row: T) => string | number | null | undefined;
+  /** Plain counterpart of a templated cell for downloads. Ordinary cells reuse value. */
+  exportValue?: (row: T, translate: (key: string) => string) => string | number | null | undefined;
   /** `end` for numbers and amounts, and for the trailing cell of compact rows. */
   align?: 'start' | 'end';
   /**

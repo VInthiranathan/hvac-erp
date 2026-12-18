@@ -16,6 +16,9 @@
     "loading": "Caricamento"
   },
   "table": {
+    "export": "Esporta",
+    "exportProgress": "Esportazione di {{ count }} righe su {{ total }}",
+    "exportFailed": "Impossibile esportare tutte le righe. Aggiorna l’elenco e riprova.",
     "views": "Viste salvate",
     "viewsHint": "Salva ricerca, filtri, pagina e colonne correnti in questo browser.",
     "viewName": "Nome vista",

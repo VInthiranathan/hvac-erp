@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { formatDate, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,12 +32,26 @@ function crewLabel(installation: InstallationListItem): string {
 }
 
 const COLUMNS: DataTableColumn<InstallationListItem>[] = [
-  { key: 'date', header: 'installations.date', sort: 'date' },
-  { key: 'slot', header: 'installations.slot' },
+  {
+    key: 'date',
+    header: 'installations.date',
+    sort: 'date',
+    exportValue: (i) => formatDate(i.date, 'dd/MM/yyyy', 'en'),
+  },
+  {
+    key: 'slot',
+    header: 'installations.slot',
+    exportValue: (i, t) => t('installations.slots.' + i.slot),
+  },
   { key: 'client', header: 'installations.client', sort: 'client', value: (i) => i.clientName },
   { key: 'quote', header: 'installations.quote', value: (i) => i.quoteNumber },
   { key: 'crew', header: 'installations.crew', value: crewLabel },
-  { key: 'pdf', header: 'installations.pdf' },
+  {
+    key: 'pdf',
+    header: 'installations.pdf',
+    exportValue: (i, t) =>
+      t(i.hasReportPdf ? 'installations.pdfReady' : 'installations.pdfMissing'),
+  },
   // Narrow screens: after the client, date, slot and crew, the work order state.
   { key: 'pdfState', header: 'installations.pdf', layout: 'compact' },
 ];

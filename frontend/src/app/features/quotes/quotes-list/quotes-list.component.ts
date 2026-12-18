@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { formatDate, DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -59,10 +59,31 @@ const COLUMNS: DataTableColumn<QuoteListItem>[] = [
     sort: 'client',
     value: (q) => `${q.clientName} (${q.clientCode})`,
   },
-  { key: 'department', header: 'quotes.department', sort: 'department' },
-  { key: 'status', header: 'quotes.status', sort: 'status' },
-  { key: 'finalPrice', header: 'quotes.finalPrice', sort: 'finalPrice', align: 'end' },
-  { key: 'createdAt', header: 'quotes.createdAt', sort: 'createdAt' },
+  {
+    key: 'department',
+    header: 'quotes.department',
+    sort: 'department',
+    exportValue: (q, t) => t('quotes.departments.' + q.department),
+  },
+  {
+    key: 'status',
+    header: 'quotes.status',
+    sort: 'status',
+    exportValue: (q, t) => t('quotes.statuses.' + quoteStatusKey(q.currentStatus)),
+  },
+  {
+    key: 'finalPrice',
+    header: 'quotes.finalPrice',
+    sort: 'finalPrice',
+    align: 'end',
+    exportValue: (q) => q.finalPrice,
+  },
+  {
+    key: 'createdAt',
+    header: 'quotes.createdAt',
+    sort: 'createdAt',
+    exportValue: (q) => formatDate(q.createdAt, 'dd/MM/yyyy', 'en'),
+  },
   // Narrow screens: after the client, number and date, the status over the price.
   { key: 'statusAndPrice', header: 'quotes.status', layout: 'compact' },
 ];

@@ -174,6 +174,13 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   parameter (ordered visible keys, default omitted). The table validates the keys against its
   wide definitions; at least one remains visible, and the compact layout is independent. This
   presentation state is not part of `PageRequest`, does not narrow the list and must not reload it.
+- **Filtered downloads** reuse the authorised list loader. Capture its request and fetch
+  sequential pages of `MAX_PAGE_SIZE` independently of the visible page. Cancel pending work on
+  a view or scope change. Reject inconsistent counts, incomplete pages and duplicate row ids.
+  This is a series of live reads. It cannot guarantee a transactionally consistent snapshot.
+  Export only the selected wide columns via `value` or the templated cell’s `exportValue`.
+  CSV uses UTF-8 with a BOM, quotes text and prefixes formula-like text with an apostrophe.
+  The lazy Excel writer keeps text and numbers distinct. Files are built in browser memory.
 - **Saved list views** use a stable `viewId` and the signed-in user id plus the resolved company
   and store from `/api/me`. Without that scope, view storage is disabled. Save only declared list
   parameters and column keys. Reparse them on restore through the same URL rules. Named views

@@ -9,7 +9,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { PagedResult } from '../../core/models/paging.model';
+import { MAX_PAGE_SIZE, PagedResult } from '../../core/models/paging.model';
 
 /** One page of a list as the screen sees it: the last page loaded, whether a load runs, whether it failed. */
 export interface PagedList<T> {
@@ -20,6 +20,8 @@ export interface PagedList<T> {
   readonly failed: Signal<boolean>;
   /** Loads the current page again, e.g. after a row was added or changed. */
   reload(): void;
+  /** Freeze the current filters and sort for an independent sequence of full-size pages. */
+  exportLoader?(): (page: number) => Observable<PagedResult<T>>;
 }
 
 /**
@@ -62,5 +64,9 @@ export function injectPagedList<R, T>(
     loading: loading.asReadonly(),
     failed: failed.asReadonly(),
     reload: () => reloads.next(),
+    exportLoader: () => {
+      const snapshot = request();
+      return (page) => load({ ...snapshot, page, size: MAX_PAGE_SIZE });
+    },
   };
 }

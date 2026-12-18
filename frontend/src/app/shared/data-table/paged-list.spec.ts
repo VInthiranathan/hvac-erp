@@ -20,6 +20,19 @@ describe('injectPagedList', () => {
     return { request, loader, list };
   }
 
+  it('captures search, filters and sort without moving the on-screen page for downloads', () => {
+    const initial = { page: 3, size: 25, city: 'Test', search: 'name', sort: 'code:desc' };
+    const request = signal(initial);
+    const load = vi.fn((r: typeof initial) => of(page(r.page)));
+    const list = TestBed.runInInjectionContext(() => injectPagedList(request, load));
+    TestBed.tick();
+    const download = list.exportLoader!();
+    request.set({ ...initial, city: 'Other' });
+    download(1).subscribe();
+    expect(load).toHaveBeenLastCalledWith({ ...initial, page: 1, size: 100 });
+    expect(list.result()?.page).toBe(3);
+  });
+
   it('loads the first page, then a page per request change', () => {
     const { request, loader, list } = setup((r) => of(page(r.page)));
     expect(list.loading()).toBe(true);
