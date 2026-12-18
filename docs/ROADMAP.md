@@ -48,7 +48,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser and saved views done; export and bulk actions open |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser, saved views and CSV / Excel export done. Bulk actions open |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
@@ -408,8 +408,8 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
 - Clients, quotes, repairs and installations are on the paging contract and `hvac-data-table`
-  (below). The column chooser, saved views and toolbar search are done. Export and bulk actions
-  are still to come. Incentive schemes, ERP exports and the remaining administration lists join
+  (below). The column chooser, saved views, toolbar search and filtered exports are done.
+  Bulk actions are still to come. Incentive schemes, ERP exports and the remaining administration lists join
   with their own work.
 
 **Target behaviour** (one shared component)
@@ -489,7 +489,11 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   that user, company, store selection and list returns on a bare visit in the same tab. Links
   with parameters and browser history take precedence. *Reset view* clears the current layout
   and filters without deleting named views.
-- [ ] CSV / Excel export, bulk actions.
+- [x] **CSV / Excel export** across all pages of a filtered shared table. Downloads keep the
+  chosen wide columns in order, even on a phone. They use the normal list permissions, include
+  translated headers and support cancellation. A page failure, changed count or duplicate row
+  stops the download. Tested in Chromium on desktop and phone with a two-page export.
+- [ ] Bulk actions.
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways

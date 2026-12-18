@@ -67,7 +67,11 @@ export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
 /** Limits the API enforces (`ReferenceListService`). */
 export const MAX_CREW = 99;
 
-const STATUS: DataTableColumn<ListEntry> = { key: 'active', header: 'admin.status' };
+const STATUS: DataTableColumn<ListEntry> = {
+  key: 'active',
+  header: 'admin.status',
+  exportValue: (e, t) => t(e.active ? 'admin.active' : 'referenceLists.retired'),
+};
 const STATUS_COMPACT: DataTableColumn<ListEntry> = {
   key: 'activeCompact',
   header: 'admin.status',
@@ -207,7 +211,13 @@ const SERVICE_ITEMS: ReferenceListConfig<ServiceItem> = {
   columns: [
     { key: 'name', header: 'referenceLists.fields.name', sort: 'name', value: (s) => s.name },
     { key: 'code', header: 'referenceLists.fields.code', sort: 'code', value: (s) => s.code },
-    { key: 'price', header: 'referenceLists.fields.price', sort: 'price', align: 'end' },
+    {
+      key: 'price',
+      header: 'referenceLists.fields.price',
+      sort: 'price',
+      align: 'end',
+      exportValue: (s) => s.price,
+    },
     STATUS,
     STATUS_COMPACT,
   ],
@@ -249,6 +259,7 @@ const EXTRA_TYPES: ReferenceListConfig<ExtraType> = {
       key: 'defaultPrice',
       header: 'referenceLists.fields.defaultPrice',
       sort: 'defaultPrice',
+      exportValue: (e) => e.defaultPrice,
       align: 'end',
     },
     STATUS,

@@ -40,7 +40,35 @@
       {{ 'table.columns' | transloco }}
     </button>
   }
+  @if (list().exportLoader) {
+    @if (exported() !== null) {
+      <span role="status">
+        {{ 'table.exportProgress' | transloco: { count: exported(), total: result()?.total } }}
+      </span>
+      <button mat-button type="button" (click)="cancelExport()">
+        {{ 'common.cancel' | transloco }}
+      </button>
+    } @else {
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="!exportRequest()"
+        [matMenuTriggerFor]="formats"
+      >
+        <mat-icon>download</mat-icon>
+        {{ 'table.export' | transloco }}
+      </button>
+      <mat-menu #formats="matMenu">
+        <button mat-menu-item type="button" (click)="download('csv')">CSV</button>
+        <button mat-menu-item type="button" (click)="download('xlsx')">Excel (.xlsx)</button>
+      </mat-menu>
+    }
+  }
 </div>
+
+@if (exportFailed()) {
+  <p role="alert">{{ 'table.exportFailed' | transloco }}</p>
+}
 
 @if (query().views; as views) {
   @if (views.active() && viewsOpen()) {

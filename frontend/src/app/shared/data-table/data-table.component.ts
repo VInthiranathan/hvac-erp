@@ -5,6 +5,7 @@ import {
   contentChild,
   contentChildren,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -18,13 +19,16 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { TranslocoModule } from '@jsverse/transloco';
-import { debounceTime, map } from 'rxjs';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
+import { debounceTime, map, ReplaySubject } from 'rxjs';
+import { safeFileName, saveFile } from '../../core/utils/save-file';
+import { exportFile, ExportFormat, exportRows } from './table-export';
 import { injectCompactLayout } from '../../core/layout/compact-layout';
 import {
   DataTableCellContext,
@@ -59,6 +63,7 @@ export const SEARCH_DEBOUNCE_MS = 300;
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatPaginatorModule,
     MatProgressBarModule,
     MatProgressSpinnerModule,
@@ -157,7 +162,36 @@ export class DataTableComponent<T> {
   /** The search term last sent to the query, so its own echo from the URL does not overwrite typing. */
   private sentSearch = '';
 
+  private readonly i18n = inject(TranslocoService);
+  private exportCancel?: ReplaySubject<void>;
+  protected readonly exported = signal<number | null>(null);
+  protected readonly exportFailed = signal(false);
+  protected readonly exportRequest = computed(() => {
+    const query = this.query();
+    const list = this.list();
+    const total = this.result()?.total;
+    const state = query.state();
+    if (
+      !total ||
+      !list.exportLoader ||
+      list.loading() ||
+      list.failed() ||
+      query.views?.active() === false ||
+      this.searchText().trim() !== state.search
+    )
+      return null;
+    const columns = this.pickerColumns().slice(0, this.visibleColumnKeys().length);
+    return { total, columns, load: list.exportLoader() };
+  });
+
   constructor() {
+    // A changed query, column layout, scope or a destroyed table invalidates the download.
+    effect((onCleanup) => {
+      this.exportRequest();
+      this.exportFailed.set(false);
+      onCleanup(() => this.cancelExport());
+    });
+
     effect(() => {
       const search = this.query().state().search;
       if (search !== this.sentSearch) {
@@ -241,6 +275,43 @@ export class DataTableComponent<T> {
 
   protected onPage(event: PageEvent): void {
     this.query().setPage(event.pageIndex + 1, event.pageSize);
+  }
+
+  protected cancelExport(): void {
+    this.exportCancel?.next();
+    this.exportCancel = undefined;
+    this.exported.set(null);
+  }
+
+  protected async download(format: ExportFormat): Promise<void> {
+    const request = this.exportRequest();
+    if (!request || this.exportCancel) return;
+    const cancel = new ReplaySubject<void>(1);
+    this.exportCancel = cancel;
+    this.exportFailed.set(false);
+    this.exported.set(0);
+    const language = this.i18n.getActiveLang();
+    const translate = (key: string) => this.i18n.translate<string>(key, {}, language);
+    try {
+      const rows = await exportRows({
+        ...request,
+        identify: this.trackBy(),
+        translate,
+        cancel,
+        progress: (count) => {
+          if (this.exportCancel === cancel) this.exported.set(count);
+        },
+      });
+      if (this.exportCancel !== cancel) return;
+      const blob = await exportFile(rows, format);
+      if (this.exportCancel === cancel && request === this.exportRequest()) {
+        saveFile(blob, safeFileName(translate(this.label())) + '.' + format);
+      }
+    } catch {
+      if (this.exportCancel === cancel) this.exportFailed.set(true);
+    } finally {
+      if (this.exportCancel === cancel) this.cancelExport();
+    }
   }
 
   protected saveView(): void {

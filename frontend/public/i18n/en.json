@@ -16,6 +16,9 @@
     "loading": "Loading"
   },
   "table": {
+    "export": "Export",
+    "exportProgress": "Exporting {{ count }} of {{ total }} rows",
+    "exportFailed": "Could not export all rows. Refresh the list and try again.",
     "views": "Saved views",
     "viewsHint": "Save the current search, filters, page and columns in this browser.",
     "viewName": "View name",
