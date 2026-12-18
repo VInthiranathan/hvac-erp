@@ -111,6 +111,8 @@ export class DataTableComponent<T> {
   protected readonly result = computed(() => this.list().result());
   protected readonly rows = computed(() => this.result()?.items ?? []);
   protected readonly showSummary = computed(() => this.compact() && !!this.summary());
+  protected readonly viewsOpen = signal(false);
+  protected readonly viewName = new FormControl('', { nonNullable: true });
   protected readonly columnPickerOpen = signal(false);
   protected readonly wideColumns = computed(() =>
     this.columns().filter((column) => (column.layout ?? 'wide') === 'wide'),
@@ -176,7 +178,9 @@ export class DataTableComponent<T> {
       )
       // `search` skips a term already sent; no distinctUntilChanged, which would also skip a term
       // typed again after the URL (back button, clear) changed it in between.
-      .subscribe((term) => this.search(term));
+      .subscribe((term) => {
+        if (term === this.searchControl.value.trim()) this.search(term);
+      });
 
     // A page past the end (rows deleted, an old link): go to the last page there is.
     effect(() => {
@@ -237,6 +241,18 @@ export class DataTableComponent<T> {
 
   protected onPage(event: PageEvent): void {
     this.query().setPage(event.pageIndex + 1, event.pageSize);
+  }
+
+  protected saveView(): void {
+    if (this.query().views?.save(this.viewName.value)) this.viewName.reset();
+  }
+
+  protected applyView(name?: string): void {
+    // Cancel an uncommitted debounced search even if the new view has the same search term.
+    this.searchControl.setValue(this.query().state().search, { emitEvent: false });
+    this.searchText.set(this.searchControl.value);
+    this.query().views?.apply(name);
+    this.viewsOpen.set(false);
   }
 
   protected clearSearch(): void {

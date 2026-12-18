@@ -48,7 +48,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search and column chooser done; saved views, export and bulk actions open |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser and saved views done; export and bulk actions open |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
@@ -408,7 +408,7 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
 - Clients, quotes, repairs and installations are on the paging contract and `hvac-data-table`
-  (below). The column chooser and toolbar search are done; saved views, export and bulk actions
+  (below). The column chooser, saved views and toolbar search are done. Export and bulk actions
   are still to come. Incentive schemes, ERP exports and the remaining administration lists join
   with their own work.
 
@@ -460,7 +460,7 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   past the end (rows deleted, an old link) moves to the last page. `/clients` is on it with the
   source and city filters (`/clients?sort=code:desc&sourceId=3`). Vitest covers the query, the
   loader, the component and the screen; checked in Chromium against a mocked API, wide and phone.
-  Not yet: sticky header, remembering the last view per user (with saved views).
+  Sticky header still open. Saved views are covered below.
 - [x] Quotes, repairs, installations on the new contract and component; indexes.
   `GET /api/quotes` (sort `createdAt` — the default, newest first — `number`, `client`,
   `department`, `status` in the lookup's order, `finalPrice`; filters `clientId`, `status`,
@@ -484,7 +484,12 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   wide column remains. The compact summary and trailing cells are independent. Changing columns
   neither resets the page nor sends another API request; a hidden sort field keeps its order.
   English / Italian labels; tests in `data-table.component.spec.ts` and `list-query.spec.ts`.
-- [ ] Saved views (including remembering the last view per user), CSV / Excel export, bulk actions.
+- [x] **Saved views** on every shared table. A member can name, apply and delete views in this
+  browser, including the search, filters, page, size, sort and column layout. The last view for
+  that user, company, store selection and list returns on a bare visit in the same tab. Links
+  with parameters and browser history take precedence. *Reset view* clears the current layout
+  and filters without deleting named views.
+- [ ] CSV / Excel export, bulk actions.
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways

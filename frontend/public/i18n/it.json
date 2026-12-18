@@ -16,6 +16,14 @@
     "loading": "Caricamento"
   },
   "table": {
+    "views": "Viste salvate",
+    "viewsHint": "Salva ricerca, filtri, pagina e colonne correnti in questo browser.",
+    "viewName": "Nome vista",
+    "saveView": "Salva vista",
+    "deleteView": "Rimuovi vista {{name}}",
+    "resetView": "Reimposta vista",
+    "duplicateView": "Scegli un nome diverso.",
+    "viewsUnavailable": "Impossibile accedere alle viste salvate. Controlla lo spazio di archiviazione del browser.",
     "empty": "Ancora nessun elemento.",
     "noMatch": "Nessun risultato per la ricerca o i filtri.",
     "error": "Impossibile caricare l'elenco.",

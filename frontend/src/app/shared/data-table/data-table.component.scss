@@ -88,3 +88,21 @@ tr.mat-mdc-row:focus-visible {
   margin-top: 8px;
   background: transparent;
 }
+
+.data-table__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  mat-form-field {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+}
+.data-table__view {
+  height: auto;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}

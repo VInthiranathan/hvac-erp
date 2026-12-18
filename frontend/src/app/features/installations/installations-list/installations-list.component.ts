@@ -78,6 +78,7 @@ export class InstallationsListComponent {
   protected readonly summary = SUMMARY;
   protected readonly crewLabel = crewLabel;
   protected readonly query = injectListQuery({
+    viewId: 'installations',
     sort: 'date:desc',
     sortable: sortFields(COLUMNS, SUMMARY),
     filters: { from: 'date', to: 'date', hasReportPdf: 'bool' },

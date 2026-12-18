@@ -174,6 +174,12 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   parameter (ordered visible keys, default omitted). The table validates the keys against its
   wide definitions; at least one remains visible, and the compact layout is independent. This
   presentation state is not part of `PageRequest`, does not narrow the list and must not reload it.
+- **Saved list views** use a stable `viewId` and the signed-in user id plus the resolved company
+  and store from `/api/me`. Without that scope, view storage is disabled. Save only declared list
+  parameters and column keys. Reparse them on restore through the same URL rules. Named views
+  use local storage, the last view uses session storage. They can include search text. Browser
+  storage is a convenience on the device and provides no access control. Data always comes from
+  the normal authorised list endpoint.
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a
