@@ -16,6 +16,14 @@
     "loading": "Loading"
   },
   "table": {
+    "views": "Saved views",
+    "viewsHint": "Save the current search, filters, page and columns in this browser.",
+    "viewName": "View name",
+    "saveView": "Save view",
+    "deleteView": "Remove view {{name}}",
+    "resetView": "Reset view",
+    "duplicateView": "Choose a different name.",
+    "viewsUnavailable": "Could not access saved views. Check browser storage.",
     "empty": "Nothing here yet.",
     "noMatch": "Nothing matches the search or filters.",
     "error": "Could not load the list.",

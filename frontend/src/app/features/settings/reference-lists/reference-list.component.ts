@@ -55,6 +55,7 @@ export class ReferenceListComponent {
     REFERENCE_LISTS[inject(ActivatedRoute).snapshot.data['list'] as ReferenceListKind];
   protected readonly texts = `referenceLists.${this.config.kind}`;
   protected readonly query = injectListQuery({
+    viewId: this.config.kind,
     sort: this.config.sort,
     sortable: sortFields(this.config.columns, this.config.summary),
     filters: { active: 'bool' },

@@ -32,6 +32,7 @@ import { ThemeService } from '../services/theme.service';
 import { visibleNavItems } from './nav-items';
 import { GlobalSearchDialogComponent } from './global-search/global-search-dialog.component';
 import { isSearchShortcut } from './global-search/search-shortcut';
+import { LIST_VIEW_SCOPE, listViewScope } from '../../shared/data-table/list-views';
 
 /** At or below this width the rail turns into a full-screen overlay drawer. */
 const MOBILE_QUERY = '(max-width: 959.98px)';
@@ -41,6 +42,7 @@ const RAIL_COLLAPSED_KEY = 'hvac-nav-collapsed';
 
 @Component({
   selector: 'hvac-shell',
+  providers: [{ provide: LIST_VIEW_SCOPE, useFactory: listViewScope }],
   imports: [
     RouterLink,
     RouterLinkActive,

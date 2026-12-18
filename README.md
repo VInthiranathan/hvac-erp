@@ -72,6 +72,13 @@ The installation calendar needs every appointment of the weeks it shows rather t
 
 **Columns** — on the full table, open *Columns* to show or hide columns and move the visible ones earlier or later; at least one remains visible. *Reset columns* restores the original order and all columns. The URL also keeps a customised layout (`/clients?columns=fullName,code,city`), so the same bookmark restores it. Column changes leave the page, search, filters and server sort alone (even if the sorted column is hidden). The compact phone layout is unchanged.
 
+**Saved views** — open *Saved views* on a shared table, enter a name and choose *Save view*. Select
+a name to restore the page, page size, search, filters, sort and column layout together. Remove a
+name with its delete button. *Reset view* returns to the list defaults and keeps named views.
+Named views, including search text, stay in this browser profile until removed. Avoid saving
+sensitive searches on a shared device. The last view is remembered automatically in this tab
+for each user, company, store selection and list. A link with query parameters takes precedence.
+
 **Lists on phones** — below 720 px wide, the clients, quotes, repairs, installations, stores and members lists swap their columns for two: a summary (the name in bold, then code, number, date or role in small type) and a trailing cell (status and amount, or the client's number as a tap-to-call link). The table then fits the screen instead of scrolling sideways; wider screens keep the full columns (`core/layout/compact-layout.ts`).
 
 **Accessibility** — the screens meet WCAG 2.1 AA as axe-core checks it (`frontend/scripts/a11y-audit.mjs`: the dashboard, the four lists, the quote, repair and installation forms, the calendar's week and month views, the search and client dialogs, the settings screens, the security page and the sign-in pages, in light and dark and on a phone; no violations). The shell has a *Skip to content* link as the first Tab stop, one banner (the toolbar), one labelled navigation and one `main`; the menu is a labelled dialog on phones. Every icon-only control is named (a tooltip is not a name), every spinner says *Loading*, the floor-plan colours are named and announce which is selected, and form pages step headings one level at a time. Contrast comes from the Material 3 roles; the calendar's days of other months are muted by colour, not by fading the cell. `npm run check:a11y` holds the template part in CI; run the audit after a layout change.

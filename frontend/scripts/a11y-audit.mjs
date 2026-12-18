@@ -5,8 +5,8 @@
 //
 // Usage (from frontend/, with `npm start` running):
 //   node scripts/a11y-audit.mjs [--dark] [--phone] [--base http://localhost:4200] [route…]
-// A route may end in `#search`, `#menu`, `#month`, `#new` or `#columns` to open the search
-// dialog, the phone menu, the calendar's month view, the list's "new" dialog or the wide table's
+// A route may end in `#search`, `#menu`, `#month`, `#new`, `#views` or `#columns` to open the search
+// dialog, the phone menu, the calendar's month view, the list's "new" dialog, saved views or the wide table's
 // column chooser before the audit.
 // Needs Playwright with Chromium (`npx playwright install chromium` once).
 
@@ -26,7 +26,7 @@ const baseIndex = args.indexOf('--base');
 const base = baseIndex >= 0 ? args[baseIndex + 1] : 'http://localhost:4200';
 const routes = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--base');
 const ROUTES = [
-  '/', '/#search', '/clients', '/clients#new', ...(flag('phone') ? [] : ['/clients#columns']),
+  '/', '/#search', '/clients', '/clients#new', '/clients#views', ...(flag('phone') ? [] : ['/clients#columns']),
   '/quotes', '/quotes/new', '/repairs', '/repairs/new',
   '/installations', '/installations#month', '/installations/new', '/settings', '/settings/company',
   '/settings/company/members', '/settings/company/pdf-templates', '/settings/company/erp-exports',
@@ -79,6 +79,7 @@ for (const spec of routes.length ? routes : ROUTES) {
   if (action === 'menu') await page.click('.shell__menu-btn');
   if (action === 'month') await page.getByText('Month', { exact: true }).first().click();
   if (action === 'new') await page.locator('.hvac-page__header button').first().click();
+  if (action === 'views') await page.getByRole('button', { name: 'Saved views', exact: true }).click();
   if (action === 'columns') await page.getByRole('button', { name: 'Columns', exact: true }).click();
   if (action) await page.waitForTimeout(800);
 

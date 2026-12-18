@@ -69,6 +69,7 @@ export class RepairsListComponent {
   protected readonly statuses = REPAIR_STATUSES;
   protected readonly types = TYPES;
   protected readonly query = injectListQuery({
+    viewId: 'repairs',
     sort: 'insertedAt:desc',
     sortable: sortFields(COLUMNS, SUMMARY),
     filters: { status: REPAIR_STATUSES, type: TYPES, urgent: 'bool' },

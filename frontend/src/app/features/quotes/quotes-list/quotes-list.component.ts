@@ -100,6 +100,7 @@ export class QuotesListComponent {
   protected readonly statusKey = quoteStatusKey;
   protected readonly quoteLabel = quoteLabel;
   protected readonly query = injectListQuery({
+    viewId: 'quotes',
     sort: 'createdAt:desc',
     sortable: sortFields(COLUMNS, SUMMARY),
     filters: { status: QUOTE_STATUSES, department: DEPARTMENTS },

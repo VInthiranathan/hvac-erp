@@ -62,6 +62,7 @@ export class ClientsListComponent {
   protected readonly columns = COLUMNS;
   protected readonly summary = SUMMARY;
   protected readonly query = injectListQuery({
+    viewId: 'clients',
     sort: 'fullName',
     sortable: sortFields(COLUMNS, SUMMARY),
     filters: { sourceId: 'int', city: 'text' },

@@ -11,6 +11,8 @@ same pull request as the change.
 ## Unreleased
 
 ### Added
+- **Saved table views** with named browser presets, automatic last-view restore within a tab and
+  a reset action. Scoped per user, company, store selection and list. No migration or new setting.
 - **Table column chooser**: show, hide and reorder wide columns, reset the layout, and bookmark it
   in the list URL. Paging, filters, sorting and the phone summary are unchanged. No migration or
   new setting.

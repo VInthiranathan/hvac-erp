@@ -18,18 +18,72 @@
     </mat-form-field>
   }
   <ng-content select="[hvacTableFilters]" />
+  @if (query().views?.active()) {
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-expanded]="viewsOpen()"
+      (click)="viewsOpen.set(!viewsOpen()); columnPickerOpen.set(false)"
+    >
+      <mat-icon>bookmark_border</mat-icon>
+      {{ 'table.views' | transloco }}
+    </button>
+  }
   @if (!showSummary() && wideColumns().length > 1) {
     <button
       mat-stroked-button
       type="button"
       [attr.aria-expanded]="columnPickerOpen()"
-      (click)="columnPickerOpen.set(!columnPickerOpen())"
+      (click)="columnPickerOpen.set(!columnPickerOpen()); viewsOpen.set(false)"
     >
       <mat-icon>view_column</mat-icon>
       {{ 'table.columns' | transloco }}
     </button>
   }
 </div>
+
+@if (query().views; as views) {
+  @if (views.active() && viewsOpen()) {
+    <fieldset class="data-table__columns">
+      <legend>{{ 'table.views' | transloco }}</legend>
+      <p>{{ 'table.viewsHint' | transloco }}</p>
+      <form class="data-table__save" (submit)="$event.preventDefault(); saveView()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'table.viewName' | transloco }}</mat-label>
+          <input matInput [formControl]="viewName" maxlength="60" autocomplete="off" required />
+        </mat-form-field>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="!viewName.value.trim() || searchText().trim() !== query().state().search"
+        >
+          {{ 'table.saveView' | transloco }}
+        </button>
+      </form>
+      @if (views.error(); as error) {
+        <p role="alert">{{ error | transloco }}</p>
+      }
+      @for (name of views.names(); track name) {
+        <div class="data-table__column">
+          <button mat-button class="data-table__view" type="button" (click)="applyView(name)">
+            {{ name }}
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'table.deleteView' | transloco: { name: name }"
+            (click)="views.remove(name)"
+          >
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </div>
+      }
+      <button mat-button type="button" (click)="applyView()">
+        {{ 'table.resetView' | transloco }}
+      </button>
+    </fieldset>
+  }
+}
 
 @if (!showSummary() && wideColumns().length > 1 && columnPickerOpen()) {
   <fieldset class="data-table__columns">

@@ -80,6 +80,7 @@ export class AuditLogComponent {
   protected readonly entities = AUDITED_ENTITIES;
   protected readonly actions = AUDIT_ACTIONS;
   protected readonly query = injectListQuery({
+    viewId: 'audit-log',
     sort: 'at:desc',
     sortable: sortFields(COLUMNS, SUMMARY),
     filters: { entity: AUDITED_ENTITIES, action: AUDIT_ACTIONS, entityKey: 'text' },

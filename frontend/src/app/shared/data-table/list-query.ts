@@ -1,6 +1,8 @@
-import { computed, inject, Signal } from '@angular/core';
+import { computed, effect, inject, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, Params, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { LIST_VIEW_SCOPE, ListViews, ViewParams } from './list-views';
 import { MAX_PAGE_SIZE, PageQuery } from '../../core/models/paging.model';
 
 /** A list's sort: an API sort field and a direction. */
@@ -35,6 +37,8 @@ export type FilterInput<F extends FilterKinds, K extends keyof F> =
 
 /** What a list screen declares about its URL state. */
 export interface ListQueryConfig<F extends FilterKinds> {
+  /** Stable identifier for saved views, unique across the application. */
+  viewId?: string;
   /** The order when the URL names none: `field`, `field:asc` or `field:desc`. */
   sort: string;
   /** The API sort fields this list allows; a URL naming another falls back to {@link sort}. */
@@ -63,6 +67,7 @@ export interface ListNavigation {
 /** The part of a list query the shared data table drives: paging, sort and search. */
 export interface ListQueryControls {
   readonly state: Signal<ListState>;
+  readonly views?: ListViews;
   /** Optional ordered list of visible wide column ids, independent of the API request. */
   readonly columnKeys: Signal<readonly string[] | null>;
   /** Whether a search term or a filter narrows the list. */
@@ -257,7 +262,43 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
   const router = inject(Router);
   const route = inject(ActivatedRoute);
   const { pageSizes } = defaults(config);
-  const params = toSignal(route.queryParamMap, { initialValue: route.snapshot.queryParamMap });
+  const scope = inject(LIST_VIEW_SCOPE, { optional: true });
+  // Reparse even locally saved values. Only declared query keys can reach the URL or API.
+  const validated = (saved: ViewParams): Params => ({
+    ...listQueryParams(parseListState(convertToParamMap(saved), config), config),
+    columns: saved['columns'] || null,
+  });
+  const capture = (): ViewParams => {
+    const query = { ...listQueryParams(state(), config), columns: columnKeys()?.join(',') };
+    return Object.fromEntries(
+      Object.entries(query)
+        .filter(([, value]) => value != null)
+        .map(([key, value]) => [key, String(value)]),
+    );
+  };
+  const apply = (saved: ViewParams, replaceUrl = false) => {
+    void router.navigate([], {
+      relativeTo: route,
+      queryParamsHandling: 'merge',
+      queryParams: validated(saved),
+      replaceUrl,
+    });
+  };
+  const views =
+    config.viewId && scope?.() ? new ListViews(scope, config.viewId, capture, apply) : undefined;
+  const initial = route.snapshot.queryParamMap;
+  const last =
+    views && !initial.keys.length && router.currentNavigation()?.trigger !== 'popstate'
+      ? views.last()
+      : null;
+  // Seed the first request with the restored view, avoiding a fetch of the unfiltered first page.
+  const restored = last ? convertToParamMap(last) : null;
+  const params = toSignal(
+    route.queryParamMap.pipe(
+      map((value, i) => (i === 0 && restored && !value.keys.length ? restored : value)),
+    ),
+    { initialValue: restored ?? initial },
+  );
 
   const state = computed(() => parseListState(params(), config), { equal: sameJson });
   const request = computed(() => toPageRequest(state()), { equal: sameJson });
@@ -265,6 +306,16 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
   const columnKeys = computed(() => params().get('columns')?.split(',') ?? null, {
     equal: sameJson,
   });
+
+  if (views) {
+    effect(() => views.remember());
+    if (last && Object.keys(capture()).length) {
+      // Let the activating navigation finish before replacing its bare URL.
+      queueMicrotask(() => {
+        if (params() === restored && views.active()) apply(last, true);
+      });
+    }
+  }
 
   const navigate = (next: ListState<F>, options: ListNavigation = {}) => {
     void router.navigate([], {
@@ -298,6 +349,7 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
     state,
     request,
     narrowed,
+    views,
     pageSizes,
     columnKeys,
     setColumnKeys(keys) {
