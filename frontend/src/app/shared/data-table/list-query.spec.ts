@@ -217,6 +217,30 @@ describe('injectListQuery', () => {
     expect(query.request()).toBe(before);
   });
 
+  it('reads and writes column order separately from paging, sort, search and filters', () => {
+    const { route, query } = setup({ page: '2', columns: 'code,fullName', sourceId: '4' });
+    const request = query.request();
+    expect(query.columnKeys()).toEqual(['code', 'fullName']);
+    expect(request).not.toHaveProperty('columns');
+
+    query.setColumnKeys(['fullName']);
+    expect(lastNavigation()[1]).toMatchObject({
+      relativeTo: route,
+      queryParams: { columns: 'fullName' },
+      queryParamsHandling: 'merge',
+    });
+
+    params.next(convertToParamMap({ page: '2', sourceId: '4', columns: 'fullName' }));
+    expect(query.columnKeys()).toEqual(['fullName']);
+    expect(query.request()).toBe(request);
+    query.setColumnKeys(null);
+    expect(lastNavigation()[1]['queryParams']).toEqual({ columns: null });
+
+    params.next(convertToParamMap({ page: '2', sourceId: '4' }));
+    expect(query.columnKeys()).toBeNull();
+    expect(query.request()).toBe(request);
+  });
+
   it('pages in a new history entry, merged into the route’s query parameters', () => {
     const { route, query } = setup({ search: 'pg' });
 

@@ -11,6 +11,9 @@ same pull request as the change.
 ## Unreleased
 
 ### Added
+- **Table column chooser**: show, hide and reorder wide columns, reset the layout, and bookmark it
+  in the list URL. Paging, filters, sorting and the phone summary are unchanged. No migration or
+  new setting.
 - `CONTRIBUTING.md`, `SECURITY.md` (private vulnerability reporting, scope, how data is protected) and
   this changelog.
 - CI checks every relative link and `#anchor` in the repository's Markdown files

@@ -26,6 +26,32 @@
   max-width: 400px;
 }
 
+.data-table__columns {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  margin: 0 0 16px;
+  padding: 8px 16px 12px;
+  max-width: 420px;
+  min-width: 0;
+
+  p {
+    margin: 0 0 4px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.data-table__column {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.data-table__column-actions {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .data-table__frame {
   position: relative;
 }
