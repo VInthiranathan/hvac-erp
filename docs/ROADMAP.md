@@ -48,7 +48,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations done; column chooser, export, global search open |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search and column chooser done; saved views, export and bulk actions open |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
@@ -408,8 +408,9 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
 - Clients, quotes, repairs and installations are on the paging contract and `hvac-data-table`
-  (below). The column chooser, saved views, export, bulk actions and global search are still to
-  come; incentive schemes, ERP exports and the administration lists join with their own work.
+  (below). The column chooser and toolbar search are done; saved views, export and bulk actions
+  are still to come. Incentive schemes, ERP exports and the remaining administration lists join
+  with their own work.
 
 **Target behaviour** (one shared component)
 - **Server-side paging, sorting and filtering**: page size 25 / 50 / 100 with a total count, sort on
@@ -476,7 +477,14 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   installations by day range and work order; `injectListQuery` gained date, true/false and
   value-set filters and `setFilters`, and the table a summary template (`hvacSummaryCell`).
   Application, API contract, Postgres and Vitest tests; checked in Chromium, wide and phone.
-- [ ] Column chooser, saved views, CSV / Excel export, bulk actions.
+- [x] **Column chooser**: the shared table's *Columns* panel shows / hides and reorders its wide
+  columns with keyboard-accessible controls and *Reset columns*. The ordered visible column keys
+  live in the URL (`?columns=fullName,code,city`): bookmarks, reload and browser history keep the
+  layout. An old or edited URL cannot add unknown, repeated or compact-only keys; at least one
+  wide column remains. The compact summary and trailing cells are independent. Changing columns
+  neither resets the page nor sends another API request; a hidden sort field keeps its order.
+  English / Italian labels; tests in `data-table.component.spec.ts` and `list-query.spec.ts`.
+- [ ] Saved views (including remembering the last view per user), CSV / Excel export, bulk actions.
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways

@@ -63,12 +63,16 @@ export interface ListNavigation {
 /** The part of a list query the shared data table drives: paging, sort and search. */
 export interface ListQueryControls {
   readonly state: Signal<ListState>;
+  /** Optional ordered list of visible wide column ids, independent of the API request. */
+  readonly columnKeys: Signal<readonly string[] | null>;
   /** Whether a search term or a filter narrows the list. */
   readonly narrowed: Signal<boolean>;
   readonly pageSizes: readonly number[];
   setPage(page: number, size?: number, options?: ListNavigation): void;
   setSort(sort: ListSort): void;
   setSearch(search: string): void;
+  /** Change only the columns in the URL (null restores the default layout). */
+  setColumnKeys(keys: readonly string[] | null): void;
 }
 
 /** New values for some of a list's filters; empty clears one. */
@@ -258,6 +262,9 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
   const state = computed(() => parseListState(params(), config), { equal: sameJson });
   const request = computed(() => toPageRequest(state()), { equal: sameJson });
   const narrowed = computed(() => state().search !== '' || Object.keys(state().filters).length > 0);
+  const columnKeys = computed(() => params().get('columns')?.split(',') ?? null, {
+    equal: sameJson,
+  });
 
   const navigate = (next: ListState<F>, options: ListNavigation = {}) => {
     void router.navigate([], {
@@ -292,6 +299,16 @@ export function injectListQuery<F extends FilterKinds = Record<never, FilterKind
     request,
     narrowed,
     pageSizes,
+    columnKeys,
+    setColumnKeys(keys) {
+      if (!sameJson(keys, columnKeys())) {
+        void router.navigate([], {
+          relativeTo: route,
+          queryParams: { columns: keys?.join(',') ?? null },
+          queryParamsHandling: 'merge',
+        });
+      }
+    },
     setPage(page, size, options) {
       navigate({ ...state(), page: Math.max(1, page), size: size ?? state().size }, options);
     },

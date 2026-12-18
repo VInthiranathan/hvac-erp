@@ -40,8 +40,11 @@ function makeQuery() {
     search: '',
     filters: {},
   });
+  const columnKeys = signal<readonly string[] | null>(null);
   return {
     state,
+    columnKeys,
+    setColumnKeys: vi.fn((keys: readonly string[] | null) => columnKeys.set(keys)),
     narrowed: signal(false),
     pageSizes: [25, 50, 100],
     setPage: vi.fn(),
@@ -113,7 +116,15 @@ describe('DataTableComponent', () => {
         HostComponent,
         TranslocoTestingModule.forRoot({
           langs: {
-            en: { table: { range: '{{from}}–{{to}} of {{total}}', nextPage: 'Next page' } },
+            en: {
+              table: {
+                range: '{{from}}–{{to}} of {{total}}',
+                nextPage: 'Next page',
+                moveEarlier: 'Move {{column}} earlier',
+                moveLater: 'Move {{column}} later',
+                resetColumns: 'Reset columns',
+              },
+            },
           },
           translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
           preloadLangs: true,
@@ -162,6 +173,79 @@ describe('DataTableComponent', () => {
     expect(text('tr.mat-mdc-row:first-child td')).toEqual(['Client 1', 'Milano', '10']);
     expect(el().querySelector('td.data-table__end')?.textContent?.trim()).toBe('10');
     expect(el().querySelector('table')?.getAttribute('aria-label')).toBe('test.label');
+  });
+
+  it('treats the URL’s visible column keys as an ordered whitelist, falling back when none remain', () => {
+    setup();
+    show(rows(1));
+    host.query.columnKeys.set(['amount', 'missing', 'phone', 'amount', 'name']);
+    fixture.detectChanges();
+
+    expect(text('th')).toEqual(['test.amount', 'test.name']);
+    expect(text('tr.mat-mdc-row td')).toEqual(['10', 'Client 1']);
+
+    host.query.columnKeys.set(['unknown', 'phone']);
+    fixture.detectChanges();
+    expect(text('th')).toEqual(['test.name', 'test.city', 'test.amount']);
+  });
+
+  it('lets the user hide, show, reorder and reset wide columns without changing the list query', () => {
+    setup();
+    show(rows(1));
+    const toggle = el().querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    const check = (index: number) => {
+      el()
+        .querySelectorAll<HTMLInputElement>('.data-table__columns input[type="checkbox"]')
+        [index].click();
+      fixture.detectChanges();
+    };
+    check(1); // hide the city
+    expect(text('th')).toEqual(['test.name', 'test.amount']);
+    expect(host.query.setColumnKeys).toHaveBeenLastCalledWith(['name', 'amount']);
+
+    el().querySelector<HTMLButtonElement>('button[aria-label="Move test.amount earlier"]')!.click();
+    fixture.detectChanges();
+    expect(text('th')).toEqual(['test.amount', 'test.name']);
+
+    check(2); // show the hidden city again, at the end
+    expect(text('th')).toEqual(['test.amount', 'test.name', 'test.city']);
+    [...el().querySelectorAll<HTMLButtonElement>('.data-table__columns button')]
+      .find((button) => button.textContent?.trim() === 'Reset columns')!
+      .click();
+    fixture.detectChanges();
+    expect(host.query.setColumnKeys).toHaveBeenLastCalledWith(null);
+    expect(text('th')).toEqual(['test.name', 'test.city', 'test.amount']);
+    expect(host.query.setPage).not.toHaveBeenCalled();
+    expect(host.query.setSort).not.toHaveBeenCalled();
+    expect(host.query.setSearch).not.toHaveBeenCalled();
+  });
+
+  it('cannot hide the last column and leaves the compact summary and trailing column alone', () => {
+    setup();
+    show(rows(1));
+    host.query.columnKeys.set(['amount']);
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    fixture.detectChanges();
+
+    const checked = el().querySelector<HTMLInputElement>('.data-table__columns input:checked')!;
+    expect(checked.disabled).toBe(true);
+    checked.click();
+    expect(host.query.setColumnKeys).not.toHaveBeenCalled();
+
+    breakpoint.next({ matches: true, breakpoints: {} });
+    fixture.detectChanges();
+    expect(text('th')).toEqual(['test.summary', 'test.phone']);
+    expect(el().querySelector('.data-table__columns')).toBeNull();
+    expect(el().querySelector('button[aria-expanded]')).toBeNull();
+
+    breakpoint.next({ matches: false, breakpoints: {} });
+    fixture.detectChanges();
+    expect(text('th')).toEqual(['test.amount']);
   });
 
   it('swaps to the summary cell and the compact columns on narrow screens', () => {

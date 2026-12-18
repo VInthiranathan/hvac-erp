@@ -170,7 +170,10 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   needs icons or translated labels). Filters are form fields projected as `hvacTableFilters` that
   call `setFilter` / `setFilters`; each declares its kind (`int`, `text`, `date`, `bool`, or the
   values it may take) so a hand-edited URL cannot send anything else. Never page, sort or filter in
-  the browser.
+  the browser. The *Columns* chooser keeps its wide layout in the separate `columns` query
+  parameter (ordered visible keys, default omitted). The table validates the keys against its
+  wide definitions; at least one remains visible, and the compact layout is independent. This
+  presentation state is not part of `PageRequest`, does not narrow the list and must not reload it.
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a

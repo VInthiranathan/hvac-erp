@@ -18,7 +18,66 @@
     </mat-form-field>
   }
   <ng-content select="[hvacTableFilters]" />
+  @if (!showSummary() && wideColumns().length > 1) {
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-expanded]="columnPickerOpen()"
+      (click)="columnPickerOpen.set(!columnPickerOpen())"
+    >
+      <mat-icon>view_column</mat-icon>
+      {{ 'table.columns' | transloco }}
+    </button>
+  }
 </div>
+
+@if (!showSummary() && wideColumns().length > 1 && columnPickerOpen()) {
+  <fieldset class="data-table__columns">
+    <legend>{{ 'table.columns' | transloco }}</legend>
+    <p>{{ 'table.columnsHint' | transloco }}</p>
+    @for (column of pickerColumns(); track column.key) {
+      @let index = visibleColumnKeys().indexOf(column.key);
+      <div class="data-table__column">
+        <mat-checkbox
+          [checked]="index >= 0"
+          [disabled]="index >= 0 && visibleColumnKeys().length === 1"
+          (change)="toggleColumn(column.key, $event.checked)"
+        >
+          {{ column.header | transloco }}
+        </mat-checkbox>
+        @if (index >= 0) {
+          <div class="data-table__column-actions">
+            <button
+              mat-icon-button
+              type="button"
+              [disabled]="index === 0"
+              [attr.aria-label]="
+                'table.moveEarlier' | transloco: { column: (column.header | transloco) }
+              "
+              (click)="moveColumn(column.key, -1)"
+            >
+              <mat-icon>arrow_upward</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              [disabled]="index === visibleColumnKeys().length - 1"
+              [attr.aria-label]="
+                'table.moveLater' | transloco: { column: (column.header | transloco) }
+              "
+              (click)="moveColumn(column.key, 1)"
+            >
+              <mat-icon>arrow_downward</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+    }
+    <button mat-button type="button" (click)="resetColumns()">
+      {{ 'table.resetColumns' | transloco }}
+    </button>
+  </fieldset>
+}
 
 <div class="data-table__frame" [attr.aria-busy]="list().loading()">
   @if (list().loading() && result()) {

@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -54,6 +55,7 @@ export const SEARCH_DEBOUNCE_MS = 300;
     NgTemplateOutlet,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -109,12 +111,36 @@ export class DataTableComponent<T> {
   protected readonly result = computed(() => this.list().result());
   protected readonly rows = computed(() => this.result()?.items ?? []);
   protected readonly showSummary = computed(() => this.compact() && !!this.summary());
+  protected readonly columnPickerOpen = signal(false);
+  protected readonly wideColumns = computed(() =>
+    this.columns().filter((column) => (column.layout ?? 'wide') === 'wide'),
+  );
+  private readonly defaultColumnKeys = computed(() =>
+    this.wideColumns().map((column) => column.key),
+  );
+  /** A pasted or old URL cannot introduce unknown, duplicate or compact-only columns. */
+  protected readonly visibleColumnKeys = computed(() => {
+    const defaults = this.defaultColumnKeys();
+    const keys = [...new Set(this.query().columnKeys() ?? defaults)].filter((key) =>
+      defaults.includes(key),
+    );
+    return keys.length ? keys : defaults;
+  });
+  /** Visible columns in their chosen order, followed by hidden columns in their default order. */
+  protected readonly pickerColumns = computed(() => {
+    const visible = this.visibleColumnKeys();
+    const columns = this.wideColumns();
+    return [
+      ...visible.map((key) => columns.find((column) => column.key === key)!),
+      ...columns.filter((column) => !visible.includes(column.key)),
+    ];
+  });
   protected readonly displayedColumns = computed(() => {
     const columns = this.columns();
     if (this.showSummary()) {
       return [SUMMARY_COLUMN, ...columns.filter((c) => c.layout === 'compact').map((c) => c.key)];
     }
-    return columns.filter((c) => (c.layout ?? 'wide') === 'wide').map((c) => c.key);
+    return this.visibleColumnKeys();
   });
 
   /** The sort header showing the arrow: the summary's when it sorts by the current field. */
@@ -166,6 +192,40 @@ export class DataTableComponent<T> {
   /** The sort-header id of a column: its API sort field, or a non-sortable id of its own. */
   protected sortId(column: DataTableColumn<T>): string {
     return column.sort ?? `-${column.key}`;
+  }
+
+  protected toggleColumn(key: string, checked: boolean): void {
+    const visible = this.visibleColumnKeys();
+    if (!this.defaultColumnKeys().includes(key) || visible.includes(key) === checked) {
+      return;
+    }
+    // At least one wide column must stay visible (also enforced for hand-edited URLs).
+    if (!checked && visible.length === 1) {
+      return;
+    }
+    this.setColumnKeys(checked ? [...visible, key] : visible.filter((column) => column !== key));
+  }
+
+  protected moveColumn(key: string, direction: -1 | 1): void {
+    const keys = [...this.visibleColumnKeys()];
+    const index = keys.indexOf(key);
+    const next = index + direction;
+    if (index < 0 || next < 0 || next >= keys.length) {
+      return;
+    }
+    [keys[index], keys[next]] = [keys[next], keys[index]];
+    this.setColumnKeys(keys);
+  }
+
+  protected resetColumns(): void {
+    this.query().setColumnKeys(null);
+  }
+
+  private setColumnKeys(keys: readonly string[]): void {
+    const defaults = this.defaultColumnKeys();
+    const isDefault =
+      keys.length === defaults.length && keys.every((key, i) => key === defaults[i]);
+    this.query().setColumnKeys(isDefault ? null : keys);
   }
 
   protected onSort(sort: Sort): void {
