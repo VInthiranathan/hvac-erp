@@ -54,6 +54,16 @@ public class RepairsController(IRepairService repairs, IRepairPdfService pdf) : 
         return NoContent();
     }
 
+    /// <summary>
+    /// Moves up to 500 repairs to one active status at once (the list's bulk action), appending a history event to each
+    /// that changes; those already in it are counted as unchanged. All or nothing: 404 naming the ids the caller cannot
+    /// see, 400 for no ids, too many or a status that is unknown or retired.
+    /// </summary>
+    [HttpPost("status")]
+    [Authorize(Policy = Policies.SalesOrAdmin)]
+    public async Task<ActionResult<BulkStatusChangeResult>> ChangeStatuses(ChangeRepairStatusesRequest request, CancellationToken cancellationToken) =>
+        Ok(await repairs.ChangeStatusesAsync(request, cancellationToken));
+
     /// <summary>Books an appointment for the repair, optionally assigned to an installer.</summary>
     [HttpPost("{id:int}/schedule")]
     [Authorize(Policy = Policies.SalesOrAdmin)]

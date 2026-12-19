@@ -109,6 +109,18 @@ export interface ChangeRepairStatusRequest {
   status: RepairStatus;
 }
 
+/** Moves the listed repairs (at most 500) to one status: `POST /api/repairs/status`. */
+export interface ChangeRepairStatusesRequest {
+  ids: number[];
+  status: RepairStatus;
+}
+
+/** What a bulk status change did: repairs moved, and those already in the status. */
+export interface BulkStatusChangeResult {
+  changed: number;
+  unchanged: number;
+}
+
 export interface AddRepairScheduleEntryRequest {
   installerId?: number;
   date: string;

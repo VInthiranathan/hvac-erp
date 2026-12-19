@@ -83,9 +83,11 @@ describe('InstallationsListComponent', () => {
 
     expect(list).toHaveBeenCalledWith({ page: 1, size: 25, sort: 'date:desc' });
     const cells = (row: number) =>
-      [...el.querySelectorAll('tr.mat-mdc-row')[row].querySelectorAll('td')].map((td) =>
-        td.textContent!.trim(),
-      );
+      [
+        ...el
+          .querySelectorAll('tr.mat-mdc-row')
+          [row].querySelectorAll('td:not(.data-table__select)'),
+      ].map((td) => td.textContent!.trim());
     expect(cells(0).slice(2)).toEqual(['Verdi', '4/1', 'Anna, Bruno', 'installations.pdfReady']);
     expect(cells(1).slice(4)).toEqual(['-', 'installations.pdfMissing']);
   });

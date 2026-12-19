@@ -88,6 +88,79 @@ public class RepairServiceTests
         Assert.All(detail.StatusEvents, e => Assert.Equal("tech@example.com", e.ChangedBy));
     }
 
+    private void SeedStatuses()
+    {
+        _db.RepairStatuses.AddRange(
+            new RepairStatus { Code = RepairStatusCodes.New, Label = "New" },
+            new RepairStatus { Code = RepairStatusCodes.Scheduled, Label = "Scheduled" },
+            new RepairStatus { Code = RepairStatusCodes.Closed, Label = "Closed", Active = false });
+        _db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Bulk_status_change_moves_each_repair_once_and_stamps_only_the_ones_that_change()
+    {
+        SeedStatuses();
+        var first = await _sut.CreateAsync(Request());
+        var second = await _sut.CreateAsync(Request());
+        await _sut.ChangeStatusAsync(second.Id, new ChangeRepairStatusRequest(RepairStatusCodes.Scheduled));
+
+        var result = await _sut.ChangeStatusesAsync(new ChangeRepairStatusesRequest([first.Id, second.Id, first.Id], RepairStatusCodes.Scheduled));
+
+        Assert.Equal(new BulkStatusChangeResult(Changed: 1, Unchanged: 1), result);
+        var moved = await _sut.GetByIdAsync(first.Id);
+        Assert.Equal(RepairStatusCodes.Scheduled, moved.Status);
+        var stamp = Assert.Single(moved.StatusEvents);
+        Assert.Equal((RepairStatusCodes.Scheduled, "tech@example.com"), (stamp.Status, stamp.ChangedBy));
+        Assert.Single((await _sut.GetByIdAsync(second.Id)).StatusEvents);
+    }
+
+    [Theory]
+    [InlineData("Nonsense")]
+    [InlineData(RepairStatusCodes.Closed)] // retired
+    public async Task Bulk_status_change_refuses_a_status_that_is_unknown_or_retired(string status)
+    {
+        SeedStatuses();
+        var created = await _sut.CreateAsync(Request());
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ChangeStatusesAsync(new ChangeRepairStatusesRequest([created.Id], status)));
+        Assert.Equal(RepairStatusCodes.New, (await _sut.GetByIdAsync(created.Id)).Status);
+    }
+
+    [Fact]
+    public async Task Bulk_status_change_needs_between_one_and_the_limit_of_repairs()
+    {
+        SeedStatuses();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ChangeStatusesAsync(new ChangeRepairStatusesRequest([], RepairStatusCodes.Scheduled)));
+        var tooMany = Enumerable.Range(1, ChangeRepairStatusesRequest.MaxIds + 1).ToList();
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ChangeStatusesAsync(new ChangeRepairStatusesRequest(tooMany, RepairStatusCodes.Scheduled)));
+    }
+
+    [Fact]
+    public async Task Bulk_status_change_is_all_or_nothing_when_a_repair_is_missing_or_in_another_store()
+    {
+        var database = $"bulk-{Guid.NewGuid():N}";
+        var store1 = TestDb.Create(FixedTenantContext.For(1, 1), database);
+        var store2 = TestDb.Create(FixedTenantContext.For(1, 2), database);
+        store1.RepairStatuses.Add(new RepairStatus { Code = RepairStatusCodes.Scheduled, Label = "Scheduled" });
+        var client = TestDb.AddClient(store1);
+        var mine = new Repair { ClientId = client.Id, Description = "Leak" };
+        store1.Repairs.Add(mine);
+        await store1.SaveChangesAsync();
+        var theirs = new Repair { ClientId = client.Id, Description = "Noise" };
+        store2.Repairs.Add(theirs);
+        await store2.SaveChangesAsync();
+        var sut = new RepairService(store1, new FakeCurrentUser("tech@example.com"));
+
+        var refused = await Assert.ThrowsAsync<NotFoundException>(() =>
+            sut.ChangeStatusesAsync(new ChangeRepairStatusesRequest([mine.Id, theirs.Id, 999], RepairStatusCodes.Scheduled)));
+
+        Assert.Contains($"'{theirs.Id}, 999'", refused.Message);
+        var reread = TestDb.Create(FixedTenantContext.For(1, 1), database);
+        Assert.Equal(RepairStatusCodes.New, reread.Repairs.Single(r => r.Id == mine.Id).Status);
+    }
+
     [Fact]
     public async Task Schedule_entry_resolves_the_installer_name()
     {

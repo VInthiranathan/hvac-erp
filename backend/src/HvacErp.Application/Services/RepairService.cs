@@ -117,6 +117,39 @@ public class RepairService(IAppDbContext context, ICurrentUser currentUser, IFil
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<BulkStatusChangeResult> ChangeStatusesAsync(ChangeRepairStatusesRequest request, CancellationToken cancellationToken = default)
+    {
+        var ids = (request.Ids ?? []).Distinct().ToList();
+        if (ids.Count is 0 or > ChangeRepairStatusesRequest.MaxIds)
+        {
+            throw new BusinessRuleException($"Choose between 1 and {ChangeRepairStatusesRequest.MaxIds} repairs.");
+        }
+
+        if (!await context.RepairStatuses.AnyAsync(s => s.Code == request.Status && s.Active, cancellationToken))
+        {
+            throw new BusinessRuleException($"'{request.Status}' is not an active repair status.");
+        }
+
+        // The store filter applies: a repair of a store the caller cannot see is as missing as a deleted one.
+        var repairs = await context.Repairs.Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken);
+        if (repairs.Count != ids.Count)
+        {
+            var missing = ids.Except(repairs.Select(r => r.Id)).Order();
+            throw new NotFoundException(nameof(Repair), string.Join(", ", missing));
+        }
+
+        var now = DateTime.UtcNow;
+        var changing = repairs.Where(r => r.Status != request.Status).ToList();
+        foreach (var repair in changing)
+        {
+            repair.Status = request.Status;
+            repair.StatusEvents.Add(new RepairStatusEvent { Status = request.Status, OccurredAt = now, ChangedBy = currentUser.Name });
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        return new BulkStatusChangeResult(changing.Count, repairs.Count - changing.Count);
+    }
+
     public async Task<RepairScheduleEntryDto> AddScheduleEntryAsync(int id, AddRepairScheduleEntryRequest request, CancellationToken cancellationToken = default)
     {
         var repair = await context.Repairs.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)

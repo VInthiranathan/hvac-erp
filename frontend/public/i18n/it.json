@@ -45,7 +45,14 @@
     "previousPage": "Pagina precedente",
     "nextPage": "Pagina successiva",
     "lastPage": "Ultima pagina",
-    "range": "{{from}}–{{to}} di {{total}}"
+    "range": "{{from}}–{{to}} di {{total}}",
+    "bulkActions": "Azioni sulle righe selezionate",
+    "selected": "Selezionate: {{ count }}",
+    "selectionFull": "al massimo {{ limit }} righe",
+    "exportSelected": "Esporta selezionate",
+    "clearSelection": "Deseleziona tutto",
+    "selectPage": "Seleziona tutte le righe della pagina",
+    "selectRow": "Seleziona {{ row }}"
   },
   "auth": {
     "signInSubtitle": "Accedi al tuo account",
@@ -1074,7 +1081,10 @@
     "updated": "Intervento aggiornato",
     "saveError": "Impossibile salvare l'intervento",
     "deletePrompt": "Eliminare definitivamente questa riparazione?",
-    "deleted": "Riparazione eliminata"
+    "deleted": "Riparazione eliminata",
+    "changeStatus": "Cambia stato",
+    "bulkStatusChanged": "Spostate in {{ status }}: {{ changed }}. Già in quello stato: {{ unchanged }}.",
+    "bulkStatusError": "Impossibile cambiare lo stato; nessuna riparazione è stata modificata. Aggiorna l'elenco e riprova."
   },
   "installations": {
     "title": "Installazioni",

@@ -45,7 +45,14 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "lastPage": "Last page",
-    "range": "{{from}}–{{to}} of {{total}}"
+    "range": "{{from}}–{{to}} of {{total}}",
+    "bulkActions": "Actions on the selected rows",
+    "selected": "Selected: {{ count }}",
+    "selectionFull": "at most {{ limit }} rows",
+    "exportSelected": "Export selected",
+    "clearSelection": "Clear selection",
+    "selectPage": "Select every row on this page",
+    "selectRow": "Select {{ row }}"
   },
   "auth": {
     "signInSubtitle": "Sign in to your account",
@@ -1074,7 +1081,10 @@
     "updated": "Repair updated",
     "saveError": "Could not save the repair",
     "deletePrompt": "Permanently delete this repair?",
-    "deleted": "Repair deleted"
+    "deleted": "Repair deleted",
+    "changeStatus": "Change status",
+    "bulkStatusChanged": "Moved to {{ status }}: {{ changed }}. Already there: {{ unchanged }}.",
+    "bulkStatusError": "Could not change the status; no repair was changed. Refresh the list and try again."
   },
   "installations": {
     "title": "Installations",

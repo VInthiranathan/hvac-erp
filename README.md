@@ -86,6 +86,17 @@ load. Changing the view or leaving the list also cancels the download. If the co
 the server returns a repeated row, refresh the list and retry. Each page is read separately, so
 edits made during the export can appear in the file. Keep downloaded data on a trusted device.
 
+**Bulk actions** — the clients, quotes, repairs and installations lists have a checkbox before
+each row and one in the header for the whole page. Ticked rows stay ticked while you page or
+sort (up to 500) and are cleared when the search or a filter changes. A bar above the table shows
+how many are ticked and offers *Export selected* (CSV or Excel of those rows, in the chosen
+columns, written in the browser), *Clear selection*, and the list's own actions. On repairs, Sales
+and Admin can *Change status*: every ticked repair moves to the chosen status in one request
+(`POST /api/repairs/status` with `{ "ids": […], "status": "InProgress" }`), each that changes gets
+an entry in its status history, and those already in that status are counted as unchanged. It is
+all or nothing: if any repair is gone or belongs to a store you cannot see, or the status is
+unknown or retired, nothing changes.
+
 **Lists on phones** — below 720 px wide, the clients, quotes, repairs, installations, stores and members lists swap their columns for two: a summary (the name in bold, then code, number, date or role in small type) and a trailing cell (status and amount, or the client's number as a tap-to-call link). The table then fits the screen instead of scrolling sideways; wider screens keep the full columns (`core/layout/compact-layout.ts`).
 
 **Accessibility** — the screens meet WCAG 2.1 AA as axe-core checks it (`frontend/scripts/a11y-audit.mjs`: the dashboard, the four lists, the quote, repair and installation forms, the calendar's week and month views, the search and client dialogs, the settings screens, the security page and the sign-in pages, in light and dark and on a phone; no violations). The shell has a *Skip to content* link as the first Tab stop, one banner (the toolbar), one labelled navigation and one `main`; the menu is a labelled dialog on phones. Every icon-only control is named (a tooltip is not a name), every spinner says *Loading*, the floor-plan colours are named and announce which is selected, and form pages step headings one level at a time. Contrast comes from the Material 3 roles; the calendar's days of other months are muted by colour, not by fading the cell. `npm run check:a11y` holds the template part in CI; run the audit after a layout change.

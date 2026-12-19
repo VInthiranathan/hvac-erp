@@ -16,6 +16,11 @@ public interface IRepairService
     Task<RepairDetailDto> UpdateAsync(int id, UpsertRepairRequest request, CancellationToken cancellationToken = default);
     /// <summary>Sets the status and appends a stamped history event.</summary>
     Task ChangeStatusAsync(int id, ChangeRepairStatusRequest request, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Moves every listed repair to one active status in one save, a stamped history event for each that changes;
+    /// all or nothing (404 when any is not visible to the caller, 400 for an unknown or retired status).
+    /// </summary>
+    Task<BulkStatusChangeResult> ChangeStatusesAsync(ChangeRepairStatusesRequest request, CancellationToken cancellationToken = default);
     /// <summary>Books an appointment for the repair.</summary>
     Task<RepairScheduleEntryDto> AddScheduleEntryAsync(int id, AddRepairScheduleEntryRequest request, CancellationToken cancellationToken = default);
     /// <summary>Deletes a repair with its service lines, appointments, status history and F-Gas records.</summary>

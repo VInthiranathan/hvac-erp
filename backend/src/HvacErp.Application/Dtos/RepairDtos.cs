@@ -96,6 +96,20 @@ public record UpsertRepairRequest(
 /// <summary>Moves a repair to a <c>repair_statuses</c> code.</summary>
 public record ChangeRepairStatusRequest(string Status);
 
+/// <summary>Moves several repairs to one <c>repair_statuses</c> code at once (a list's bulk action).</summary>
+/// <param name="Ids">The repairs, 1 to <see cref="MaxIds"/> distinct ids.</param>
+/// <param name="Status">The status code they move to.</param>
+public record ChangeRepairStatusesRequest(IReadOnlyList<int> Ids, string Status)
+{
+    /// <summary>The most repairs one request may move.</summary>
+    public const int MaxIds = 500;
+}
+
+/// <summary>What a bulk status change did.</summary>
+/// <param name="Changed">Repairs moved to the status, each with a history event.</param>
+/// <param name="Unchanged">Repairs that already had it, left as they were.</param>
+public record BulkStatusChangeResult(int Changed, int Unchanged);
+
 /// <summary>Books an appointment on a repair.</summary>
 public record AddRepairScheduleEntryRequest(int? InstallerId, DateTime Date, string? Notes);
 

@@ -33,17 +33,35 @@ export async function exportRows<T>(job: TableExport<T>): Promise<Cell[][]> {
       const id = job.identify(row);
       if (seen.has(id)) throw new Error('Repeated row during export');
       seen.add(id);
-      rows.push(
-        columns.map((column) => {
-          const value = column.exportValue ?? column.value;
-          if (!value) throw new Error('Missing export value');
-          return value(row, translate) ?? '';
-        }),
-      );
+      rows.push(rowCells(columns, row, translate));
     }
     job.progress(seen.size);
   }
   return rows;
+}
+
+function rowCells<T>(
+  columns: readonly DataTableColumn<T>[],
+  row: T,
+  translate: (key: string) => string,
+): Cell[] {
+  return columns.map((column) => {
+    const value = column.exportValue ?? column.value;
+    if (!value) throw new Error('Missing export value');
+    return value(row, translate) ?? '';
+  });
+}
+
+/** The header and one line per given row (the selected ones), already loaded: no request. */
+export function selectedRows<T>(
+  columns: readonly DataTableColumn<T>[],
+  rows: readonly T[],
+  translate: (key: string) => string,
+): Cell[][] {
+  return [
+    columns.map((column) => translate(column.header)),
+    ...rows.map((row) => rowCells(columns, row, translate)),
+  ];
 }
 
 function csvCell(value: Cell): string {

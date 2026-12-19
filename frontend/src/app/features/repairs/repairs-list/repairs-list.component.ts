@@ -1,15 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { formatDate, DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { RepairListItem, RepairStatus, RepairType } from '../../../core/models/repair.model';
+import { CurrentUserService } from '../../../core/services/current-user.service';
 import { RepairsService } from '../../../core/services/repairs.service';
+import { SnackbarService } from '../../../core/services/snackbar.service';
 import {
   DataTableCellDirective,
   DataTableSummaryCellDirective,
@@ -22,6 +25,7 @@ import {
 } from '../../../shared/data-table/data-table.model';
 import { injectListQuery } from '../../../shared/data-table/list-query';
 import { injectPagedList } from '../../../shared/data-table/paged-list';
+import { TableSelection } from '../../../shared/data-table/table-selection';
 import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
 
 const TYPES: readonly RepairType[] = ['Repair', 'Revision'];
@@ -61,7 +65,10 @@ const COLUMNS: DataTableColumn<RepairListItem>[] = [
 
 const SUMMARY: DataTableSummary<RepairListItem> = { header: 'repairs.client', sort: 'client' };
 
-/** Repairs and revisions: paged, sorted and searched on the server, filtered by status, type and urgency. */
+/**
+ * Repairs and revisions: paged, sorted and searched on the server, filtered by status, type and urgency.
+ * Ticked rows can be exported, and Sales and Admin can move them to another status in one go.
+ */
 @Component({
   selector: 'hvac-repairs-list',
   imports: [
@@ -74,6 +81,7 @@ const SUMMARY: DataTableSummary<RepairListItem> = { header: 'repairs.client', so
     MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
+    MatMenuModule,
     MatSelectModule,
     MatTooltipModule,
     TranslocoModule,
@@ -85,6 +93,9 @@ const SUMMARY: DataTableSummary<RepairListItem> = { header: 'repairs.client', so
 export class RepairsListComponent {
   private readonly repairsService = inject(RepairsService);
   private readonly router = inject(Router);
+  private readonly currentUser = inject(CurrentUserService);
+  private readonly snackbar = inject(SnackbarService);
+  private readonly transloco = inject(TranslocoService);
 
   protected readonly columns = COLUMNS;
   protected readonly summary = SUMMARY;
@@ -99,6 +110,42 @@ export class RepairsListComponent {
   protected readonly repairs = injectPagedList(this.query.request, (request) =>
     this.repairsService.list(request),
   );
+
+  protected readonly selection = new TableSelection<RepairListItem, number>(
+    (r) => r.id,
+    (r) => `#${r.id} ${r.clientName}`,
+  );
+  /** The bulk status change follows the API's SalesOrAdmin policy. */
+  protected readonly canChangeStatus = computed(() => {
+    const role = this.currentUser.role();
+    return role === 'Admin' || role === 'Sales';
+  });
+  protected readonly changing = signal(false);
+
+  protected changeStatus(status: RepairStatus): void {
+    const ids = this.selection.ids();
+    if (!ids.length || this.changing()) return;
+    this.changing.set(true);
+    this.repairsService.changeStatuses({ ids, status }).subscribe({
+      next: ({ changed, unchanged }) => {
+        this.changing.set(false);
+        const label = this.transloco.translate('repairs.statuses.' + status);
+        this.snackbar.success(
+          this.transloco.translate('repairs.bulkStatusChanged', {
+            status: label,
+            changed,
+            unchanged,
+          }),
+        );
+        this.selection.clear();
+        this.repairs.reload();
+      },
+      error: () => {
+        this.changing.set(false);
+        this.snackbar.error(this.transloco.translate('repairs.bulkStatusError'));
+      },
+    });
+  }
 
   protected statusClass(status: RepairStatus): string {
     return repairStatusColorClass(status);

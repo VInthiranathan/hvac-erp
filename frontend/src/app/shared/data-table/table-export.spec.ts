@@ -1,7 +1,7 @@
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { MAX_PAGE_SIZE, PagedResult } from '../../core/models/paging.model';
-import { exportFile, exportRows } from './table-export';
+import { exportFile, exportRows, selectedRows } from './table-export';
 
 type Row = { id: number };
 
@@ -91,5 +91,31 @@ describe('filtered table export', () => {
       reader.readAsText(file);
     });
     expect(text).toBe(`"a,""b""\nc","'=x","' \t+1","'@name","'-1",-1.5\r\n`);
+  });
+
+  it('writes the selected rows in the given columns without loading anything', () => {
+    const columns = [
+      { key: 'id', header: 'h.id', value: (r: { id: number; s: string }) => r.id },
+      {
+        key: 's',
+        header: 'h.s',
+        exportValue: (r: { id: number; s: string }, t: (k: string) => string) => t(r.s),
+      },
+    ];
+
+    const rows = selectedRows(
+      columns,
+      [
+        { id: 4, s: 'a' },
+        { id: 2, s: 'b' },
+      ],
+      (k) => k.toUpperCase(),
+    );
+
+    expect(rows).toEqual([
+      ['H.ID', 'H.S'],
+      [4, 'A'],
+      [2, 'B'],
+    ]);
   });
 });

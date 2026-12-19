@@ -21,6 +21,7 @@ import {
 } from '../../../shared/data-table/data-table.model';
 import { injectListQuery } from '../../../shared/data-table/list-query';
 import { injectPagedList } from '../../../shared/data-table/paged-list';
+import { TableSelection } from '../../../shared/data-table/table-selection';
 
 /** The quote statuses, in workflow order. */
 export const QUOTE_STATUSES: readonly QuoteStatus[] = [
@@ -128,6 +129,11 @@ export class QuotesListComponent {
   });
   protected readonly quotes = injectPagedList(this.query.request, (request) =>
     this.quotesService.list(request),
+  );
+  /** Ticked rows, for "Export selected". */
+  protected readonly selection = new TableSelection<QuoteListItem, number>(
+    (q) => q.id,
+    (q) => `${quoteLabel(q)} ${q.clientName}`,
   );
 
   protected openNew(): void {

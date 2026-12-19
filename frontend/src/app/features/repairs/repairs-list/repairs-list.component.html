@@ -17,6 +17,7 @@
     [summary]="summary"
     [query]="query"
     [list]="repairs"
+    [selection]="selection"
     (rowClick)="openDetail($event)"
   >
     <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
@@ -56,6 +57,27 @@
         <mat-option [value]="false">{{ 'repairs.notUrgent' | transloco }}</mat-option>
       </mat-select>
     </mat-form-field>
+
+    @if (canChangeStatus()) {
+      <button
+        hvacBulkActions
+        mat-flat-button
+        type="button"
+        [disabled]="changing()"
+        [matMenuTriggerFor]="bulkStatuses"
+      >
+        <mat-icon>swap_horiz</mat-icon>
+        {{ 'repairs.changeStatus' | transloco }}
+      </button>
+    }
+    <!-- The menu stays outside the @if: a projected block needs a single root element. -->
+    <mat-menu #bulkStatuses="matMenu">
+      @for (status of statuses; track status) {
+        <button mat-menu-item type="button" (click)="changeStatus(status)">
+          {{ 'repairs.statuses.' + status | transloco }}
+        </button>
+      }
+    </mat-menu>
 
     <ng-template hvacCell="type" let-repair>
       {{ 'repairs.types.' + repair.type | transloco }}

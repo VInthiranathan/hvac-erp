@@ -10,6 +10,7 @@ import {
   output,
   signal,
   TemplateRef,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -28,7 +29,8 @@ import { MatTableModule } from '@angular/material/table';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { debounceTime, map, ReplaySubject } from 'rxjs';
 import { safeFileName, saveFile } from '../../core/utils/save-file';
-import { exportFile, ExportFormat, exportRows } from './table-export';
+import { exportFile, ExportFormat, exportRows, selectedRows } from './table-export';
+import { TableSelection } from './table-selection';
 import { injectCompactLayout } from '../../core/layout/compact-layout';
 import {
   DataTableCellContext,
@@ -43,6 +45,9 @@ import { PagedList } from './paged-list';
 /** The column id and sort-header id of the compact rows' summary cell. */
 export const SUMMARY_COLUMN = '-summary';
 
+/** The column id of the row checkboxes when the table takes a selection. */
+export const SELECT_COLUMN = '-select';
+
 /** How long the search box waits after the last keystroke before it searches. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
@@ -51,7 +56,8 @@ export const SEARCH_DEBOUNCE_MS = 300;
  * {@link ListQueryControls} (kept in the URL), rows from a {@link PagedList}, compact rows on narrow
  * screens, and loading, empty and error states. Filters go in as content marked `hvacTableFilters`;
  * custom cells as `<ng-template hvacCell="key" let-row>`, a custom summary cell as
- * `<ng-template hvacSummaryCell let-row>`.
+ * `<ng-template hvacSummaryCell let-row>`. Given a `[selection]`, rows get checkboxes and a bar
+ * offers "Export selected" and the bulk actions projected as content marked `hvacBulkActions`.
  */
 @Component({
   selector: 'hvac-data-table',
@@ -91,6 +97,8 @@ export class DataTableComponent<T> {
   readonly searchLabel = input<string>();
   /** Transloco key of the text shown when the list is empty and nothing narrows it. */
   readonly emptyText = input('table.empty');
+  /** Ticked rows for bulk actions; no checkboxes without it. */
+  readonly selection = input<TableSelection<T>>();
   /** What identifies a row across reloads. */
   readonly trackBy = input<(row: T) => unknown>((row) => (row as { id?: unknown }).id ?? row);
 
@@ -102,6 +110,7 @@ export class DataTableComponent<T> {
   /** The search box's text as a signal: the clear button follows it under OnPush, URL changes included. */
   protected readonly searchText = signal('');
   protected readonly summaryColumn = SUMMARY_COLUMN;
+  protected readonly selectColumn = SELECT_COLUMN;
 
   private readonly cells = contentChildren(DataTableCellDirective);
   protected readonly summaryCell = contentChild(DataTableSummaryCellDirective);
@@ -144,11 +153,17 @@ export class DataTableComponent<T> {
   });
   protected readonly displayedColumns = computed(() => {
     const columns = this.columns();
-    if (this.showSummary()) {
-      return [SUMMARY_COLUMN, ...columns.filter((c) => c.layout === 'compact').map((c) => c.key)];
-    }
-    return this.visibleColumnKeys();
+    const keys = this.showSummary()
+      ? [SUMMARY_COLUMN, ...columns.filter((c) => c.layout === 'compact').map((c) => c.key)]
+      : this.visibleColumnKeys();
+    return this.selection() ? [SELECT_COLUMN, ...keys] : keys;
   });
+  /** The header checkbox: every, some or none of this page's rows ticked. */
+  protected readonly pageSelection = computed(() => this.selection()?.state(this.rows()) ?? 'none');
+  /** The chosen wide columns in order: what a download writes, on a phone too. */
+  protected readonly exportColumns = computed(() =>
+    this.pickerColumns().slice(0, this.visibleColumnKeys().length),
+  );
 
   /** The sort header showing the arrow: the summary's when it sorts by the current field. */
   protected readonly sortActive = computed(() => {
@@ -180,8 +195,7 @@ export class DataTableComponent<T> {
       this.searchText().trim() !== state.search
     )
       return null;
-    const columns = this.pickerColumns().slice(0, this.visibleColumnKeys().length);
-    return { total, columns, load: list.exportLoader() };
+    return { total, columns: this.exportColumns(), load: list.exportLoader() };
   });
 
   constructor() {
@@ -190,6 +204,15 @@ export class DataTableComponent<T> {
       this.exportRequest();
       this.exportFailed.set(false);
       onCleanup(() => this.cancelExport());
+    });
+
+    // Rows ticked under another search or filter may no longer be on the list: start over.
+    let narrowing: string | undefined;
+    effect(() => {
+      const { search, filters } = this.query().state();
+      const key = JSON.stringify([search, filters]);
+      if (narrowing !== undefined && key !== narrowing) untracked(() => this.selection()?.clear());
+      narrowing = key;
     });
 
     effect(() => {
@@ -311,6 +334,23 @@ export class DataTableComponent<T> {
       if (this.exportCancel === cancel) this.exportFailed.set(true);
     } finally {
       if (this.exportCancel === cancel) this.cancelExport();
+    }
+  }
+
+  /** Writes the ticked rows as they were when ticked, in the chosen columns; no request. */
+  protected async downloadSelected(format: ExportFormat): Promise<void> {
+    const selection = this.selection();
+    if (!selection?.count()) return;
+    const language = this.i18n.getActiveLang();
+    const translate = (key: string) => this.i18n.translate<string>(key, {}, language);
+    try {
+      const rows = selectedRows(this.exportColumns(), selection.rows(), translate);
+      saveFile(
+        await exportFile(rows, format),
+        safeFileName(translate(this.label())) + '.' + format,
+      );
+    } catch {
+      this.exportFailed.set(true);
     }
   }
 
