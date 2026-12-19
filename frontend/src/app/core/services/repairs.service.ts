@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AddRepairScheduleEntryRequest,
+  BulkStatusChangeResult,
+  ChangeRepairStatusesRequest,
   ChangeRepairStatusRequest,
   RepairDetail,
   RepairListItem,
@@ -43,6 +45,11 @@ export class RepairsService {
   /** Moves the repair to another status (appended to its history). */
   changeStatus(id: number, request: ChangeRepairStatusRequest): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${id}/status`, request);
+  }
+
+  /** Moves several repairs to one status in one request; all or none of them. */
+  changeStatuses(request: ChangeRepairStatusesRequest): Observable<BulkStatusChangeResult> {
+    return this.http.post<BulkStatusChangeResult>(`${this.baseUrl}/status`, request);
   }
 
   /** Books an appointment, optionally assigned to an installer. */

@@ -25,6 +25,7 @@ import {
 } from '../../../shared/data-table/data-table.model';
 import { injectListQuery } from '../../../shared/data-table/list-query';
 import { injectPagedList } from '../../../shared/data-table/paged-list';
+import { TableSelection } from '../../../shared/data-table/table-selection';
 
 /** The crew's names, or a dash when nobody is assigned. */
 function crewLabel(installation: InstallationListItem): string {
@@ -99,6 +100,11 @@ export class InstallationsListComponent {
   });
   protected readonly installations = injectPagedList(this.query.request, (request) =>
     this.installationsService.list(request),
+  );
+  /** Ticked rows, for "Export selected". */
+  protected readonly selection = new TableSelection<InstallationListItem, number>(
+    (i) => i.id,
+    (i) => `${i.quoteNumber} ${i.clientName}`,
   );
 
   // The days as text first, so the pickers get a new Date only when the day itself changes.

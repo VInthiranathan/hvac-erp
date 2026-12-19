@@ -9,6 +9,7 @@ import { DataTableCellDirective, DataTableSummaryCellDirective } from './data-ta
 import { DataTableComponent, SEARCH_DEBOUNCE_MS } from './data-table.component';
 import { DataTableColumn, DataTableSummary } from './data-table.model';
 import { ListState } from './list-query';
+import { TableSelection } from './table-selection';
 
 interface Row {
   id: number;
@@ -73,9 +74,11 @@ function makeList() {
       [summary]="summary"
       [query]="query"
       [list]="list"
+      [selection]="selection"
       (rowClick)="opened.push($event)"
     >
       <span hvacTableFilters class="test-filter">filter</span>
+      <button hvacBulkActions class="test-bulk" type="button">bulk</button>
       <ng-template hvacCell="phone" let-row>
         <a class="test-phone" [href]="'tel:' + row.phone">{{ row.phone }}</a>
       </ng-template>
@@ -94,6 +97,7 @@ class HostComponent {
   list = makeList();
   opened: Row[] = [];
   customSummary = false;
+  selection?: TableSelection<Row, number>;
 }
 
 const rows = (count: number, from = 1): Row[] =>
@@ -403,5 +407,79 @@ describe('DataTableComponent', () => {
     el().querySelector<HTMLButtonElement>('button[aria-label="table.clearSearch"]')!.click();
 
     expect(host.query.setSearch).toHaveBeenCalledWith('');
+  });
+
+  describe('with a selection', () => {
+    function setupSelectable() {
+      setup();
+      host.selection = new TableSelection<Row, number>(
+        (r) => r.id,
+        (r) => r.name,
+      );
+      fixture.detectChanges();
+      show(rows(3));
+    }
+    const boxes = () => [...el().querySelectorAll<HTMLInputElement>('td mat-checkbox input')];
+    const pageBox = () => el().querySelector<HTMLInputElement>('th mat-checkbox input')!;
+
+    it('puts a checkbox before each row; ticking one does not open it and shows the bar', () => {
+      setupSelectable();
+
+      expect(el().querySelector('.data-table__bulk')).toBeNull();
+      expect(boxes().map((b) => b.getAttribute('aria-label'))).toEqual([
+        'table.selectRow',
+        'table.selectRow',
+        'table.selectRow',
+      ]);
+      boxes()[1].click();
+      fixture.detectChanges();
+
+      expect(host.opened).toEqual([]);
+      expect(host.selection!.ids()).toEqual([2]);
+      expect(el().querySelector('.data-table__bulk .test-bulk')).not.toBeNull();
+      expect(el().querySelector('.data-table__toolbar .test-bulk')).toBeNull();
+      expect(el().querySelectorAll('tr.data-table__row--selected')).toHaveLength(1);
+      expect(pageBox().indeterminate).toBe(true);
+    });
+
+    it('ticks the whole page from the header and clears from the bar', () => {
+      setupSelectable();
+
+      pageBox().click();
+      fixture.detectChanges();
+      expect(host.selection!.count()).toBe(3);
+      expect(pageBox().checked).toBe(true);
+
+      const clear = [...el().querySelectorAll<HTMLButtonElement>('.data-table__bulk button')].find(
+        (b) => b.textContent!.includes('table.clearSelection'),
+      )!;
+      clear.click();
+      fixture.detectChanges();
+      expect(host.selection!.count()).toBe(0);
+      expect(el().querySelector('.data-table__bulk')).toBeNull();
+    });
+
+    it('keeps the ticks across pages and sorts, and drops them when the search or a filter changes', () => {
+      setupSelectable();
+      boxes()[0].click();
+      fixture.detectChanges();
+
+      host.query.state.update((q) => ({
+        ...q,
+        page: 2,
+        sort: { field: 'amount', direction: 'desc' },
+      }));
+      fixture.detectChanges();
+      expect(host.selection!.ids()).toEqual([1]);
+
+      host.query.state.update((q) => ({ ...q, filters: { city: 'Roma' } }));
+      fixture.detectChanges();
+      expect(host.selection!.count()).toBe(0);
+
+      host.selection!.toggle(rows(1)[0]);
+      host.query.state.update((q) => ({ ...q, search: 'client' }));
+      fixture.detectChanges();
+      expect(host.selection!.count()).toBe(0);
+    });
   });
 });

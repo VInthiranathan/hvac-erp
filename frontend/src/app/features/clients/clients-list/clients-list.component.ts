@@ -20,6 +20,7 @@ import {
 } from '../../../shared/data-table/data-table.model';
 import { injectListQuery } from '../../../shared/data-table/list-query';
 import { injectPagedList } from '../../../shared/data-table/paged-list';
+import { TableSelection } from '../../../shared/data-table/table-selection';
 import { ClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
 
 const COLUMNS: DataTableColumn<Client>[] = [
@@ -69,6 +70,11 @@ export class ClientsListComponent {
   });
   protected readonly clients = injectPagedList(this.query.request, (request) =>
     this.clientsService.list(request),
+  );
+  /** Ticked rows, for "Export selected". */
+  protected readonly selection = new TableSelection<Client, number>(
+    (c) => c.id,
+    (c) => c.fullName,
   );
   protected readonly sources = toSignal(inject(LookupsService).getClientSources(), {
     initialValue: [],

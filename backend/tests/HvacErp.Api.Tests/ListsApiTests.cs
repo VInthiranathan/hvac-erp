@@ -36,6 +36,10 @@ public class ListsApiTests : IClassFixture<ApiFactory>
         }
 
         db.Tenants.Add(new Tenant { Id = TenantId, Name = "Lists" });
+        if (!db.RepairStatuses.Any(s => s.Code == RepairStatusCodes.AwaitingPayment))
+        {
+            db.RepairStatuses.Add(new RepairStatus { Code = RepairStatusCodes.AwaitingPayment, Label = "Awaiting payment" });
+        }
         db.Stores.Add(new Store { Id = StoreId, TenantId = TenantId, Name = "Main" });
         var client = new Client { TenantId = TenantId, Code = "L1", FullName = "Lista Srl", City = "Bergamo" };
         db.Clients.Add(client);
@@ -77,6 +81,25 @@ public class ListsApiTests : IClassFixture<ApiFactory>
 
         Assert.Equal(["Yearly check"], revisions!.Items.Select(r => r.Description));
         Assert.Equal(["Leak"], urgent!.Items.Select(r => r.Description));
+    }
+
+    [Fact]
+    public async Task Selected_repairs_move_to_a_status_in_one_request_and_an_unseen_one_refuses_them_all()
+    {
+        var sales = _factory.ClientAs("Sales", TenantId, StoreId.ToString());
+        var ids = (await Caller().GetFromJsonAsync<PagedResult<RepairListItemDto>>("/api/repairs", Json))!.Items.Select(r => r.Id).ToList();
+
+        var refused = await sales.PostAsJsonAsync("/api/repairs/status", new ChangeRepairStatusesRequest([.. ids, 987654], RepairStatusCodes.AwaitingPayment));
+        var unknown = await sales.PostAsJsonAsync("/api/repairs/status", new ChangeRepairStatusesRequest(ids, "Sideways"));
+        var moved = await sales.PostAsJsonAsync("/api/repairs/status", new ChangeRepairStatusesRequest(ids, RepairStatusCodes.AwaitingPayment));
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Contains("987654", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        Assert.Equal(new BulkStatusChangeResult(ids.Count, 0), await moved.Content.ReadFromJsonAsync<BulkStatusChangeResult>());
+        var after = await Caller().GetFromJsonAsync<PagedResult<RepairListItemDto>>("/api/repairs?status=AwaitingPayment", Json);
+        Assert.Equal(ids.Count, after!.Total);
     }
 
     [Fact]

@@ -106,3 +106,30 @@ tr.mat-mdc-row:focus-visible {
   overflow-wrap: anywhere;
   text-align: start;
 }
+
+// Bulk actions: the count, the screen's actions, export and clear, above the rows.
+.data-table__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.data-table__bulk-count {
+  font-weight: 500;
+  margin-inline-end: auto;
+}
+
+.data-table__select {
+  width: 48px;
+  padding-inline-end: 0 !important;
+}
+
+tr.data-table__row--selected {
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+}

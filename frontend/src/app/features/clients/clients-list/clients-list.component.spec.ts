@@ -93,7 +93,7 @@ describe('ClientsListComponent', () => {
     });
     expect(
       [...el.querySelectorAll('tr.mat-mdc-row')].map((r) =>
-        r.querySelector('td')!.textContent!.trim(),
+        r.querySelector('td:not(.data-table__select)')!.textContent!.trim(),
       ),
     ).toEqual(['C1', 'C2']);
     expect(el.querySelector('tr.mat-mdc-row')!.textContent).toContain('333 1');

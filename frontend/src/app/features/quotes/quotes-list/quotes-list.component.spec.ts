@@ -71,9 +71,9 @@ describe('QuotesListComponent', () => {
     const { el } = setup();
 
     expect(list).toHaveBeenCalledWith({ page: 1, size: 25, sort: 'createdAt:desc' });
-    const first = [...el.querySelectorAll('tr.mat-mdc-row')[0].querySelectorAll('td')].map((td) =>
-      td.textContent!.trim(),
-    );
+    const first = [
+      ...el.querySelectorAll('tr.mat-mdc-row')[0].querySelectorAll('td:not(.data-table__select)'),
+    ].map((td) => td.textContent!.trim());
     expect(first.slice(0, 4)).toEqual([
       '2/1.1',
       'Rossi (C1)',

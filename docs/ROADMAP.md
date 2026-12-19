@@ -48,7 +48,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Main-ERP integration + mock ERP | ✅ | §5 — real adapter open |
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
-| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser, saved views and CSV / Excel export done. Bulk actions open |
+| Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser, saved views, CSV / Excel export and bulk actions done; search over unit serials waits for §16 |
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
@@ -408,8 +408,8 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
 
 **Today**
 - Clients, quotes, repairs and installations are on the paging contract and `hvac-data-table`
-  (below). The column chooser, saved views, toolbar search and filtered exports are done.
-  Bulk actions are still to come. Incentive schemes, ERP exports and the remaining administration lists join
+  (below). The column chooser, saved views, toolbar search, filtered exports and row selection
+  with bulk actions are done. Incentive schemes, ERP exports and the remaining administration lists join
   with their own work.
 
 **Target behaviour** (one shared component)
@@ -493,7 +493,17 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   chosen wide columns in order, even on a phone. They use the normal list permissions, include
   translated headers and support cancellation. A page failure, changed count or duplicate row
   stops the download. Tested in Chromium on desktop and phone with a two-page export.
-- [ ] Bulk actions.
+- [x] **Bulk actions**: `hvac-data-table` takes a `TableSelection` (`shared/data-table/table-selection.ts`)
+  and then puts a checkbox before every row (wide and phone), one in the header for the page, and a
+  bar with the count, *Export selected* (CSV / Excel of the ticked rows in the chosen columns, no
+  request) and *Clear selection*; screens project their actions into the bar (`hvacBulkActions`).
+  Ticks are kept by id across pages and sorts, up to 500, and dropped when the search or a filter
+  changes. Clients, quotes, repairs and installations take it. Repairs: *Change status* for Sales
+  and Admin, `POST /api/repairs/status` (`{ ids, status }`, `SalesOrAdmin`): one save, a history
+  event per repair that changes, those already there counted as unchanged; all or nothing — 404
+  naming ids the caller cannot see (other stores included), 400 for no ids, more than 500 or an
+  unknown or retired status. Application, API and Vitest tests; axe over `/repairs#select`, wide,
+  phone and dark. More actions join with their modules (quotes: send to ERP, §13's transitions).
 - [x] Compact rows on narrow screens (below 720 px): each list shows a summary cell (name, then
   code / number / date in small type) and a trailing cell (status, amount, or the client's
   number as a tap-to-call link), so it fits a phone without scrolling sideways

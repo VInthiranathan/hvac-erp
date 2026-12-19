@@ -11,6 +11,9 @@ same pull request as the change.
 ## Unreleased
 
 ### Added
+- **Bulk actions on lists**: tick rows (or a whole page) on the clients, quotes, repairs and
+  installations lists, export just those, and move many repairs to one status in one go
+  (`POST /api/repairs/status`, Sales / Admin, all or nothing). No migration or new setting.
 - **Filtered CSV and Excel downloads** from shared tables, including all pages in the current
   sort order and only selected columns. No migration or new setting.
 - **Saved table views** with named browser presets, automatic last-view restore within a tab and
