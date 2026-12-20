@@ -1,0 +1,104 @@
+name: Pages
+
+# The project site on GitHub Pages, built from main: a landing page (docs/site/), the roadmap
+# dashboard (docs/dashboard/index.html) and an API reference rendered from the API's OpenAPI
+# document. Pull requests that touch the site build it without deploying. Deploying needs Pages
+# turned on once (Settings → Pages → Source: GitHub Actions); until then the deploy is skipped with
+# a notice rather than failing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["docs/site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Landing page, screenshots and roadmap dashboard
+        run: |
+          mkdir -p _site/roadmap
+          cp -r docs/site/. _site/
+          cp -r docs/screenshots _site/screenshots
+          cp docs/dashboard/index.html _site/roadmap/index.html
+          touch _site/.nojekyll
+
+      - name: OpenAPI document from the API
+        # Swagger is served in Development only. The API starts without a database or Supabase (both
+        # are reached lazily), so placeholder settings are enough to read the document.
+        working-directory: backend/src/HvacErp.Api
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://127.0.0.1:5299
+          ConnectionStrings__Postgres: Host=127.0.0.1;Username=none;Password=none
+          Supabase__Url: https://placeholder.supabase.co
+          Supabase__ServiceRoleKey: placeholder
+        run: |
+          dotnet build -c Release
+          dotnet bin/Release/net10.0/HvacErp.Api.dll > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 60); do
+            if curl -sf -o "$RUNNER_TEMP/openapi.json" http://127.0.0.1:5299/swagger/v1/swagger.json; then break; fi
+            sleep 2
+          done
+          kill %1 || true
+          test -s "$RUNNER_TEMP/openapi.json" || { cat "$RUNNER_TEMP/api.log"; exit 1; }
+
+      - name: API reference
+        env:
+          REDOCLY_TELEMETRY: "off"
+        run: |
+          mkdir -p _site/api
+          cp "$RUNNER_TEMP/openapi.json" _site/api/openapi.json
+          npx --yes @redocly/cli@2.97.0 build-docs "$RUNNER_TEMP/openapi.json" \
+            --output _site/api/index.html --title "HVAC ERP API reference" --inlineBundle
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Is GitHub Pages turned on?
+        id: enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > /dev/null 2>&1; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Pages not deployed::Turn on GitHub Pages (Settings → Pages → Source: GitHub Actions), then re-run this workflow."
+          fi
+
+      - if: steps.enabled.outputs.on == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v5

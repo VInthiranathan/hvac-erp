@@ -1,0 +1,27 @@
+# Render Blueprint for the API ("Deploy to Render" in the README). It creates the web service from
+# backend/src/HvacErp.Api/Dockerfile and asks for the settings below; the database, auth and storage
+# are a Supabase project you create first (README → Deployment). The SPA goes on Vercel or any
+# static host. The pre-deploy migration step needs a paid instance type, hence `starter`.
+services:
+  - type: web
+    name: hvac-erp-api
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/src/HvacErp.Api/Dockerfile
+    # Applies pending EF migrations before the new release takes traffic.
+    preDeployCommand: dotnet HvacErp.Api.dll migrate
+    healthCheckPath: /health/live
+    buildFilter:
+      paths: ["backend/**"]
+    envVars:
+      # Supabase's session pooler (or direct) connection string; not the transaction pooler.
+      - key: ConnectionStrings__Postgres
+        sync: false
+      - key: Supabase__Url
+        sync: false
+      - key: Supabase__ServiceRoleKey
+        sync: false
+      # The SPA's origin, e.g. https://<your-spa-host>.
+      - key: Cors__AllowedOrigins__0
+        sync: false
