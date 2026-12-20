@@ -12,6 +12,11 @@ items waiting on a deployment). It is generated: after editing this file run
 §1 table, `## N. Title` headings, `- [ ]` / `- [x]` items, `§N` references and `~~struck~~` or
 **decided** questions in §22.
 
+**Issues**: every open step in §5–§20 and every open question in §22 links its GitHub issue. Issues
+carry `roadmap`, an `area: …` label per section and `needs decision` while a §22 question blocks
+them. A new step gets its issue in the same change; ticking a box closes its issue (`Closes #N` in the
+pull request).
+
 **Ground rules**
 
 - Everything in the codebase — entities, services, endpoints, Angular symbols, seeds, defaults — is
@@ -212,9 +217,9 @@ and the connection is a deployment setting, not code.
 - [x] Outbox (RLS), enqueue on confirm, worker with back-off, endpoints, quote UI.
 - [x] Mock ERP endpoints + page (migration `ErpIntegration`; `mock_erp_orders` has RLS and no
   policies).
-- [ ] End-to-end check on a deployment: a confirmed quote reaches the mock ERP on its own.
+- [ ] End-to-end check on a deployment: a confirmed quote reaches the mock ERP on its own. ([#61](https://github.com/tironiluca/hvac-erp/issues/61))
 - [ ] Real ERP adapter once the target ERP and its API are known (§22: which ERP, which objects —
-  order vs. offer vs. delivery note — and who owns customer / article codes).
+  order vs. offer vs. delivery note — and who owns customer / article codes). ([#62](https://github.com/tironiluca/hvac-erp/issues/62))
 - [x] Safe on several API instances: every push is claimed first (`IErpExportClaims`, one
   transaction per export holding a `FOR UPDATE SKIP LOCKED` row lock for the push), so two workers
   share the due rows and never push the same order, and *Send to ERP* answers 409 while the worker
@@ -237,7 +242,7 @@ and the connection is a deployment setting, not code.
   works with any ERP that can be asked about an order and needs no public inbound endpoint (a
   webhook would need per-tenant secrets and mapping the caller to a tenant). A webhook adapter can
   feed the same columns later if an ERP only pushes. A cancellation is shown, not acted on.
-- [ ] Customer and article code mapping tables, once §22 decides who owns customer / article codes.
+- [ ] Customer and article code mapping tables, once §22 decides who owns customer / article codes. ([#63](https://github.com/tironiluca/hvac-erp/issues/63))
 
 ## 6. Multi-tenant and multi-store
 
@@ -353,15 +358,15 @@ users, roles and store access, per-store numbering and overrides.
   sections, each store its own page (details, who works there, the company settings it uses) with
   a breadcrumb trail. Old `/settings/…` addresses redirect. Per-store overrides, when they come,
   appear on the store page.
-- [ ] Per-store overrides of the look and the PDF templates (on request).
-- [ ] Per-tenant look on the login page by host name, if tenants ever get their own domains (§22).
+- [ ] Per-store overrides of the look and the PDF templates (on request). ([#64](https://github.com/tironiluca/hvac-erp/issues/64))
+- [ ] Per-tenant look on the login page by host name, if tenants ever get their own domains (§22). ([#65](https://github.com/tironiluca/hvac-erp/issues/65))
 - [ ] Store shown as a column / filter in the lists when the user works in several (§8); installers
-  and crews assignable to a store (today they are tenant-wide).
+  and crews assignable to a store (today they are tenant-wide). ([#34](https://github.com/tironiluca/hvac-erp/issues/34), [#66](https://github.com/tironiluca/hvac-erp/issues/66))
 - [x] Cache sign-in resolution for a few seconds per user: `AccessCache` keyed by user, tenant and
   store (`Auth:AccessCacheSeconds`, default 5, 0 = off); `AccessChangeInterceptor` clears it on any
   save touching users, memberships, store access, stores or tenants, so revoking access is immediate
   on the instance that made the change and takes at most the TTL on the others.
-- [ ] Onboard a second tenant on a deployment.
+- [ ] Onboard a second tenant on a deployment. ([#67](https://github.com/tironiluca/hvac-erp/issues/67))
 
 ## 7. Statistics
 
@@ -395,11 +400,11 @@ the ERP".
 
 **Steps**
 - [ ] Metric definitions agreed (§22: is "purchase" the confirmation, the deposit or the ERP order?),
-  service + endpoint + tests on seeded demo data.
-- [ ] Statistics page (tiles, charts, filters, CSV) and fun facts.
+  service + endpoint + tests on seeded demo data. ([#68](https://github.com/tironiluca/hvac-erp/issues/68))
+- [ ] Statistics page (tiles, charts, filters, CSV) and fun facts. ([#69](https://github.com/tironiluca/hvac-erp/issues/69))
 - [ ] Once their data exists: lost reasons and win rate by reason (§13), margin and discount depth
   (§13), cash collected vs. outstanding (§13), first-time-fix rate and time on site (§15),
-  maintenance renewal rate and contract revenue (§16), stock turns (§19).
+  maintenance renewal rate and contract revenue (§16), stock turns (§19). ([#70](https://github.com/tironiluca/hvac-erp/issues/70))
 
 ## 8. Proper data tables for every list
 
@@ -524,7 +529,7 @@ exports, tenants / stores) becomes a real data grid that scales with the data.
   adds GIN indexes on `lower(column)` for the client columns and the repair description, which also
   serve the client list's search. `SearchServiceTests`, `SearchPostgresTests` (the plan uses the
   indexes, with and without an `extensions` schema), `SearchApiTests`.
-- [ ] Global search over unit serials once installed units exist (§16).
+- [ ] Global search over unit serials once installed units exist (§16). ([#71](https://github.com/tironiluca/hvac-erp/issues/71))
 - [x] Projection queries for the lists: `GetListAsync` in the quote and repair services loads full
   entities with `Include` and maps in memory; select the DTO in SQL when the paging contract lands
   (clients done: `ToPageAsync` takes the projection). Done for every list: each list endpoint
@@ -557,11 +562,11 @@ a developer running it, an operator deploying it.
 in CI.
 
 **Steps**
-- [ ] Demo seed + `docker-compose.yml` quick start, verified from a clean clone.
+- [ ] Demo seed + `docker-compose.yml` quick start, verified from a clean clone. ([#32](https://github.com/tironiluca/hvac-erp/issues/32))
 - [ ] README rewrite with features, concepts, deploy-your-own. *Front page done: pitch, badges,
   hero screenshot, features, screenshot gallery, getting started and community links above the
   reference sections. Still to do: concepts (roles, quote lifecycle, incentives worked example,
-  glossary), troubleshooting / FAQ, a deploy-your-own walkthrough.*
+  glossary), troubleshooting / FAQ, a deploy-your-own walkthrough.* ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30), [#72](https://github.com/tironiluca/hvac-erp/issues/72))
 - [x] Screenshot script and images; badges. *`frontend/scripts/screenshots.mjs` takes the README's
   seven screenshots (`docs/screenshots/`) against `npm start` with the API stubbed by invented data
   (no database or real client needed, nothing identifiable); CI, Security, licence and stack badges.*
@@ -708,7 +713,7 @@ Found by reading the code against a live-deployment threat model. Each item name
   ERP. A draft, or a confirmed quote nothing depends on, can still be deleted until §13 brings
   *Cancelled*.
 - [x] Deleting a quote, repair or installation deletes its PDF and attachment files.
-- [ ] Still open: F-Gas delete (goes with the void entry of §17).
+- [ ] Still open: F-Gas delete (goes with the void entry of §17). ([#73](https://github.com/tironiluca/hvac-erp/issues/73))
 - [x] Rate limiter, HSTS, forwarded headers, mock-ERP production guard (`Edge` section,
   `HvacErp.Api/Edge`). The proxy topology is a setting, `Edge:ForwardedHops`: unset, forwarded
   headers are ignored and anonymous requests are not limited, so a limiter keyed on the proxy's
@@ -739,7 +744,7 @@ Found by reading the code against a live-deployment threat model. Each item name
 - [ ] Anonymise a client: blank identity and contact fields while keeping the fiscal records the
   law requires, and blank that client's values in `audit_entries` (the trail keeps that it changed,
   not what). What to keep, for how long, and what happens to issued PDFs and photos is the §22
-  question *Erasing a client*.
+  question *Erasing a client*. ([#74](https://github.com/tironiluca/hvac-erp/issues/74))
 - [x] Quote numbering per store without races: `QuoteService.CreateAsync` numbers and inserts inside
   `IAppDbContext.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, storeId)` — a transaction holding
   `pg_advisory_xact_lock`, which waits across API instances and is released by the commit. Pricing
@@ -809,7 +814,7 @@ new policy shape.
   only to them, and the API refuses one newly chosen (400). The label is what PDFs and the ERP
   export print; screens keep naming codes through translations. Lookups are not audited (the audit
   log is per company).*
-- [ ] Crews board: drag installers between crews (today: the crew number in the installer form).
+- [ ] Crews board: drag installers between crews (today: the crew number in the installer form). ([#33](https://github.com/tironiluca/hvac-erp/issues/33))
 - [x] Product types, service items, extra types, price lists and their discount ladder. *Done:
   Settings → Company → Catalogue, on `/api/admin/{product-types,service-items,extra-types,price-lists}`
   (`AdminOnly`, migration `CatalogueAdmin`: `active` on service items, one index per list). Service
@@ -817,9 +822,9 @@ new policy shape.
   repair cannot be newly given a retired one (400); a coded service
   item the pricing reads keeps its code and stays active; an extra type's code is fixed once added;
   product types and price lists are deleted only when nothing names them.*
-- [ ] Products (every field, photo, active flag) on the same screens; price history.
-- [ ] Incentive schemes editor.
-- [ ] Price-list import / export; reprice policy.
+- [ ] Products (every field, photo, active flag) on the same screens; price history. ([#75](https://github.com/tironiluca/hvac-erp/issues/75))
+- [ ] Incentive schemes editor. ([#76](https://github.com/tironiluca/hvac-erp/issues/76))
+- [ ] Price-list import / export; reprice policy. ([#77](https://github.com/tironiluca/hvac-erp/issues/77))
 
 ## 13. Quote lifecycle — from enquiry to money
 
@@ -865,13 +870,13 @@ Nothing records a payment.
 
 **Steps**
 - [ ] Transition table + enforcement + `Sent` / `Lost` / `Expired` / `Cancelled`, lost reasons,
-  `valid_until` and the expiry job; delete guard from §11.
-- [ ] Follow-ups + dashboard tile.
-- [ ] Duplicate / new revision / new version actions, comparison view.
-- [ ] Send by e-mail and the acceptance page (after §18).
-- [ ] Payment terms, payments, receipt PDF.
-- [ ] Costs, margin, discount approval.
-- [ ] Ad-hoc line and memos.
+  `valid_until` and the expiry job; delete guard from §11. ([#78](https://github.com/tironiluca/hvac-erp/issues/78))
+- [ ] Follow-ups + dashboard tile. ([#79](https://github.com/tironiluca/hvac-erp/issues/79))
+- [ ] Duplicate / new revision / new version actions, comparison view. ([#80](https://github.com/tironiluca/hvac-erp/issues/80))
+- [ ] Send by e-mail and the acceptance page (after §18). ([#81](https://github.com/tironiluca/hvac-erp/issues/81))
+- [ ] Payment terms, payments, receipt PDF. ([#82](https://github.com/tironiluca/hvac-erp/issues/82))
+- [ ] Costs, margin, discount approval. ([#83](https://github.com/tironiluca/hvac-erp/issues/83))
+- [ ] Ad-hoc line and memos. ([#84](https://github.com/tironiluca/hvac-erp/issues/84))
 
 ## 14. One field calendar — installations, repairs, surveys
 
@@ -904,11 +909,11 @@ happened.
 - The hub is renamed from installations to calendar; its contract stays versioned for old tabs.
 
 **Steps**
-- [ ] `appointments` + migration + service with conflict rules + tests; repair visits editable.
-- [ ] Calendar on the new model: types, multi-slot blocks, unscheduled list, filters.
-- [ ] Appointment status and completion; dashboard "today" tile.
-- [ ] Holidays and leave in the conflict check; duration estimate.
-- [ ] ICS feeds; zones; optional geocoding port.
+- [ ] `appointments` + migration + service with conflict rules + tests; repair visits editable. ([#85](https://github.com/tironiluca/hvac-erp/issues/85))
+- [ ] Calendar on the new model: types, multi-slot blocks, unscheduled list, filters. ([#86](https://github.com/tironiluca/hvac-erp/issues/86))
+- [ ] Appointment status and completion; dashboard "today" tile. ([#87](https://github.com/tironiluca/hvac-erp/issues/87))
+- [ ] Holidays and leave in the conflict check; duration estimate. ([#88](https://github.com/tironiluca/hvac-erp/issues/88))
+- [ ] ICS feeds; zones; optional geocoding port. ([#89](https://github.com/tironiluca/hvac-erp/issues/89))
 
 ## 15. Technician mobile app (PWA)
 
@@ -936,11 +941,11 @@ boxes. Photos attach to quotes only.
 - Same Angular app, a `features/field/` area with its own shell, installable; no app store.
 
 **Steps**
-- [ ] `Installer` role, policies, RLS predicates, authorization matrix entries.
-- [ ] My day + job detail (online).
-- [ ] Checklists, photos on appointments, time on site.
-- [ ] Signature + completion report PDF + e-mail.
-- [ ] Offline queue and background upload; Playwright run on a phone viewport.
+- [ ] `Installer` role, policies, RLS predicates, authorization matrix entries. ([#90](https://github.com/tironiluca/hvac-erp/issues/90))
+- [ ] My day + job detail (online). ([#91](https://github.com/tironiluca/hvac-erp/issues/91))
+- [ ] Checklists, photos on appointments, time on site. ([#92](https://github.com/tironiluca/hvac-erp/issues/92))
+- [ ] Signature + completion report PDF + e-mail. ([#93](https://github.com/tironiluca/hvac-erp/issues/93))
+- [ ] Offline queue and background upload; Playwright run on a phone viewport. ([#94](https://github.com/tironiluca/hvac-erp/issues/94))
 
 ## 16. Installed equipment, warranty and maintenance contracts
 
@@ -971,12 +976,12 @@ as a repair type but each is created by hand.
   that produces a call list or a batch of offers — the pre-season service drive.
 
 **Steps**
-- [ ] Sites; address migration from clients and quotes.
-- [ ] Installed units, created at job completion; QR label PDF; unit page.
-- [ ] Client page.
-- [ ] Repairs linked to units; warranty state and claim tracking.
-- [ ] Plans, contracts, the generator job, renewal reminders.
-- [ ] Campaign filters.
+- [ ] Sites; address migration from clients and quotes. ([#95](https://github.com/tironiluca/hvac-erp/issues/95))
+- [ ] Installed units, created at job completion; QR label PDF; unit page. ([#96](https://github.com/tironiluca/hvac-erp/issues/96))
+- [ ] Client page. ([#97](https://github.com/tironiluca/hvac-erp/issues/97))
+- [ ] Repairs linked to units; warranty state and claim tracking. ([#98](https://github.com/tironiluca/hvac-erp/issues/98))
+- [ ] Plans, contracts, the generator job, renewal reminders. ([#99](https://github.com/tironiluca/hvac-erp/issues/99))
+- [ ] Campaign filters. ([#100](https://github.com/tironiluca/hvac-erp/issues/100))
 
 ## 17. F-Gas compliance register
 
@@ -1070,25 +1075,25 @@ product tracks what is communicated, what is due and what is late.
   access. Roles: Sales / Admin generate files and import receipts.
 
 **Steps**
-- [ ] Refrigerants lookup, record types, technician and certificates; migration of existing rows.
-- [ ] Register page and exports; the nav entry gets its route.
-- [ ] Unit link (after §16), leak-check schedule and due job.
-- [ ] Cylinder ledger and reconciliation.
+- [ ] Refrigerants lookup, record types, technician and certificates; migration of existing rows. ([#101](https://github.com/tironiluca/hvac-erp/issues/101))
+- [ ] Register page and exports; the nav entry gets its route. ([#102](https://github.com/tironiluca/hvac-erp/issues/102))
+- [ ] Unit link (after §16), leak-check schedule and due job. ([#103](https://github.com/tironiluca/hvac-erp/issues/103))
+- [ ] Cylinder ledger and reconciliation. ([#104](https://github.com/tironiluca/hvac-erp/issues/104))
 - [ ] **Italy — prerequisites** (needs a company with portal access): download the current XSD
   and the user manual from the portal's bulk-import section, plus one real summary XML, and add
-  the XSD to the repository; confirm the legal basis and the field rules (§22).
+  the XSD to the repository; confirm the legal basis and the field rules (§22). ([#105](https://github.com/tironiluca/hvac-erp/issues/105))
 - [ ] **Italy — data**: company certificate number per tenant, technician certificate per
   installer, maximum circuit charge and serial on installed units, Banca Dati equipment code on
-  installed units, communication state and due date on F-Gas records; migration + RLS + tests.
+  installed units, communication state and due date on F-Gas records; migration + RLS + tests. ([#106](https://github.com/tironiluca/hvac-erp/issues/106))
 - [ ] **Italy — submission file**: `INationalFGasRegister` and the Italian adapter generating the
   XML for a selection or a period, validated against the XSD in the product, with a per-record
-  "what is missing" report; Application tests on sample data validated against the schema.
+  "what is missing" report; Application tests on sample data validated against the schema. ([#107](https://github.com/tironiluca/hvac-erp/issues/107))
 - [ ] **Italy — receipts**: import of the portal's summary XML, storing equipment codes and
-  marking records communicated; storno flow for corrections.
+  marking records communicated; storno flow for corrections. ([#108](https://github.com/tironiluca/hvac-erp/issues/108))
 - [ ] **Italy — deadlines**: "to communicate" list and dashboard tile, reminders and overdue flag
-  through the notification outbox (§18).
+  through the notification outbox (§18). ([#109](https://github.com/tironiluca/hvac-erp/issues/109))
 - [ ] Revisit if the Chambers of Commerce publish an API: switch the Italian adapter to automatic
-  submission through an outbox, keeping the same states.
+  submission through an outbox, keeping the same states. ([#110](https://github.com/tironiluca/hvac-erp/issues/110))
 
 ## 18. Notifications and document archive
 
@@ -1120,11 +1125,11 @@ Goal: the product talks — to staff and to customers — and keeps what it issu
 
 **Steps**
 - [ ] Outbox, worker, e-mail channel, template editor, two events end to end (follow-up digest,
-  appointment reminder).
-- [ ] Consent flags, message log, unsubscribe.
-- [ ] Notification centre.
-- [ ] Document archive with versions; attachments everywhere.
-- [ ] SMS / messaging channel once a provider is chosen (§22).
+  appointment reminder). ([#111](https://github.com/tironiluca/hvac-erp/issues/111))
+- [ ] Consent flags, message log, unsubscribe. ([#112](https://github.com/tironiluca/hvac-erp/issues/112))
+- [ ] Notification centre. ([#113](https://github.com/tironiluca/hvac-erp/issues/113))
+- [ ] Document archive with versions; attachments everywhere. ([#114](https://github.com/tironiluca/hvac-erp/issues/114))
+- [ ] SMS / messaging channel once a provider is chosen (§22). ([#115](https://github.com/tironiluca/hvac-erp/issues/115))
 
 ## 19. Warehouse and purchasing
 
@@ -1158,12 +1163,12 @@ all.
 
 **Steps**
 - [ ] Items, locations, movement ledger, levels, the Warehouse policy; migration from
-  `products.stock`.
-- [ ] Receipts, issues, transfers, adjustments in `features/warehouse/`; scanning.
-- [ ] Reservation at confirmation and availability in the wizard.
-- [ ] Picking lists and van stock.
-- [ ] Suppliers, purchase orders, goods receipt, reorder list.
-- [ ] Stocktake, valuation, stock reports.
+  `products.stock`. ([#116](https://github.com/tironiluca/hvac-erp/issues/116))
+- [ ] Receipts, issues, transfers, adjustments in `features/warehouse/`; scanning. ([#117](https://github.com/tironiluca/hvac-erp/issues/117))
+- [ ] Reservation at confirmation and availability in the wizard. ([#118](https://github.com/tironiluca/hvac-erp/issues/118))
+- [ ] Picking lists and van stock. ([#119](https://github.com/tironiluca/hvac-erp/issues/119))
+- [ ] Suppliers, purchase orders, goods receipt, reorder list. ([#120](https://github.com/tironiluca/hvac-erp/issues/120))
+- [ ] Stocktake, valuation, stock reports. ([#121](https://github.com/tironiluca/hvac-erp/issues/121))
 
 ## 20. Platform and quality
 
@@ -1173,11 +1178,11 @@ Not features; they keep the features above cheap to build and safe to run.
   add about eight more jobs (expiry, follow-up digest, reminders, maintenance and leak-check
   generators, notification sender, reorder). A small scheduler over one `jobs` table, claiming
   with `FOR UPDATE SKIP LOCKED` (as the ERP outbox already does, `ErpExportClaims`), last run and
-  outcome visible to admins, safe on several instances.
+  outcome visible to admins, safe on several instances. ([#122](https://github.com/tironiluca/hvac-erp/issues/122))
 - [ ] **Generated API client**: the SPA's `core/models/*.ts` are written by hand next to the C#
-  DTOs. Generate the TypeScript types from the OpenAPI document in CI and fail on drift.
+  DTOs. Generate the TypeScript types from the OpenAPI document in CI and fail on drift. ([#35](https://github.com/tironiluca/hvac-erp/issues/35))
 - [ ] **End-to-end smoke suite** (Playwright, already in §8 and §9): sign in, create a quote
-  through the wizard, generate the PDF, confirm, schedule by drag, complete on a phone viewport.
+  through the wizard, generate the PDF, confirm, schedule by drag, complete on a phone viewport. ([#123](https://github.com/tironiluca/hvac-erp/issues/123))
 - [x] **Migrations on deploy**: `dotnet HvacErp.Api.dll migrate` (`DatabaseMigrator`; `--list`
   shows applied / pending only) runs as the host's pre-deploy command from the same image and
   settings as the API; a failing migration exits non-zero and stops the deploy. It warns about
@@ -1192,8 +1197,8 @@ Not features; they keep the features above cheap to build and safe to run.
   (`CurrentUserService.moduleOn`, `moduleGuard`). With `Erp` off, confirming queues no order, the
   worker sends nothing and the dashboard's failed-orders tile stays at zero. A list of modules to
   switch *off*, so a deployment that sets nothing keeps everything, as before.
-  - [ ] Per tenant, with plans (§6).
-  - [ ] Warehouse and the technician app join `AppModules` when they are built (§19, §15).
+  - [ ] Per tenant, with plans (§6). ([#124](https://github.com/tironiluca/hvac-erp/issues/124))
+  - [ ] Warehouse and the technician app join `AppModules` when they are built (§19, §15). ([#125](https://github.com/tironiluca/hvac-erp/issues/125))
 - [x] **Telemetry**: OpenTelemetry traces (requests except `/health`, outgoing HTTP, SQL) and
   metrics (requests, HTTP, runtime, `hvac.jobs.*`, `hvac.erp.outbox.*` pending / failed / oldest
   age) to any OTLP endpoint, on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`Observability/Telemetry.cs`,
@@ -1209,7 +1214,7 @@ Not features; they keep the features above cheap to build and safe to run.
   Measured 2–6 ms each: at this size the planner rightly prefers sequential scans for counts, so
   the budget is a time, not a plan shape. Revisit with real volumes (×100) once a tenant has them.
 - [ ] **Backups**: point-in-time recovery or scheduled dumps, storage included, and a restore
-  drill written down.
+  drill written down. ([#126](https://github.com/tironiluca/hvac-erp/issues/126))
 - [x] **Legacy import tool — clients and catalogue**: `dotnet run -- import <kind> <file.csv> …
   [--apply] [--tenant <id>]` loads clients (by `code`, with source and referral), price lists (by
   description, with discount tiers) and units (by price list + brand + model) from CSV exports of a
@@ -1219,7 +1224,7 @@ Not features; they keep the features above cheap to build and safe to run.
   `LegacyImporter`, `LegacyImporterTests`, `LegacyImportPostgresTests`; README *Importing from a
   previous system*.
 - [ ] **Legacy import tool — open quotes and repairs**: same command and rules; needs the client
-  and catalogue keys above, plus a mapping of the old system's statuses onto the lookup codes.
+  and catalogue keys above, plus a mapping of the old system's statuses onto the lookup codes. ([#127](https://github.com/tironiluca/hvac-erp/issues/127))
 - [x] **More languages**: a third language is data. UI: `public/i18n/<code>.json` plus its code in
   `UI_LANGUAGES` (`core/i18n/languages.ts`, which Transloco, the language menu and `write-env.mjs`'s
   check of `HVAC_DEFAULT_LANGUAGE` read). PDF: a label set registered in `PdfLabels.ByLanguage`,
@@ -1228,10 +1233,10 @@ Not features; they keep the features above cheap to build and safe to run.
   in every file, file set = `UI_LANGUAGES`, `PDF_LANGUAGES` = `PdfLabels`' registry);
   `PdfLanguageTests` (every caption and every default heading English has, per supported
   language).
-- [ ] `prettier --check` in CI once the existing files are tidied (from §21).
+- [ ] `prettier --check` in CI once the existing files are tidied (from §21). ([#29](https://github.com/tironiluca/hvac-erp/issues/29))
 - [ ] **Angular 22 upgrade** before 2027-03-31: removes the `tar` exception from
   `frontend/audit-allowlist.json` (the Security workflow fails once it expires) and the moderate
-  advisories left in the CLI / build tooling. Then the allowlist should be empty.
+  advisories left in the CLI / build tooling. Then the allowlist should be empty. ([#44](https://github.com/tironiluca/hvac-erp/issues/44))
 
 ## 21. Operations checklist for a deployment
 
@@ -1283,7 +1288,8 @@ Not code — settings each deployment should have. See the README's *Deployment*
 
 ## 22. Open product questions
 
-Each needs a business decision, not just code.
+Each needs a business decision, not just code. An open question has a `Decide: …` issue for the
+discussion; record the answer here and close it.
 
 - ~~Multi-tenancy: yes or no~~ — **decided: yes**, built in §6. What it left open:
   - ~~How the login page finds its tenant for per-tenant branding~~ — **decided: shared login,
@@ -1291,43 +1297,43 @@ Each needs a business decision, not just code.
     applies once its members sign in. No DNS per tenant; host-name lookup can be added later (§6).
   - **Shared lookups**: statuses, VAT options, day slots and departments are one set for every
     tenant. Is that enough, or does a tenant need its own labels, colours or VAT set (another
-    country)?
+    country)? ([#45](https://github.com/tironiluca/hvac-erp/issues/45))
   - **Support access**: a platform administrator cannot see a tenant's data without a membership.
-    Keep it that way, or add an audited "act as" for support?
+    Keep it that way, or add an audited "act as" for support? ([#46](https://github.com/tironiluca/hvac-erp/issues/46))
   - **Clients across stores**: clients belong to the tenant and every store sees them. Confirm, or
-    restrict a store to the clients it created.
+    restrict a store to the clients it created. ([#47](https://github.com/tironiluca/hvac-erp/issues/47))
 - **Erasing a client** (§11): on a request to erase, which records stay (issued quotes, orders
   sent to the ERP, F-Gas records — fiscal and compliance evidence) and for how long; whether their
   PDFs and photos are kept, regenerated without the name or deleted; and whether a client with
-  nothing legally kept is deleted outright rather than anonymised.
+  nothing legally kept is deleted outright rather than anonymised. ([#48](https://github.com/tironiluca/hvac-erp/issues/48))
 - **Who issues invoices** — the main ERP, or this product? It sets the scope of payments (§13) and
-  whether an e-invoicing hand-off is needed (§10).
+  whether an e-invoicing hand-off is needed (§10). ([#49](https://github.com/tironiluca/hvac-erp/issues/49))
 - **Do installers sign in?** §15 assumes a login per installer; the alternative is one shared
-  device login per crew, which weakens the audit trail and the F-Gas technician attribution.
+  device login per crew, which weakens the audit trail and the F-Gas technician attribution. ([#50](https://github.com/tironiluca/hvac-erp/issues/50))
 - **What counts as acceptance** (§13): a click with an e-mailed code, or a qualified electronic
-  signature through a provider?
+  signature through a provider? ([#51](https://github.com/tironiluca/hvac-erp/issues/51))
 - **Message channels and provider** (§18): e-mail only, or SMS / a messaging app too, and on whose
-  account.
+  account. ([#52](https://github.com/tironiluca/hvac-erp/issues/52))
 - ~~Which market's F-Gas register~~ — **decided: Italy**, the Banca Dati F-gas (§17). Still to
   confirm before building it: the legal basis in force (DPR 146/2018 or a newer decree
   implementing Reg. (EU) 2024/573) and its field rules; the current XSD version; who in each
   company uploads (legal representative or a delegate with SPID / CNS); and whether the product
   should also send the intervention report to the equipment's operator, which the Banca Dati
-  can do.
+  can do. ([#53](https://github.com/tironiluca/hvac-erp/issues/53))
 - **Reprice policy for drafts** (§12): keep the prices a draft was quoted at, or follow the
-  catalogue.
+  catalogue. ([#54](https://github.com/tironiluca/hvac-erp/issues/54))
 - **Fields with no home yet**: a surveyor distinct from the agent (proposed: the survey
   appointment of §13); a free-text quote memo and an "additional option" memo; an ad-hoc one-off
   priced line (today `ManualDiscount` + `Rounding` are the escape hatches for an off-catalogue
-  amount) — all three proposed in §13.
+  amount) — all three proposed in §13. ([#55](https://github.com/tironiluca/hvac-erp/issues/55))
 - **Client code auto-sequence**: codes are entered by hand, guarded only by a unique index (409).
-  Generate the next code per series, or keep manual entry?
+  Generate the next code per series, or keep manual entry? ([#56](https://github.com/tironiluca/hvac-erp/issues/56))
 - **Status transition rules are unenforced**: any quote / repair status change is allowed (the
   history is recorded, the legality is not). §13 proposes the quote machine; the repair machine
-  needs the same decision — confirm the ten states and their legal moves.
+  needs the same decision — confirm the ten states and their legal moves. ([#57](https://github.com/tironiluca/hvac-erp/issues/57))
 - **Delete permissions**: client deletes are Admin-only and refused while the client has quotes or
   repairs; repair and quote deletes are Sales / Admin. §11 proposes cancelling instead of deleting
-  anything confirmed. Confirm per deployment.
+  anything confirmed. Confirm per deployment. ([#58](https://github.com/tironiluca/hvac-erp/issues/58))
 - **Placeholder prices**: ducted-accessory `service_items` are seeded with placeholder prices and the
   WEEE take-back amount is a default; a deployment sets real figures.
-- **ERP target** (§5) and the **definition of "purchase"** for statistics (§7).
+- **ERP target** (§5) and the **definition of "purchase"** for statistics (§7). ([#59](https://github.com/tironiluca/hvac-erp/issues/59), [#60](https://github.com/tironiluca/hvac-erp/issues/60))
