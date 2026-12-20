@@ -42,6 +42,12 @@ same pull request as the change; cutting a release moves those lines under the d
   is not; Dependabot skips it until the fonts are bundled
   ([#42](https://github.com/tironiluca/hvac-erp/issues/42)). No migration or new setting.
 
+### Fixed
+- **Welcome and Labeler** never ran on pull requests: their `pull_request_target` runs failed at
+  startup. They now run from `main` through `workflow_run` after a new *Pull request intake* workflow,
+  which runs on the pull request with no permissions and only records its number. Nothing to do for
+  a deployment.
+
 ## 2026-12-20
 
 The first published release.

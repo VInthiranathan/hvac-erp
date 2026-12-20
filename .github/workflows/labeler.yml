@@ -1,13 +1,16 @@
 name: Labeler
 
 # Adds path labels (backend, frontend, database, translations, documentation, github_actions) to
-# pull requests, forks included. `pull_request_target` runs this file from `main` with a token that
-# can write labels; it never checks out or runs the pull request's code.
+# pull requests, forks included. It runs from `main` after *Pull request intake*, with a token that
+# can write labels; it reads only the pull request's number from that run and never checks out or
+# runs the pull request's code. The labels' rules are .github/labeler.yml, read from `main`.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [Pull request intake]
+    types: [completed]
 
 permissions:
+  actions: read
   contents: read
   pull-requests: write
 
@@ -15,5 +18,22 @@ jobs:
   label:
     name: Path labels
     runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success'
     steps:
+      - name: Which pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$REPO" --name pull-request --dir pr
+          number=$(head -c 20 pr/number | tr -d '\n')
+          # The file comes from a run on the pull request: accept a number and nothing else.
+          [[ "$number" =~ ^[0-9]{1,9}$ ]] || { echo "::error::Not a pull request number."; exit 1; }
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
       - uses: actions/labeler@v7
+        with:
+          pr-number: ${{ steps.pr.outputs.number }}
