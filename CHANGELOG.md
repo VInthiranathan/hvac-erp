@@ -90,6 +90,15 @@ same pull request as the change.
   sign-in pages. `npm run check:a11y` runs in CI; `frontend/scripts/a11y-audit.mjs` is the full
   audit. No migration.
 
+### Changed
+- Frontend dependencies (Dependabot #37, minus one): `@supabase/supabase-js` 2.120, `@sentry/angular`
+  11.27, `@jsverse/transloco` 8.4.1, `tslib` 2.9, `zone.js` 0.16.4, `prettier` 3.10.
+  `@material/material-color-utilities` stays on 0.3: 0.4.0 has an unresolvable ES module import, and
+  Dependabot skips it. The initial bundle is now 919 kB, over the 900 kB warning budget (error at
+  1.2 MB), mostly from the larger Supabase client. GitHub Actions moved to `checkout` v7,
+  `setup-node` v7, `setup-dotnet` v6 and `upload-artifact` v7 (Dependabot #36). No migration or new
+  setting.
+
 ### Fixed
 - The API refused nothing when a client, quote, installation, repair visit or member was given a
   retired installer, operator or client source (only the pickers hid them): such a newly chosen entry

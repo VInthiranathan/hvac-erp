@@ -31,6 +31,11 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # 0.4.0 ships an ES module import without its .js extension
+      # (scheme/scheme_content.js -> ../dynamiccolor/dynamic_scheme), which Node cannot resolve,
+      # so the Vitest suites that load the theme fail. Drop this once a fixed release is out.
+      - dependency-name: "@material/material-color-utilities"
+        versions: ["0.4.0"]
 
   - package-ecosystem: github-actions
     directory: /
