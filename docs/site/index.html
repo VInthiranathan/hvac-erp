@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HVAC ERP — open-source ERP for HVAC installers</title>
+<meta name="description" content="Quotes with automatic pricing, a shared installation calendar, repairs, F-Gas records and ERP export for heating and air-conditioning installers. .NET 10, Angular 21, Supabase. MIT licensed.">
+<meta property="og:title" content="HVAC ERP">
+<meta property="og:description" content="Open-source ERP for HVAC installers: quotes, installation calendar, repairs, F-Gas records.">
+<meta property="og:image" content="screenshots/installation-calendar.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#000,#f2f2f2);--red:light-dark(#e4002b,#ff3b55);--grey:light-dark(#dcdcdc,#333);--mute:light-dark(#5e5e5e,#a3a3a3);--panel:light-dark(#f3f3f3,#181818)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);border-top:6px solid var(--ink)}
+.in{max-width:1180px;margin:0 auto}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,7vw,84px);letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:20px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lead{font-size:clamp(19px,2vw,23px);margin-top:18px;max-width:46ch}
+.red{color:var(--red)}
+.mute{color:var(--mute);font-size:15px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.cta a{display:inline-block;padding:12px 20px;border:2px solid var(--ink);text-decoration:none;font-weight:700;min-height:48px}
+.cta a.primary{background:var(--red);border-color:var(--red);color:#fff}
+.cta a:hover{text-decoration:underline}
+.hero{margin-top:36px;border:2px solid var(--ink);display:block;width:100%;height:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:clamp(20px,3vw,36px)}
+.grid>div{border-top:2px solid var(--ink);padding-top:12px}
+.grid h3{font-size:19px;margin:0 0 6px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+.shots figure{margin:0}
+.shots img{width:100%;height:auto;border:1px solid var(--grey);display:block}
+.shots figcaption{font-size:15px;color:var(--mute);margin-top:6px}
+.links{list-style:none;margin:0;padding:0}
+.links li{padding:12px 0;border-bottom:1px solid var(--grey)}
+.links a{font-weight:700}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<section class="band" style="border-top-color:var(--red)">
+<div class="in">
+<p class="mute">Open source · MIT · .NET 10 · Angular 21 · Supabase</p>
+<h1>HVAC <span class="red">ERP</span></h1>
+<p class="lead">Quotes with automatic pricing, a shared installation calendar, repairs and F-Gas records: the day-to-day of a heating and air-conditioning installer, in one web app.</p>
+<div class="cta">
+<!-- demo-link -->
+<a href="https://github.com/tironiluca/hvac-erp">Source on GitHub</a>
+<a href="https://github.com/tironiluca/hvac-erp#getting-started">Run it yourself</a>
+<a href="roadmap/">Roadmap</a>
+</div>
+<img class="hero" src="screenshots/installation-calendar.png" width="1600" height="960" alt="The installation calendar: a week of bookings per crew and day slot, with invented demo data.">
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>What it does</h2>
+<div class="grid">
+<div><h3>Quotes</h3><p>A guided wizard prices units, ducting, extras, incentives and VAT blends from the catalogue, then renders a PDF in the company's own look.</p></div>
+<div><h3>Installation calendar</h3><p>Crews, day slots and confirmed quotes on one live grid; everyone sees a move as it happens.</p></div>
+<div><h3>Repairs</h3><p>From the first call to payment, with statuses, urgency, bulk actions and an audit trail.</p></div>
+<div><h3>F-Gas records</h3><p>Refrigerant interventions per unit, ready for the compliance register.</p></div>
+<div><h3>Companies and stores</h3><p>Several companies on one deployment, each with stores, roles and row-level security in Postgres.</p></div>
+<div><h3>ERP export</h3><p>A confirmed quote becomes an order in the company's main ERP through a pluggable adapter.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>Screens</h2>
+<div class="shots">
+<figure><img src="screenshots/dashboard.png" width="1600" height="960" loading="lazy" alt="Dashboard with open quotes, repairs by status and this week's installations."><figcaption>Dashboard</figcaption></figure>
+<figure><img src="screenshots/quotes.png" width="1600" height="960" loading="lazy" alt="The quotes list with status, client and price columns."><figcaption>Quotes</figcaption></figure>
+<figure><img src="screenshots/repairs-bulk-actions.png" width="1600" height="960" loading="lazy" alt="The repairs list with two rows selected for a bulk status change."><figcaption>Repairs, bulk actions</figcaption></figure>
+<figure><img src="screenshots/dashboard-dark.png" width="1600" height="960" loading="lazy" alt="The dashboard in the dark theme."><figcaption>Dark theme</figcaption></figure>
+</div>
+<p class="mute" style="margin-top:16px">All names and amounts are invented.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>For developers</h2>
+<ul class="links">
+<li><a href="api/">API reference</a> — every endpoint of the .NET API, generated from its OpenAPI document.</li>
+<li><a href="roadmap/">Roadmap dashboard</a> — what is done, what is next and the open product questions.</li>
+<li><a href="https://github.com/tironiluca/hvac-erp/issues?q=is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a> — small, self-contained places to start.</li>
+<li><a href="https://github.com/tironiluca/hvac-erp/blob/main/CONTRIBUTING.md">Contributing</a> and <a href="https://github.com/tironiluca/hvac-erp/discussions">Discussions</a>.</li>
+</ul>
+</div>
+</section>
+</main>
+<footer class="band"><div class="in">HVAC ERP is MIT licensed. This site is built from the repository's <code>main</code> branch by GitHub Actions.</div></footer>
+</body>
+</html>

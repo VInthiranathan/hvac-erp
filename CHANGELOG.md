@@ -20,6 +20,14 @@ same pull request as the change; cutting a release moves those lines under the d
   on pull requests (`backend`, `frontend`, `database`, `translations`, `documentation`,
   `github_actions`) and a welcome comment for a first issue or pull request. Nothing to do for a
   deployment; code scanning results appear under *Security → Code scanning*.
+- **Project site** on GitHub Pages (`.github/workflows/pages.yml`): a landing page, the roadmap
+  dashboard and an API reference generated from the OpenAPI document, rebuilt from every push to
+  `main`. It needs Pages turned on once (Settings → Pages → Source: GitHub Actions).
+- **Deploy your own faster**: *Deploy to Render* (`render.yaml`, the API with its pre-deploy
+  migration) and *Deploy with Vercel* (the SPA) buttons in the README, and each release publishes
+  the API image to `ghcr.io/tironiluca/hvac-erp-api` (`:<version>`, `:latest`).
+- **OpenSSF Scorecard** (`.github/workflows/scorecard.yml`) with its README badge. No migration or
+  new setting for any of these.
 
 ### Changed
 - Backend dependencies (Dependabot #40, minus one): ASP.NET Core / EF Core 10.0.16 (and the pinned

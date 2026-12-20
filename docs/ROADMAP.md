@@ -574,6 +574,11 @@ in CI.
   routed to private reporting), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SUPPORT.md`,
   Dependabot (weekly, grouped minor and patch for NuGet, npm and GitHub Actions), `good first issue`
   / `help wanted` issues drawn from this roadmap (#28–#35), GitHub Discussions for questions and ideas.
+- [x] Project site and deploy shortcuts. *`pages.yml` publishes [the site](https://tironiluca.github.io/hvac-erp/)
+  from `main`: a landing page (`docs/site/`), the roadmap dashboard and an API reference rendered from
+  the OpenAPI document. *Deploy to Render* (`render.yaml`) and *Deploy with Vercel* buttons; each
+  release pushes the API image to `ghcr.io`; an OpenSSF Scorecard badge.*
+- [ ] Try-it demo on the project site: the SPA with an in-browser API over invented data. ([#129](https://github.com/tironiluca/hvac-erp/issues/129))
 - [x] Link check in CI: *Markdown links* (`.github/scripts/check-links.mjs`, no dependencies) fails
   on a relative link to a missing file or a `#anchor` with no matching heading; external links are
   not fetched (they fail for reasons outside the repository).
