@@ -1,15 +1,15 @@
 name: Pages
 
 # The project site on GitHub Pages, built from main: a landing page (docs/site/), the roadmap
-# dashboard (docs/dashboard/index.html) and an API reference rendered from the API's OpenAPI
-# document. Pull requests that touch the site build it without deploying. Deploying needs Pages
+# dashboard (docs/dashboard/index.html), an API reference rendered from the API's OpenAPI document
+# and the try-it demo (the SPA's `demo` build, answering from invented data in the browser). Pull requests that touch the site build it without deploying. Deploying needs Pages
 # turned on once (Settings → Pages → Source: GitHub Actions); until then the deploy is skipped with
 # a notice rather than failing.
 on:
   push:
     branches: [main]
   pull_request:
-    paths: ["docs/site/**", ".github/workflows/pages.yml"]
+    paths: ["docs/site/**", "frontend/demo/**", "frontend/src/app/demo/**", "frontend/angular.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Landing page, screenshots and roadmap dashboard
         run: |
@@ -70,6 +72,15 @@ jobs:
           cp "$RUNNER_TEMP/openapi.json" _site/api/openapi.json
           npx --yes @redocly/cli@2.97.0 build-docs "$RUNNER_TEMP/openapi.json" \
             --output _site/api/index.html --title "HVAC ERP API reference" --inlineBundle
+
+      - name: Try-it demo
+        # The SPA with an in-browser API over frontend/demo/data.json (see the README, *Try-it demo*):
+        # no server, no keys. The environment keeps its placeholders, which the demo answers for.
+        working-directory: frontend
+        run: |
+          npm ci
+          npx ng build --configuration demo --base-href /${GITHUB_REPOSITORY#*/}/demo/ --output-path "$RUNNER_TEMP/demo"
+          cp -r "$RUNNER_TEMP/demo/browser" ../_site/demo
 
       - uses: actions/upload-pages-artifact@v5
         with:

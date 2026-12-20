@@ -578,7 +578,11 @@ in CI.
   from `main`: a landing page (`docs/site/`), the roadmap dashboard and an API reference rendered from
   the OpenAPI document. *Deploy to Render* (`render.yaml`) and *Deploy with Vercel* buttons; each
   release pushes the API image to `ghcr.io`; an OpenSSF Scorecard badge.*
-- [ ] Try-it demo on the project site: the SPA with an in-browser API over invented data. ([#129](https://github.com/tironiluca/hvac-erp/issues/129))
+- [x] Try-it demo on the project site: the SPA with an in-browser API over invented data. ([#129](https://github.com/tironiluca/hvac-erp/issues/129))
+  *[`/demo/`](https://tironiluca.github.io/hvac-erp/demo/) is the `demo` build: an in-browser API
+  (`frontend/src/app/demo/`) over the API's own answers to the demo seed, recorded by
+  `DemoDataExport` into `frontend/demo/data.json`; edits last for the visit; PDFs, uploads and the
+  ERP need the server. README, *Try-it demo*.*
 - [x] Link check in CI: *Markdown links* (`.github/scripts/check-links.mjs`, no dependencies) fails
   on a relative link to a missing file or a `#anchor` with no matching heading; external links are
   not fetched (they fail for reasons outside the repository).

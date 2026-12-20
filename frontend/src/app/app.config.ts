@@ -21,6 +21,7 @@ import { ReportingErrorHandler } from './core/services/error-reporting';
 import { BrandingService } from './core/services/branding.service';
 import { environment } from '../environments/environment';
 import { UI_LANGUAGES } from './core/i18n/languages';
+import { DEMO_INTERCEPTORS, DEMO_PROVIDERS } from './demo/demo';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -28,7 +29,7 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useClass: ReportingErrorHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([correlationInterceptor, authInterceptor, tenantInterceptor, forbiddenInterceptor])),
+    provideHttpClient(withInterceptors([...DEMO_INTERCEPTORS, correlationInterceptor, authInterceptor, tenantInterceptor, forbiddenInterceptor])),
     // Theme the app from the stored white-label branding before the first route renders
     // (login page included). Tolerant of a slow/unreachable API — falls back to the SCSS theme.
     provideAppInitializer(() => inject(BrandingService).loadForBootstrap()),
@@ -43,5 +44,7 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
+    // Empty except in the try-it demo build (angular.json, configuration `demo`).
+    ...DEMO_PROVIDERS,
   ],
 };

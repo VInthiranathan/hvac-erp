@@ -1,0 +1,1055 @@
+import { AuditAction, AuditChange, AuditEntry } from '../core/models/audit.model';
+import { CompanyBranding, CurrentUser, PortalBranding } from '../core/models/branding.model';
+import { Client, ClientDataExport } from '../core/models/client.model';
+import { ActivityItem, Dashboard } from '../core/models/dashboard.model';
+import { ErpConnection } from '../core/models/erp-export.model';
+import { FGasRecord } from '../core/models/fgas-record.model';
+import { InstallationListItem, ScheduledInstallation } from '../core/models/installation.model';
+import {
+  ExtraType,
+  IncentiveScheme,
+  LookupItem,
+  Operator,
+  Product,
+  RepairStatusLookup,
+  ServiceItem,
+  StructuralLookup,
+  VatOptionLookup,
+} from '../core/models/lookup.model';
+import { CompanyDetail, Member, StoreDetail, TenantSummary } from '../core/models/admin.model';
+import { PdfTemplate } from '../core/models/pdf-template.model';
+import { QuoteDetail, QuoteListItem, QuoteStatus, UpsertQuoteRequest } from '../core/models/quote.model';
+import { RepairDetail, RepairListItem, UpsertRepairRequest } from '../core/models/repair.model';
+import { estimateQuotePrice } from '../features/quotes/quote-price-estimate';
+import { DemoData, shiftDates, weeksSince } from './demo-data';
+
+/** One call to the API, as the demo sees it: the path after `/api`, the query and the JSON body. */
+export interface DemoRequest {
+  method: string;
+  path: string;
+  params: URLSearchParams;
+  body: unknown;
+}
+
+export interface DemoResponse {
+  status: number;
+  body: unknown;
+}
+
+/** Said, with a 400, to anything the demo cannot do without the real API (PDFs, uploads, the ERP). */
+export const NOT_IN_DEMO =
+  'Not available in the demo: this needs the real API (PDFs, uploads and the ERP run on the server). Everything else works and stays in this tab.';
+
+const DEMO_USER = 'demo@example.com';
+const DEMO_NAME = 'Demo user';
+
+type Row = { id: number } & Record<string, unknown>;
+type Handler = (match: RegExpExecArray, request: DemoRequest) => DemoResponse;
+
+const ok = (body: unknown): DemoResponse => ({ status: 200, body });
+const noContent = (): DemoResponse => ({ status: 204, body: null });
+const problem = (status: number, detail: string): DemoResponse => ({ status, body: { status, title: detail, detail } });
+const notFound = () => problem(404, 'Not found in the demo data.');
+const notInDemo = () => problem(400, NOT_IN_DEMO);
+
+const day = (iso: string | null | undefined) => (iso ?? '').slice(0, 10);
+const lower = (value: unknown) => String(value ?? '').toLowerCase();
+const clone = <T>(value: T): T => structuredClone(value);
+
+/**
+ * The API of the try-it demo, in the browser: list endpoints with the real paging, sorting, search
+ * and filters (README, *Lists and paging*), detail endpoints, and edits kept in memory for the
+ * visit. Quotes are priced by the SPA's own estimate, which mirrors `QuotePricingService`.
+ */
+export class DemoApi {
+  private readonly now: () => Date;
+  private readonly responses = new Map<string, unknown>();
+  private readonly clients: Client[];
+  private readonly quotes: QuoteDetail[];
+  private readonly repairs: RepairDetail[];
+  private readonly installations: ScheduledInstallation[];
+  private readonly fgas: FGasRecord[];
+  private readonly products: Product[];
+  private readonly reference: Record<string, Row[]>;
+  private readonly audit: AuditEntry[];
+  private readonly templates: PdfTemplate[];
+  private readonly members: Member[];
+  private readonly repairEvents: ActivityItem[] = [];
+  private nextId = 100_000;
+  private readonly routes: [string, RegExp, Handler][] = [];
+
+  constructor(raw: DemoData, now: () => Date = () => new Date()) {
+    this.now = now;
+    const data = shiftDates(clone(raw), 7 * weeksSince(raw.recordedAt, now()));
+    for (const [path, body] of Object.entries(data.responses)) {
+      this.responses.set(path.replace(/^\/api/, ''), body);
+    }
+    this.clients = data.clients;
+    this.quotes = data.quotes;
+    this.repairs = data.repairs;
+    this.installations = data.installations;
+    this.fgas = data.fgasRecords;
+    this.products = data.products;
+    this.reference = data.reference as Record<string, Row[]>;
+    this.audit = data.auditEntries;
+    this.responses.set('/erp-exports', data.erpExports);
+    this.templates = (this.get<{ id: number }[]>('/pdf-templates') ?? [])
+      .map((t) => this.get<PdfTemplate>(`/pdf-templates/${t.id}`))
+      .filter((t): t is PdfTemplate => !!t);
+    this.members = [
+      member(1, DEMO_USER, DEMO_NAME, 'Admin', true),
+      member(2, 'sales@example.com', 'Sales colleague', 'Sales', false),
+      member(3, 'warehouse@example.com', 'Warehouse colleague', 'Warehouse', false),
+    ];
+    this.register();
+  }
+
+  /** Answers one call. Unknown reads are 404s and unknown writes 400s, both said in the console. */
+  handle(request: DemoRequest): DemoResponse {
+    const method = request.method.toUpperCase();
+    for (const [m, pattern, handler] of this.routes) {
+      if (m !== method) continue;
+      const match = pattern.exec(request.path);
+      if (match) return clone(handler(match, request));
+    }
+    console.warn(`[demo] no handler for ${method} ${request.path}`);
+    return method === 'GET' ? notFound() : notInDemo();
+  }
+
+  // ---- Routing ---------------------------------------------------------------------------------
+
+  private on(method: string, path: string, handler: Handler): void {
+    const pattern = new RegExp(`^${path.replace(/\{(\w+)\}/g, '([^/]+)')}$`);
+    this.routes.push([method, pattern, handler]);
+  }
+
+  private register(): void {
+    this.on('GET', '/me', () => ok(this.me()));
+    this.on('GET', '/dashboard', (_, r) => ok(this.dashboard(r.params.get('weekStart'))));
+    this.on('GET', '/search', (_, r) => ok(this.search(r.params.get('q') ?? '', Number(r.params.get('limit') ?? 5))));
+
+    // Clients
+    this.on('GET', '/clients', (_, r) =>
+      this.page(this.clients, r.params, {
+        sorts: { fullName: (c) => c.fullName, code: (c) => c.code, city: (c) => c.city, source: (c) => c.sourceDescription },
+        defaultSort: 'fullName',
+        search: (c, t) => [c.fullName, c.code, c.phone, c.mobile].some((v) => lower(v).includes(t)),
+        filters: {
+          sourceId: (c, v) => String(c.sourceId) === v,
+          city: (c, v) => lower(c.city) === lower(v),
+        },
+      }),
+    );
+    this.on('GET', '/clients/{id}/export', (m) => this.clientExport(+m[1]));
+    this.on('GET', '/clients/{id}', (m) => this.found(this.clients.find((c) => c.id === +m[1])));
+    this.on('POST', '/clients', (_, r) => ok(this.saveClient(null, r.body as Client)));
+    this.on('PUT', '/clients/{id}', (m, r) => this.withRow(this.clients, +m[1], () => ok(this.saveClient(+m[1], r.body as Client))));
+    this.on('DELETE', '/clients/{id}', (m) => {
+      const id = +m[1];
+      if (this.quotes.some((q) => q.clientId === id) || this.repairs.some((r) => r.clientId === id)) {
+        return problem(409, 'This client has quotes or repairs, so it cannot be deleted.');
+      }
+      return this.remove(this.clients, id, 'Client');
+    });
+
+    // Quotes
+    this.on('GET', '/quotes', (_, r) =>
+      this.page(this.quotes.map((q) => this.quoteListItem(q)), r.params, {
+        sorts: {
+          createdAt: (q) => q.createdAt,
+          number: (q) => q.number * 10_000 + q.version * 100 + q.revision,
+          client: (q) => q.clientName,
+          department: (q) => q.department,
+          status: (q) => q.currentStatus,
+          finalPrice: (q) => q.finalPrice,
+        },
+        defaultSort: 'createdAt:desc',
+        search: (q, t) => String(q.number).includes(t) || lower(q.clientName).includes(t) || lower(q.clientCode).includes(t),
+        filters: {
+          clientId: (q, v) => String(q.clientId) === v,
+          status: (q, v) => q.currentStatus === v,
+          department: (q, v) => q.department === v,
+        },
+      }),
+    );
+    this.on('GET', '/quotes/{id}/erp-export', () => ok(null));
+    this.on('GET', '/quotes/{id}', (m) => this.found(this.quotes.find((q) => q.id === +m[1])));
+    this.on('POST', '/quotes', (_, r) => ok(this.saveQuote(null, r.body as UpsertQuoteRequest)));
+    this.on('PUT', '/quotes/{id}', (m, r) => this.withRow(this.quotes, +m[1], () => ok(this.saveQuote(+m[1], r.body as UpsertQuoteRequest))));
+    this.on('POST', '/quotes/{id}/survey', (m) => this.moveQuote(+m[1], 'SurveyDone'));
+    this.on('POST', '/quotes/{id}/recall', (m, r) => this.moveQuote(+m[1], 'Recalled', (r.body as { notes?: string })?.notes));
+    this.on('POST', '/quotes/{id}/confirm', (m) => this.moveQuote(+m[1], 'Confirmed'));
+    this.on('POST', '/quotes/{id}/incentives/{scheme}/confirmation', (m) =>
+      this.withRow(this.quotes, +m[1], (q) => {
+        const incentive = q.incentives.find((i) => i.incentiveSchemeId === +m[2]);
+        if (incentive) incentive.confirmed = true;
+        return noContent();
+      }),
+    );
+    this.on('DELETE', '/quotes/{id}', (m) => {
+      const id = +m[1];
+      for (let i = this.installations.length - 1; i >= 0; i--) {
+        if (this.installations[i].quoteId === id) this.installations.splice(i, 1);
+      }
+      return this.remove(this.quotes, id, 'Quote');
+    });
+
+    // Repairs
+    this.on('GET', '/repairs', (_, r) =>
+      this.page(this.repairs.map((x) => this.repairListItem(x)), r.params, {
+        sorts: {
+          insertedAt: (x) => x.insertedAt,
+          type: (x) => x.type,
+          client: (x) => x.clientName,
+          brand: (x) => x.brand,
+          status: (x) => x.status,
+          total: (x) => x.total,
+        },
+        defaultSort: 'insertedAt:desc',
+        search: (x, t) =>
+          String(x.id) === t || [x.clientName, x.brand, x.description].some((v) => lower(v).includes(t)),
+        filters: {
+          clientId: (x, v) => String(x.clientId) === v,
+          status: (x, v) => x.status === v,
+          type: (x, v) => x.type === v,
+          urgent: (x, v) => String(x.urgent) === v,
+        },
+      }),
+    );
+    this.on('GET', '/repairs/{id}', (m) => this.found(this.repairs.find((x) => x.id === +m[1])));
+    this.on('POST', '/repairs/status', (_, r) => {
+      const { ids, status } = r.body as { ids: number[]; status: RepairDetail['status'] };
+      let changed = 0;
+      for (const repair of this.repairs.filter((x) => ids.includes(x.id))) {
+        if (repair.status !== status) {
+          this.setRepairStatus(repair, status);
+          changed++;
+        }
+      }
+      return ok({ changed, unchanged: ids.length - changed });
+    });
+    this.on('POST', '/repairs', (_, r) => ok(this.saveRepair(null, r.body as UpsertRepairRequest)));
+    this.on('PUT', '/repairs/{id}', (m, r) => this.withRow(this.repairs, +m[1], () => ok(this.saveRepair(+m[1], r.body as UpsertRepairRequest))));
+    this.on('POST', '/repairs/{id}/status', (m, r) =>
+      this.withRow(this.repairs, +m[1], (x) => {
+        this.setRepairStatus(x, (r.body as { status: RepairDetail['status'] }).status);
+        return noContent();
+      }),
+    );
+    this.on('POST', '/repairs/{id}/schedule', (m, r) =>
+      this.withRow(this.repairs, +m[1], (x) => {
+        const body = r.body as { installerId?: number; date: string; notes?: string };
+        const entry = {
+          id: this.id(),
+          installerId: body.installerId,
+          installerName: this.installerName(body.installerId),
+          date: body.date,
+          notes: body.notes,
+        };
+        x.scheduleEntries.push(entry);
+        return ok(entry);
+      }),
+    );
+    this.on('DELETE', '/repairs/{id}', (m) => this.remove(this.repairs, +m[1], 'Repair'));
+
+    // Installations
+    this.on('GET', '/installations', (_, r) =>
+      this.page(this.installations.map((i) => this.installationListItem(i)), r.params, {
+        sorts: { date: (i) => i.date, client: (i) => i.clientName },
+        defaultSort: 'date:desc',
+        search: (i, t) => lower(i.quoteNumber).includes(t) || lower(i.clientName).includes(t),
+        filters: {
+          from: (i, v) => day(i.date) >= v,
+          to: (i, v) => day(i.date) <= v,
+          hasReportPdf: (i, v) => String(i.hasReportPdf) === v,
+        },
+      }),
+    );
+    this.on('GET', '/installations/calendar', (_, r) => {
+      const from = day(r.params.get('from'));
+      const to = day(r.params.get('to'));
+      return ok(this.installations.filter((i) => day(i.date) >= from && day(i.date) <= to));
+    });
+    this.on('GET', '/installations/{id}', (m) => this.found(this.installations.find((i) => i.id === +m[1])));
+    this.on('POST', '/installations', (_, r) => this.saveInstallation(null, r.body as InstallationInput));
+    this.on('PUT', '/installations/{id}', (m, r) =>
+      this.withRow(this.installations, +m[1], () => this.saveInstallation(+m[1], r.body as InstallationInput)),
+    );
+    this.on('PATCH', '/installations/{id}/schedule', (m, r) =>
+      this.withRow(this.installations, +m[1], (i) => {
+        const body = r.body as { date: string; slot: ScheduledInstallation['slot']; installerIds: number[]; rowVersion: string };
+        if (body.rowVersion && body.rowVersion !== i.rowVersion) {
+          return problem(409, 'Someone else changed this appointment meanwhile.');
+        }
+        Object.assign(i, {
+          date: body.date,
+          slot: body.slot,
+          installers: this.installerSummaries(body.installerIds),
+          rowVersion: this.rowVersion(),
+          updatedAt: this.now().toISOString(),
+          updatedBy: DEMO_NAME,
+        });
+        this.log('ScheduledInstallation', i.id, 'Updated', { date: { new: body.date }, slot: { new: body.slot } });
+        return ok(i);
+      }),
+    );
+    this.on('DELETE', '/installations/{id}', (m) => this.remove(this.installations, +m[1], 'ScheduledInstallation'));
+
+    // Documents and uploads need the server.
+    for (const path of [
+      '/quotes/{id}/pdf', '/repairs/{id}/pdf', '/installations/{id}/pdf', '/quotes/{id}/attachments',
+      '/quotes/{id}/erp-export', '/quotes/{id}/erp-export/status', '/branding/assets/{kind}', '/admin/branding/assets/{kind}',
+      '/pdf-templates/preview',
+    ]) {
+      this.on('POST', path, () => notInDemo());
+    }
+    for (const path of ['/quotes/{id}/pdf-url', '/repairs/{id}/pdf-url', '/installations/{id}/pdf-url', '/quotes/{id}/attachments/{a}/url']) {
+      this.on('GET', path, () => notInDemo());
+    }
+    this.on('DELETE', '/quotes/{id}/attachments/{a}', () => notInDemo());
+
+    // F-Gas records
+    this.on('GET', '/fgas-records', (_, r) => {
+      const quoteId = r.params.get('quoteId');
+      const repairId = r.params.get('repairId');
+      return ok(this.fgas.filter((f) => (quoteId ? String(f.quoteId) === quoteId : String(f.repairId) === repairId)));
+    });
+    this.on('POST', '/fgas-records', (_, r) => {
+      const record = { ...(r.body as object), id: this.id(), recordedAt: this.now().toISOString() } as FGasRecord;
+      this.fgas.push(record);
+      this.log('FGasRecord', record.id, 'Created');
+      return ok(record);
+    });
+    this.on('DELETE', '/fgas-records/{id}', (m) => this.remove(this.fgas, +m[1], 'FGasRecord'));
+
+    // Lookups: recorded, except the catalogue picker, which searches.
+    this.on('GET', '/lookups/products', (_, r) => ok(this.productLookup(r.params)));
+    this.on('GET', '/lookups/{kind}', (m) => this.found(this.get(`/lookups/${m[1]}`)));
+
+    // Branding
+    this.on('GET', '/branding', () => ok(this.get('/branding/current')));
+    this.on('GET', '/branding/current', () => ok(this.currentBranding()));
+    this.on('PUT', '/branding', (_, r) => {
+      const portal = { ...this.get<PortalBranding>('/branding/current')!, ...(r.body as object), updatedAt: this.now().toISOString() };
+      this.responses.set('/branding/current', portal);
+      return ok(portal);
+    });
+    this.on('GET', '/admin/branding', () => ok(this.get('/admin/branding')));
+    this.on('PUT', '/admin/branding', (_, r) => {
+      const company = { ...this.get<CompanyBranding>('/admin/branding')!, ...(r.body as object), customized: true, updatedAt: this.now().toISOString() };
+      this.responses.set('/admin/branding', company);
+      this.log('TenantBranding', 1, 'Updated');
+      return ok(company);
+    });
+    this.on('DELETE', '/admin/branding', () => {
+      this.responses.set('/admin/branding', { ...this.get<CompanyBranding>('/admin/branding')!, customized: false, updatedAt: null });
+      return noContent();
+    });
+
+    // The company
+    this.on('GET', '/admin/company', () => ok(this.get('/admin/company')));
+    this.on('PUT', '/admin/company', (_, r) => {
+      const before = this.get<CompanyDetail>('/admin/company')!;
+      const company = { ...before, ...(r.body as object) };
+      this.responses.set('/admin/company', company);
+      this.log('Tenant', company.id, 'Updated', diff(before, company));
+      return ok(company);
+    });
+    this.on('GET', '/admin/stores', () => ok(this.get('/admin/stores')));
+    this.on('POST', '/admin/stores', (_, r) => {
+      const store = { ...(r.body as object), id: this.id() } as StoreDetail;
+      this.get<StoreDetail[]>('/admin/stores')!.push(store);
+      this.log('Store', store.id, 'Created');
+      return ok(store);
+    });
+    this.on('PUT', '/admin/stores/{id}', (m, r) => this.withRow(this.get<Row[]>('/admin/stores')!, +m[1], (s) => {
+      Object.assign(s, r.body);
+      this.log('Store', s.id, 'Updated');
+      return ok(s);
+    }));
+    this.on('GET', '/admin/members', () => ok(this.members));
+    this.on('POST', '/admin/members', (_, r) => {
+      const body = r.body as { email: string } & Partial<Member>;
+      const added = { ...member(this.id(), body.email, body.email.split('@')[0], body.role ?? 'Sales', false), ...body, isYou: false };
+      this.members.push(added as Member);
+      this.log('TenantMembership', added.id, 'Created');
+      return ok(added);
+    });
+    this.on('PUT', '/admin/members/{id}', (m, r) => this.withRow(this.members as unknown as Row[], +m[1], (x) => {
+      Object.assign(x, r.body);
+      return ok(x);
+    }));
+    this.on('DELETE', '/admin/members/{id}', (m) => {
+      if (this.members.find((x) => x.id === +m[1])?.isYou) return problem(400, 'You cannot remove yourself.');
+      return this.remove(this.members as unknown as Row[], +m[1], 'TenantMembership');
+    });
+    this.on('GET', '/admin/erp-connection', () => ok(this.get('/admin/erp-connection')));
+    this.on('PUT', '/admin/erp-connection', (_, r) => {
+      const body = r.body as { enabled: boolean; baseUrl: string; apiKeyHeader: string | null; apiKey: string | null; removeApiKey: boolean };
+      const before = this.get<ErpConnection>('/admin/erp-connection')!;
+      const connection: ErpConnection = {
+        ...before,
+        configured: true,
+        enabled: body.enabled,
+        baseUrl: body.baseUrl,
+        apiKeyHeader: body.apiKeyHeader || 'X-Api-Key',
+        hasApiKey: body.removeApiKey ? false : !!body.apiKey || before.hasApiKey,
+        updatedAt: this.now().toISOString(),
+        updatedBy: DEMO_NAME,
+      };
+      this.responses.set('/admin/erp-connection', connection);
+      this.log('TenantErpConnection', 1, 'Updated');
+      return ok(connection);
+    });
+    this.on('DELETE', '/admin/erp-connection', () => {
+      this.responses.set('/admin/erp-connection', {
+        ...this.get<ErpConnection>('/admin/erp-connection')!, configured: false, enabled: false, baseUrl: null, hasApiKey: false,
+      });
+      return noContent();
+    });
+    this.on('POST', '/admin/erp-connection/test', () =>
+      ok({ success: false, outcome: 'notSupported', message: 'The demo has no ERP to call.', statusCode: null, elapsedMs: 0 }),
+    );
+    this.on('GET', '/erp-exports', (_, r) => {
+      const list = this.get<{ items: { status: string }[] }>('/erp-exports')!;
+      const status = r.params.get('status');
+      return ok(status ? { ...list, items: list.items.filter((i) => i.status === status) } : list);
+    });
+    this.on('POST', '/erp-exports/retry', () => ok({ requeued: 0 }));
+    this.on('GET', '/audit-entries', (_, r) =>
+      this.page(this.audit as unknown as (AuditEntry & Row)[], r.params, {
+        sorts: { at: (a) => a.at, entity: (a) => a.entity, action: (a) => a.action, user: (a) => a.userName },
+        defaultSort: 'at:desc',
+        search: (a, t) => lower(a.userName).includes(t),
+        filters: {
+          entity: (a, v) => a.entity === v,
+          entityKey: (a, v) => a.entityKey === v,
+          action: (a, v) => a.action === v,
+        },
+      }),
+    );
+
+    // Reference lists and the catalogue (`/admin/installers`, `/admin/service-items`, …)
+    this.on('GET', '/admin/{kind}', (m, r) => {
+      const rows = this.reference[m[1]];
+      if (!rows) return notFound();
+      const keys = Object.keys(rows[0] ?? {});
+      return this.page(rows, r.params, {
+        sorts: Object.fromEntries(keys.map((k) => [k, (row: Row) => row[k]])),
+        defaultSort: REFERENCE_DEFAULT_SORT[m[1]] ?? 'id',
+        search: (row, t) => keys.some((k) => typeof row[k] === 'string' && lower(row[k]).includes(t)),
+        filters: { active: (row, v) => String(row['active'] ?? true) === v },
+      });
+    });
+    this.on('POST', '/admin/{kind}', (m, r) => {
+      const rows = this.reference[m[1]];
+      if (!rows) return notInDemo();
+      const row = { active: true, ...(r.body as object), id: this.id() } as Row;
+      rows.push(row);
+      this.log(REFERENCE_ENTITY[m[1]] ?? m[1], row.id, 'Created');
+      return ok(row);
+    });
+    this.on('PUT', '/admin/{kind}/{id}', (m, r) => {
+      const rows = this.reference[m[1]];
+      if (!rows) return notInDemo();
+      return this.withRow(rows, +m[2], (row) => {
+        const before = { ...row };
+        Object.assign(row, r.body);
+        this.log(REFERENCE_ENTITY[m[1]] ?? m[1], row.id, 'Updated', diff(before, row));
+        return ok(row);
+      });
+    });
+    this.on('DELETE', '/admin/{kind}/{id}', (m) => {
+      const rows = this.reference[m[1]];
+      return rows ? this.remove(rows, +m[2], REFERENCE_ENTITY[m[1]] ?? m[1]) : notInDemo();
+    });
+
+    // PDF templates
+    this.on('GET', '/pdf-templates', (_, r) => {
+      const type = r.params.get('documentType');
+      return ok(this.templates.filter((t) => !type || t.documentType === type).map(({ definition: _, ...item }) => item));
+    });
+    this.on('GET', '/pdf-templates/catalog', (_, r) => this.found(this.get(`/pdf-templates/catalog?documentType=${r.params.get('documentType')}`)));
+    this.on('GET', '/pdf-templates/{id}', (m) => this.found(this.templates.find((t) => t.id === +m[1])));
+    this.on('POST', '/pdf-templates', (_, r) => ok(this.addTemplate(r.body as Partial<PdfTemplate>)));
+    this.on('PUT', '/pdf-templates/{id}', (m, r) => this.withRow(this.templates as unknown as Row[], +m[1], (t) => {
+      Object.assign(t, r.body, { updatedAt: this.now().toISOString(), updatedBy: DEMO_NAME });
+      this.log('PdfTemplate', t.id, 'Updated');
+      return ok(t);
+    }));
+    this.on('POST', '/pdf-templates/{id}/duplicate', (m, r) => this.withRow(this.templates as unknown as Row[], +m[1], (t) =>
+      ok(this.addTemplate({ ...clone(t), name: (r.body as { name?: string })?.name ?? `${t['name']} (copy)` } as Partial<PdfTemplate>)),
+    ));
+    this.on('POST', '/pdf-templates/{id}/activate', (m) => {
+      const template = this.templates.find((t) => t.id === +m[1]);
+      if (!template) return notFound();
+      for (const t of this.templates.filter((x) => x.documentType === template.documentType)) t.isActive = t === template;
+      return ok(template);
+    });
+    this.on('POST', '/pdf-templates/{id}/restore-defaults', (m) => this.found(this.templates.find((t) => t.id === +m[1])));
+    this.on('DELETE', '/pdf-templates/{id}', (m) => {
+      const template = this.templates.find((t) => t.id === +m[1]);
+      if (template?.isSystemDefault || template?.isActive) return problem(409, 'The default or the active template cannot be deleted.');
+      return this.remove(this.templates as unknown as Row[], +m[1], 'PdfTemplate');
+    });
+
+    // The deployment (platform administrators)
+    this.on('GET', '/platform/tenants', () => ok(this.get('/platform/tenants')));
+    this.on('POST', '/platform/tenants', (_, r) => {
+      const body = r.body as { name: string; legalName?: string; vatNumber?: string };
+      const tenant: TenantSummary = {
+        id: this.id(), name: body.name, legalName: body.legalName ?? null, vatNumber: body.vatNumber ?? null,
+        isActive: true, createdAt: this.now().toISOString(), stores: 1, members: 1,
+      };
+      this.get<TenantSummary[]>('/platform/tenants')!.push(tenant);
+      this.log('Tenant', tenant.id, 'Created');
+      return ok(tenant);
+    });
+    this.on('PUT', '/platform/tenants/{id}', (m, r) => this.withRow(this.get<Row[]>('/platform/tenants')!, +m[1], (t) => {
+      Object.assign(t, r.body);
+      return ok(t);
+    }));
+    this.on('GET', '/platform/lookups', () => ok(this.get('/platform/lookups')));
+    this.on('GET', '/platform/lookups/{kind}', (m) => this.found(this.get(`/platform/lookups/${m[1]}`)));
+    this.on('PUT', '/platform/lookups/{kind}/{code}', (m, r) => {
+      const row = this.get<StructuralLookup[]>(`/platform/lookups/${m[1]}`)?.find((x) => x.code === decodeURIComponent(m[2]));
+      if (!row) return notFound();
+      Object.assign(row, r.body);
+      const used = this.get<LookupItem[]>(`/lookups/${m[1]}`)?.find((x) => x.code === row.code);
+      if (used) Object.assign(used, { label: row.label, description: row.description, color: row.color, sortOrder: row.sortOrder, active: row.active });
+      return ok(row);
+    });
+  }
+
+  // ---- Lists -------------------------------------------------------------------------------------
+
+  private page<T extends object>(
+    rows: T[],
+    params: URLSearchParams,
+    spec: {
+      sorts: Record<string, (row: T) => unknown>;
+      defaultSort: string;
+      search: (row: T, term: string) => boolean;
+      filters: Record<string, (row: T, value: string) => boolean>;
+    },
+  ): DemoResponse {
+    const page = Number(params.get('page') ?? 1);
+    const size = Number(params.get('size') ?? 25);
+    if (!(page >= 1) || !(size >= 1 && size <= 100)) return problem(400, 'page is from 1 and size 1–100.');
+    const [key, direction] = (params.get('sort') || spec.defaultSort).split(':');
+    const by = spec.sorts[key];
+    if (!by || (direction && direction !== 'asc' && direction !== 'desc')) return problem(400, `Unknown sort '${params.get('sort')}'.`);
+    const descending = direction ? direction === 'desc' : spec.defaultSort === `${key}:desc`;
+
+    let result = rows;
+    const term = lower(params.get('search')).trim();
+    if (term) result = result.filter((row) => spec.search(row, term));
+    for (const [name, test] of Object.entries(spec.filters)) {
+      const value = params.get(name);
+      if (value !== null && value !== '') result = result.filter((row) => test(row, value));
+    }
+    result = [...result].sort((a, b) => {
+      const x = by(a);
+      const y = by(b);
+      // Rows without a value come last either way (README, Lists and paging).
+      if (x == null || x === '') return y == null || y === '' ? 0 : 1;
+      if (y == null || y === '') return -1;
+      const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+      return descending ? -order : order;
+    });
+    return ok({ items: result.slice((page - 1) * size, page * size), total: result.length, page, size });
+  }
+
+  private quoteListItem(q: QuoteDetail): QuoteListItem & Row {
+    return {
+      id: q.id, number: q.number, version: q.version, revision: q.revision, clientId: q.clientId,
+      clientName: q.clientName, clientCode: this.clients.find((c) => c.id === q.clientId)?.code ?? '',
+      department: q.department, createdAt: q.createdAt, currentStatus: q.currentStatus, finalPrice: q.finalPrice,
+    };
+  }
+
+  private repairListItem(r: RepairDetail): RepairListItem & Row {
+    return {
+      id: r.id, type: r.type, status: r.status, clientId: r.clientId, clientName: r.clientName, brand: r.brand,
+      description: r.description, urgent: r.urgent, insertedAt: r.insertedAt, total: r.total,
+    };
+  }
+
+  private installationListItem(i: ScheduledInstallation): InstallationListItem & Row {
+    return {
+      id: i.id, storeId: i.storeId, quoteId: i.quoteId, quoteNumber: i.quoteNumber, clientName: i.clientName,
+      city: i.city, date: i.date, slot: i.slot, hasReportPdf: i.hasReportPdf, installers: i.installers,
+    };
+  }
+
+  // ---- Screens that add up the data ---------------------------------------------------------------
+
+  private me(): CurrentUser {
+    const company = this.get<CompanyDetail>('/admin/company')!;
+    const stores = this.get<StoreDetail[]>('/admin/stores') ?? [];
+    return {
+      email: DEMO_USER,
+      role: 'Admin',
+      isPlatformAdmin: true,
+      tenantId: company.id,
+      storeId: stores[0]?.id ?? null,
+      tenants: [{ id: company.id, name: company.name, role: 'Admin', stores: stores.map((s) => ({ id: s.id, name: s.name, city: s.city })) }],
+      modules: ['Erp', 'FGas'],
+    };
+  }
+
+  /** Mirrors `DashboardService`. */
+  private dashboard(weekStart: string | null): Dashboard {
+    const now = this.now();
+    const from = day(weekStart) || mondayOf(now);
+    const to = addDays(from, 7);
+    const count = (status: QuoteStatus) => this.quotes.filter((q) => q.currentStatus === status).length;
+    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+    const statuses = this.get<RepairStatusLookup[]>('/lookups/repair-statuses') ?? [];
+    const open = statuses.filter((s) => s.active !== false && !s.isTerminal).sort((a, b) => a.sortOrder - b.sortOrder);
+    const terminal = new Set(statuses.filter((s) => s.isTerminal).map((s) => s.code));
+    const slotOrder = new Map((this.get<LookupItem[]>('/lookups/day-slots') ?? []).map((s) => [s.code, s.sortOrder]));
+
+    const quoteActivity: ActivityItem[] = this.quotes.flatMap((q) =>
+      q.statusEvents.map((e) => ({
+        kind: 'Quote' as const, entityId: q.id, reference: displayNumber(q), clientName: q.clientName,
+        status: e.status, occurredAt: e.occurredAt, changedBy: e.changedBy,
+      })),
+    );
+    const repairActivity: ActivityItem[] = [
+      ...this.repairs.map((r) => ({
+        kind: 'Repair' as const, entityId: r.id, reference: `#${r.id}`, clientName: r.clientName, status: r.status, occurredAt: r.insertedAt,
+      })),
+      ...this.repairEvents,
+    ];
+
+    return {
+      weekStart: `${from}T00:00:00Z`,
+      quotes: {
+        awaitingSurvey: count('Draft'),
+        awaitingRecall: count('SurveyDone'),
+        awaitingConfirmation: count('Recalled'),
+        confirmedLast30Days: this.quotes.filter((q) =>
+          q.statusEvents.some((e) => e.status === 'Confirmed' && e.occurredAt >= since)).length,
+        oldestOpen: this.quotes
+          .filter((q) => q.currentStatus !== 'Confirmed')
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          .slice(0, 5)
+          .map((q) => this.quoteListItem(q)),
+      },
+      openRepairsByStatus: open.map((s) => ({ status: s.code, count: this.repairs.filter((r) => r.status === s.code).length })),
+      urgentOpenRepairs: this.repairs.filter((r) => r.urgent && !terminal.has(r.status)).length,
+      weekInstallations: this.installations
+        .filter((i) => day(i.date) >= from && day(i.date) < to)
+        .sort((a, b) => a.date.localeCompare(b.date) || (slotOrder.get(a.slot) ?? 0) - (slotOrder.get(b.slot) ?? 0))
+        .map((i) => ({
+          id: i.id, quoteId: i.quoteId, quoteNumber: i.quoteNumber, clientName: i.clientName, city: i.city ?? undefined,
+          date: i.date, slot: i.slot, installers: i.installers.map((x) => x.name).sort(),
+        })),
+      recentActivity: [...quoteActivity, ...repairActivity]
+        .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+        .slice(0, 10),
+      erpExportsFailed: 0,
+    };
+  }
+
+  private search(term: string, limit: number) {
+    const t = term.trim().toLowerCase();
+    const n = Math.min(Math.max(limit || 5, 1), 10);
+    const group = <T>(rows: T[]) => ({ items: rows.slice(0, n), hasMore: rows.length > n });
+    if (!t) return { clients: group([]), quotes: group([]), repairs: group([]) };
+    return {
+      clients: group(
+        this.clients
+          .filter((c) => [c.fullName, c.code, c.phone, c.mobile].some((v) => lower(v).includes(t)))
+          .map((c) => ({ id: c.id, fullName: c.fullName, code: c.code, city: c.city ?? null, phone: c.phone ?? null })),
+      ),
+      quotes: group(
+        this.quotes
+          .filter((q) => String(q.number).startsWith(t) || lower(q.clientName).includes(t))
+          .map((q) => ({
+            id: q.id, number: q.number, version: q.version, revision: q.revision, clientName: q.clientName,
+            status: q.currentStatus, createdAt: q.createdAt,
+          })),
+      ),
+      repairs: group(
+        this.repairs
+          .filter((r) => String(r.id) === t || [r.clientName, r.brand, r.description].some((v) => lower(v).includes(t)))
+          .map((r) => ({ id: r.id, type: r.type, status: r.status, clientName: r.clientName, description: r.description, insertedAt: r.insertedAt })),
+      ),
+    };
+  }
+
+  private clientExport(id: number): DemoResponse {
+    const client = this.clients.find((c) => c.id === id);
+    if (!client) return notFound();
+    const quotes = this.quotes.filter((q) => q.clientId === id);
+    const repairs = this.repairs.filter((r) => r.clientId === id);
+    const body: ClientDataExport = {
+      exportedAt: this.now().toISOString(),
+      exportedBy: DEMO_USER,
+      client,
+      referredByClientCode: this.clients.find((c) => c.id === client.referredByClientId)?.code ?? null,
+      quotes,
+      erpOrders: [],
+      repairs,
+      installations: this.installations.filter((i) => quotes.some((q) => q.id === i.quoteId)),
+      fGasRecords: this.fgas.filter((f) => quotes.some((q) => q.id === f.quoteId) || repairs.some((r) => r.id === f.repairId)),
+    };
+    this.log('Client', id, 'Exported');
+    return ok(body);
+  }
+
+  private productLookup(params: URLSearchParams): Product[] {
+    const ids = params.getAll('ids').map(Number);
+    if (ids.length) return this.products.filter((p) => ids.includes(p.id));
+    const category = params.get('category');
+    const words = lower(params.get('search')).split(/\s+/).filter(Boolean);
+    const limit = Math.min(Math.max(Number(params.get('limit') ?? 50) || 50, 1), 200);
+    return this.products
+      .filter((p) => p.active && (!category || p.category === category))
+      .filter((p) => words.every((w) => [p.brand, p.model, p.ean].some((v) => lower(v).includes(w))))
+      .sort((a, b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model))
+      .slice(0, limit);
+  }
+
+  private currentBranding(): PortalBranding {
+    const portal = this.get<PortalBranding>('/branding/current')!;
+    const company = this.get<CompanyBranding>('/admin/branding');
+    if (!company?.customized) return portal;
+    return {
+      ...portal,
+      primarySeed: company.primarySeed, tertiarySeed: company.tertiarySeed, neutralSeed: company.neutralSeed,
+      portalTitle: company.portalTitle, logoUrl: company.logoUrl, logoDarkUrl: company.logoDarkUrl,
+      faviconUrl: company.faviconUrl, company: true,
+    };
+  }
+
+  // ---- Writes ----------------------------------------------------------------------------------
+
+  private saveClient(id: number | null, body: Client): Client {
+    const sources = this.get<{ id: number; description: string }[]>('/lookups/client-sources') ?? [];
+    const before = id === null ? undefined : this.clients.find((c) => c.id === id);
+    const client: Client = {
+      ...before,
+      ...body,
+      id: id ?? this.id(),
+      sourceDescription: sources.find((s) => s.id === body.sourceId)?.description,
+    };
+    if (before) {
+      Object.assign(before, client);
+      for (const q of this.quotes.filter((x) => x.clientId === client.id)) q.clientName = client.fullName;
+      for (const r of this.repairs.filter((x) => x.clientId === client.id)) r.clientName = client.fullName;
+      this.log('Client', client.id, 'Updated', diff(before, client));
+      return before;
+    }
+    this.clients.push(client);
+    this.log('Client', client.id, 'Created');
+    return client;
+  }
+
+  private saveQuote(id: number | null, body: UpsertQuoteRequest): QuoteDetail {
+    const products = body.products ?? [];
+    const serviceItems = this.get<ServiceItem[]>('/lookups/service-items') ?? [];
+    const extraTypes = this.get<ExtraType[]>('/lookups/extra-types') ?? [];
+    const schemes = this.get<IncentiveScheme[]>('/lookups/incentive-schemes') ?? [];
+    const external = products.find((p) => p.role === 'ExternalUnit');
+    const estimate = estimateQuotePrice(
+      {
+        predisposed: body.predisposed,
+        vat: body.vat,
+        manualDiscount: body.manualDiscount,
+        externalUnit: { productId: external?.productId ?? null, quantity: external?.quantity ?? 1 },
+        internalUnits: products.filter((p) => p.role === 'InternalUnit').map((p) => ({ productId: p.productId, quantity: p.quantity })),
+        ductedUnits: body.ductedUnits ?? [],
+        serviceItems: body.serviceItems ?? [],
+        extras: (body.extras ?? []).map((e) => ({ extraTypeId: e.extraTypeId, selected: true, quantity: e.quantity })),
+        incentives: (body.incentives ?? []).map((i) => ({ incentiveSchemeId: i.incentiveSchemeId, selected: true, mode: i.mode ?? null, value: i.value ?? null })),
+      },
+      {
+        products: this.products,
+        serviceItems,
+        extraTypes,
+        vatOptions: this.get<VatOptionLookup[]>('/lookups/vat-options') ?? [],
+        incentiveSchemes: schemes,
+      },
+    );
+    // The API prices a saved quote with no rounding of its own (QuotePricingService).
+    const finalPrice = round2(estimate.finalPrice);
+    const before = id === null ? undefined : this.quotes.find((q) => q.id === id);
+    const parent = this.quotes.find((q) => q.id === body.parentQuoteId);
+    const number = before?.number ?? parent?.number ?? Math.max(0, ...this.quotes.map((q) => q.number)) + 1;
+    const version = before?.version ?? (parent ? Math.max(...this.quotes.filter((q) => q.number === number).map((q) => q.version)) + 1 : 1);
+    const client = this.clients.find((c) => c.id === body.clientId);
+    const operator = (this.get<Operator[]>('/lookups/operators') ?? []).find((o) => o.id === body.operatorId);
+    const now = this.now().toISOString();
+
+    const quote: QuoteDetail = {
+      ...(before ?? {
+        id: this.id(),
+        revision: 0,
+        createdAt: now,
+        currentStatus: 'Draft',
+        surveyDone: false,
+        recalled: false,
+        confirmed: false,
+        hasPdf: false,
+        attachments: [],
+        statusEvents: [{ id: this.id(), status: 'Draft', occurredAt: now, changedBy: DEMO_NAME }],
+      }),
+      number,
+      version,
+      parentQuoteId: body.parentQuoteId,
+      clientId: body.clientId,
+      clientName: client?.fullName ?? '',
+      operatorId: body.operatorId,
+      operatorName: operator?.name,
+      department: body.department,
+      predisposed: body.predisposed,
+      vat: body.vat,
+      manualDiscount: body.manualDiscount ?? 0,
+      machinesPrice: round2(estimate.machinesPrice),
+      installationPrice: round2(estimate.installationPrice),
+      rounding: 0,
+      finalPrice,
+      installationAddress: body.installationAddress,
+      installationCity: body.installationCity,
+      installationPositionNotes: body.installationPositionNotes,
+      floorPlanSketch: body.floorPlanSketch ?? null,
+      products: products.map((line) => {
+        const p = this.products.find((x) => x.id === line.productId);
+        const list = p ? (body.predisposed ? (p.pricePrepared ?? p.price) : (p.priceNotPrepared ?? p.price)) : 0;
+        return {
+          id: this.id(), productId: line.productId, brand: p?.brand ?? '', model: p?.model ?? '', role: line.role,
+          quantity: line.quantity, price: list, discountedPrice: list,
+        };
+      }),
+      ductedUnits: (body.ductedUnits ?? []).map((d) => ({
+        ...d, id: this.id(), outlets: d.outlets.map((o) => ({ ...o, id: this.id() })),
+      })),
+      serviceItems: (body.serviceItems ?? []).map((s) => {
+        const item = serviceItems.find((x) => x.id === s.serviceItemId);
+        return { id: this.id(), serviceItemId: s.serviceItemId, serviceItemName: item?.name ?? '', quantity: s.quantity, unitPrice: item?.price ?? 0 };
+      }),
+      extras: (body.extras ?? []).map((e) => {
+        const type = extraTypes.find((x) => x.id === e.extraTypeId);
+        return {
+          id: this.id(), extraTypeId: e.extraTypeId, extraTypeCode: type?.code ?? '', extraTypeLabel: type?.label ?? '',
+          quantityBased: type?.quantityBased ?? false, quantity: e.quantity, unitPrice: type?.defaultPrice ?? 0,
+        };
+      }),
+      incentives: (body.incentives ?? []).map((i) => {
+        const scheme = schemes.find((s) => s.id === i.incentiveSchemeId);
+        const kept = before?.incentives.find((x) => x.incentiveSchemeId === i.incentiveSchemeId);
+        return {
+          incentiveSchemeId: i.incentiveSchemeId, code: scheme?.code ?? '', label: scheme?.label ?? '', kind: scheme?.kind ?? 'QuoteAmount',
+          mode: i.mode ?? null, value: i.value ?? null, amount: estimate.incentiveAmounts?.[i.incentiveSchemeId] ?? null,
+          customerAmount: estimate.invoiceDiscount?.schemeId === i.incentiveSchemeId ? estimate.invoiceDiscount.customerAmount : null,
+          requiresConfirmation: scheme?.requiresConfirmation ?? false, confirmed: kept?.confirmed ?? false,
+        };
+      }),
+    } as QuoteDetail;
+
+    if (before) {
+      Object.assign(before, quote);
+      this.log('Quote', quote.id, 'Updated', { finalPrice: { old: undefined, new: finalPrice } });
+      return before;
+    }
+    this.quotes.push(quote);
+    this.log('Quote', quote.id, 'Created');
+    return quote;
+  }
+
+  private moveQuote(id: number, status: QuoteStatus, notes?: string): DemoResponse {
+    return this.withRow(this.quotes, id, (q) => {
+      const now = this.now().toISOString();
+      if (status === 'SurveyDone') Object.assign(q, { surveyDone: true, surveyDate: now });
+      if (status === 'Recalled') Object.assign(q, { recalled: true, recalledDate: now, recallNotes: notes });
+      if (status === 'Confirmed') Object.assign(q, { confirmed: true, confirmedDate: now });
+      q.currentStatus = status;
+      q.statusEvents.push({ id: this.id(), status, occurredAt: now, notes, changedBy: DEMO_NAME });
+      this.log('Quote', q.id, 'Updated', { currentStatus: { new: status } });
+      return noContent();
+    });
+  }
+
+  private saveRepair(id: number | null, body: UpsertRepairRequest): RepairDetail {
+    const serviceItems = this.get<ServiceItem[]>('/lookups/service-items') ?? [];
+    const lines = (body.serviceItems ?? []).map((s) => {
+      const item = serviceItems.find((x) => x.id === s.serviceItemId);
+      return { id: this.id(), serviceItemId: s.serviceItemId, serviceItemName: item?.name ?? '', quantity: s.quantity, unitPrice: item?.price ?? 0 };
+    });
+    const before = id === null ? undefined : this.repairs.find((r) => r.id === id);
+    const repair: RepairDetail = {
+      ...(before ?? {
+        id: this.id(),
+        status: body.urgent ? 'Urgent' : 'New',
+        insertedAt: this.now().toISOString(),
+        hasPdf: false,
+        scheduleEntries: [],
+      }),
+      ...body,
+      clientName: this.clients.find((c) => c.id === body.clientId)?.fullName ?? '',
+      serviceItems: lines,
+      total: round2(lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) + (body.rounding ?? 0)),
+    } as RepairDetail;
+    if (before) {
+      Object.assign(before, repair);
+      this.log('Repair', repair.id, 'Updated');
+      return before;
+    }
+    this.repairs.push(repair);
+    this.log('Repair', repair.id, 'Created');
+    return repair;
+  }
+
+  private setRepairStatus(repair: RepairDetail, status: RepairDetail['status']): void {
+    repair.status = status;
+    this.repairEvents.push({
+      kind: 'Repair', entityId: repair.id, reference: `#${repair.id}`, clientName: repair.clientName,
+      status, occurredAt: this.now().toISOString(), changedBy: DEMO_NAME,
+    });
+    this.log('Repair', repair.id, 'Updated', { status: { new: status } });
+  }
+
+  private saveInstallation(id: number | null, body: InstallationInput): DemoResponse {
+    const quote = this.quotes.find((q) => q.id === body.quoteId);
+    if (!quote) return problem(400, 'Choose a quote for the installation.');
+    const client = this.clients.find((c) => c.id === quote.clientId);
+    const before = id === null ? undefined : this.installations.find((i) => i.id === id);
+    const installation: ScheduledInstallation = {
+      ...(before ?? { id: this.id(), storeId: this.me().storeId ?? 1, hasReportPdf: false }),
+      quoteId: quote.id,
+      quoteNumber: displayNumber(quote),
+      clientName: quote.clientName,
+      city: quote.installationCity ?? client?.city ?? null,
+      date: body.date,
+      slot: body.slot,
+      notes: body.notes,
+      installers: this.installerSummaries(body.installerIds ?? []),
+      floorPlanSketch: body.floorPlanSketch ?? null,
+      rowVersion: this.rowVersion(),
+      updatedAt: this.now().toISOString(),
+      updatedBy: DEMO_NAME,
+    } as ScheduledInstallation;
+    if (before) {
+      Object.assign(before, installation);
+      this.log('ScheduledInstallation', installation.id, 'Updated');
+      return ok(before);
+    }
+    this.installations.push(installation);
+    this.log('ScheduledInstallation', installation.id, 'Created');
+    return ok(installation);
+  }
+
+  private addTemplate(body: Partial<PdfTemplate>): PdfTemplate {
+    const template = {
+      ...body,
+      id: this.id(),
+      isActive: false,
+      isSystemDefault: false,
+      updatedAt: this.now().toISOString(),
+      updatedBy: DEMO_NAME,
+    } as PdfTemplate;
+    this.templates.push(template);
+    this.log('PdfTemplate', template.id, 'Created');
+    return template;
+  }
+
+  // ---- Helpers -----------------------------------------------------------------------------------
+
+  private get<T>(path: string): T | undefined {
+    return this.responses.get(path) as T | undefined;
+  }
+
+  private found(row: unknown): DemoResponse {
+    return row === undefined ? notFound() : ok(row);
+  }
+
+  private withRow<T extends { id: number }>(rows: T[], id: number, then: (row: T) => DemoResponse): DemoResponse {
+    const row = rows.find((r) => r.id === id);
+    return row ? then(row) : notFound();
+  }
+
+  private remove<T extends { id: number }>(rows: T[], id: number, entity: string): DemoResponse {
+    const index = rows.findIndex((r) => r.id === id);
+    if (index < 0) return notFound();
+    rows.splice(index, 1);
+    this.log(entity, id, 'Deleted');
+    return noContent();
+  }
+
+  private installerSummaries(ids: number[]) {
+    const installers = this.get<{ id: number; name: string }[]>('/lookups/installers') ?? [];
+    return ids.map((id) => ({ id, name: installers.find((i) => i.id === id)?.name ?? `#${id}` }));
+  }
+
+  private installerName(id: number | undefined): string | undefined {
+    return id === undefined ? undefined : this.installerSummaries([id])[0].name;
+  }
+
+  private log(entity: string, key: number, action: AuditAction, changes: Record<string, AuditChange> = {}): void {
+    this.audit.push({ id: this.id(), at: this.now().toISOString(), userName: DEMO_USER, entity, entityKey: String(key), action, changes });
+  }
+
+  private id(): number {
+    return this.nextId++;
+  }
+
+  private rowVersion(): string {
+    return `demo-${this.id()}`;
+  }
+}
+
+type InstallationInput = {
+  quoteId: number;
+  date: string;
+  slot: ScheduledInstallation['slot'];
+  notes?: string;
+  installerIds: number[];
+  floorPlanSketch?: ScheduledInstallation['floorPlanSketch'];
+};
+
+const REFERENCE_DEFAULT_SORT: Record<string, string> = {
+  installers: 'name', operators: 'name', 'client-sources': 'description', 'product-types': 'name',
+  'service-items': 'name', 'extra-types': 'sortOrder', 'price-lists': 'description',
+};
+
+const REFERENCE_ENTITY: Record<string, string> = {
+  installers: 'Installer', operators: 'Operator', 'client-sources': 'ClientSource', 'product-types': 'ProductType',
+  'service-items': 'ServiceItem', 'extra-types': 'ExtraType', 'price-lists': 'ProductPriceList',
+};
+
+function member(id: number, email: string, displayName: string, role: Member['role'], isYou: boolean): Member {
+  return { id, userId: `demo-${id}`, email, displayName, role, allStores: true, storeIds: [], installerId: null, isActive: true, isYou };
+}
+
+function displayNumber(q: { number: number; version: number; revision: number }): string {
+  return q.revision > 0 ? `${q.number}/${q.version}.${q.revision}` : `${q.number}/${q.version}`;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function mondayOf(date: Date): string {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+function addDays(isoDay: string, days: number): string {
+  const d = new Date(`${isoDay}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The top-level fields that changed, for the audit log. */
+function diff(before: object, after: object): Record<string, AuditChange> {
+  const changes: Record<string, AuditChange> = {};
+  for (const [key, value] of Object.entries(after)) {
+    const old = (before as Record<string, unknown>)[key];
+    if (typeof value !== 'object' && old !== value) changes[key] = { old, new: value };
+  }
+  return changes;
+}

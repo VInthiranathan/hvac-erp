@@ -1,0 +1,196 @@
+import recorded from '../../../demo/data.json';
+import { DemoApi, NOT_IN_DEMO } from './demo-api';
+import { DemoData, shiftDates, weeksSince } from './demo-data';
+import { QuoteDetail, UpsertQuoteRequest } from '../core/models/quote.model';
+import { PagedResult } from '../core/models/paging.model';
+
+const data = recorded as unknown as DemoData;
+
+function api(now = new Date(data.recordedAt)): DemoApi {
+  return new DemoApi(data, () => now);
+}
+
+function call(demo: DemoApi, method: string, url: string, body: unknown = null) {
+  const [path, query] = url.split('?');
+  return demo.handle({ method, path, params: new URLSearchParams(query ?? ''), body });
+}
+
+function get<T>(demo: DemoApi, url: string): T {
+  const { status, body } = call(demo, 'GET', url);
+  expect(status, url).toBe(200);
+  return body as T;
+}
+
+/** The request the quote form would send to save `q` unchanged. */
+function upsertOf(q: QuoteDetail): UpsertQuoteRequest {
+  return {
+    clientId: q.clientId,
+    operatorId: q.operatorId,
+    parentQuoteId: q.parentQuoteId,
+    department: q.department,
+    predisposed: q.predisposed,
+    vat: q.vat,
+    manualDiscount: q.manualDiscount,
+    incentives: q.incentives.map((i) => ({ incentiveSchemeId: i.incentiveSchemeId, mode: i.mode ?? undefined, value: i.value ?? undefined })),
+    products: q.products.map((p) => ({ productId: p.productId, role: p.role, quantity: p.quantity })),
+    ductedUnits: q.ductedUnits,
+    serviceItems: q.serviceItems.map((s) => ({ serviceItemId: s.serviceItemId, quantity: s.quantity })),
+    extras: q.extras.map((e) => ({ extraTypeId: e.extraTypeId, quantity: e.quantity })),
+  };
+}
+
+describe('demo dates', () => {
+  it('moves dates and date-times by whole days, keeping their shape', () => {
+    expect(shiftDates({ a: '2026-12-20', b: '2026-12-20T09:30:00Z', c: 'x', d: [1, '2026-02-27T08:00:00.123+01:00'] }, 7)).toEqual({
+      a: '2026-12-27',
+      b: '2026-12-27T09:30:00Z',
+      c: 'x',
+      d: [1, '2026-03-06T08:00:00.123+01:00'],
+    });
+  });
+
+  it('counts whole weeks since the recording', () => {
+    expect(weeksSince('2026-12-20T09:00:00Z', new Date('2026-12-20T10:00:00Z'))).toBe(0);
+    expect(weeksSince('2026-12-20T09:00:00Z', new Date('2027-01-04T10:00:00Z'))).toBe(2);
+  });
+
+  it('keeps the calendar full on a later visit', () => {
+    const later = new Date(new Date(data.recordedAt).getTime() + 90 * 86_400_000);
+    const before = get<unknown[]>(api(), '/installations/calendar?from=2026-12-21&to=2026-12-27').length;
+    const shifted = get<unknown[]>(api(later), '/installations/calendar?from=2027-03-22&to=2027-03-28').length;
+    expect(shifted).toBe(before);
+  });
+});
+
+describe('DemoApi lists', () => {
+  it('pages, sorts and searches clients as the API does', () => {
+    const demo = api();
+    const first = get<PagedResult<{ fullName: string }>>(demo, '/clients?page=1&size=10');
+    expect(first.total).toBe(data.clients.length);
+    expect(first.items).toHaveLength(10);
+    const names = first.items.map((c) => c.fullName);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+    const term = data.clients[0].fullName.split(' ')[0].toLowerCase();
+    const found = get<PagedResult<{ fullName: string }>>(demo, `/clients?search=${term}&size=100`);
+    expect(found.total).toBeGreaterThan(0);
+  });
+
+  it('defaults quotes to the newest first and filters by status', () => {
+    const demo = api();
+    const page = get<PagedResult<{ createdAt: string; currentStatus: string }>>(demo, '/quotes?status=Draft&size=100');
+    expect(page.items.every((q) => q.currentStatus === 'Draft')).toBe(true);
+    const dates = page.items.map((q) => q.createdAt);
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  it('answers 400 to an unknown sort or a page too large', () => {
+    const demo = api();
+    expect(call(demo, 'GET', '/repairs?sort=nope').status).toBe(400);
+    expect(call(demo, 'GET', '/repairs?size=101').status).toBe(400);
+  });
+
+  it('serves the admin reference lists', () => {
+    const page = get<PagedResult<{ name: string }>>(api(), '/admin/installers?size=100');
+    expect(page.total).toBe(data.reference['installers'].length);
+  });
+});
+
+describe('DemoApi screens', () => {
+  it('adds up the dashboard from the data', () => {
+    const demo = api();
+    const dashboard = get<{ quotes: { awaitingSurvey: number; oldestOpen: unknown[] }; recentActivity: unknown[] }>(demo, '/dashboard');
+    expect(dashboard.quotes.awaitingSurvey).toBe(data.quotes.filter((q) => q.currentStatus === 'Draft').length);
+    expect(dashboard.quotes.oldestOpen).toHaveLength(5);
+    expect(dashboard.recentActivity).toHaveLength(10);
+  });
+
+  it('signs the visitor in as an administrator of the deployment', () => {
+    const me = get<{ role: string; isPlatformAdmin: boolean; tenants: unknown[] }>(api(), '/me');
+    expect(me.role).toBe('Admin');
+    expect(me.isPlatformAdmin).toBe(true);
+    expect(me.tenants).toHaveLength(1);
+  });
+
+  it('finds a client in the global search', () => {
+    const name = data.clients[0].fullName;
+    const result = get<{ clients: { items: { fullName: string }[] } }>(api(), `/search?q=${encodeURIComponent(name)}`);
+    expect(result.clients.items.map((c) => c.fullName)).toContain(name);
+  });
+});
+
+describe('DemoApi edits', () => {
+  it('prices a saved quote with the form\'s own estimate', () => {
+    // The seed's prices are invented; a save re-prices, as the API's QuotePricingService does.
+    const demo = api();
+    const q = data.quotes.find((x) => x.products.length > 0 && x.incentives.length === 0)!;
+    const request = upsertOf(q);
+    const first = call(demo, 'PUT', `/quotes/${q.id}`, request).body as QuoteDetail;
+    expect(first.finalPrice).toBeGreaterThan(0);
+    const again = call(demo, 'PUT', `/quotes/${q.id}`, request).body as QuoteDetail;
+    expect(again.finalPrice).toBe(first.finalPrice);
+
+    const extra = data.quotes.flatMap((x) => x.extras).find((e) => !request.extras.some((r) => r.extraTypeId === e.extraTypeId));
+    const more = call(demo, 'PUT', `/quotes/${q.id}`, { ...request, extras: [...request.extras, { extraTypeId: extra!.extraTypeId, quantity: 1 }] }).body as QuoteDetail;
+    expect(more.finalPrice).toBeGreaterThan(first.finalPrice);
+  });
+
+  it('numbers a new quote after the last one', () => {
+    const demo = api();
+    const q = data.quotes[0];
+    const created = call(demo, 'POST', '/quotes', { ...upsertOf(q), parentQuoteId: undefined }).body as QuoteDetail;
+    expect(created.number).toBe(Math.max(...data.quotes.map((x) => x.number)) + 1);
+    expect(created.version).toBe(1);
+    expect(created.currentStatus).toBe('Draft');
+  });
+
+  it('moves a quote through its workflow and logs it', () => {
+    const demo = api();
+    const draft = data.quotes.find((q) => q.currentStatus === 'Draft')!;
+    expect(call(demo, 'POST', `/quotes/${draft.id}/survey`).status).toBe(204);
+    expect(get<QuoteDetail>(demo, `/quotes/${draft.id}`).currentStatus).toBe('SurveyDone');
+    const audit = get<PagedResult<{ entity: string; entityKey: string }>>(demo, '/audit-entries');
+    expect(audit.items[0]).toMatchObject({ entity: 'Quote', entityKey: String(draft.id) });
+  });
+
+  it('creates, edits and deletes a client', () => {
+    const demo = api();
+    const created = call(demo, 'POST', '/clients', { code: 'DEMO1', fullName: 'Zeta Test' }).body as { id: number };
+    expect(get<{ fullName: string }>(demo, `/clients/${created.id}`).fullName).toBe('Zeta Test');
+    call(demo, 'PUT', `/clients/${created.id}`, { code: 'DEMO1', fullName: 'Zeta Renamed' });
+    expect(get<{ fullName: string }>(demo, `/clients/${created.id}`).fullName).toBe('Zeta Renamed');
+    expect(call(demo, 'DELETE', `/clients/${created.id}`).status).toBe(204);
+    expect(call(demo, 'GET', `/clients/${created.id}`).status).toBe(404);
+  });
+
+  it('refuses to delete a client with quotes', () => {
+    const demo = api();
+    expect(call(demo, 'DELETE', `/clients/${data.quotes[0].clientId}`).status).toBe(409);
+  });
+
+  it('reschedules an installation and refuses a stale one', () => {
+    const demo = api();
+    const i = data.installations[0];
+    const moved = call(demo, 'PATCH', `/installations/${i.id}/schedule`, { date: '2027-01-05', slot: 'Morning', installerIds: [], rowVersion: i.rowVersion });
+    expect(moved.status).toBe(200);
+    const again = call(demo, 'PATCH', `/installations/${i.id}/schedule`, { date: '2027-01-06', slot: 'Morning', installerIds: [], rowVersion: i.rowVersion });
+    expect(again.status).toBe(409);
+  });
+
+  it('keeps each visit to itself', () => {
+    const first = api();
+    call(first, 'DELETE', `/repairs/${data.repairs[0].id}`);
+    expect(call(api(), 'GET', `/repairs/${data.repairs[0].id}`).status).toBe(200);
+  });
+
+  it('says what needs the real API', () => {
+    const demo = api();
+    for (const [method, url] of [
+      ['POST', `/quotes/${data.quotes[0].id}/pdf`],
+      ['GET', `/repairs/${data.repairs[0].id}/pdf-url`],
+      ['POST', '/branding/assets/logo'],
+    ]) {
+      expect(call(demo, method, url)).toEqual({ status: 400, body: expect.objectContaining({ detail: NOT_IN_DEMO }) });
+    }
+  });
+});

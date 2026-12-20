@@ -20,6 +20,9 @@ storage bucket and hosts are configuration and data (see [Configuration](#config
 
 ![The installation calendar: crews as rows, days as columns, bookings in morning, afternoon and full-day bands](docs/screenshots/installation-calendar.png)
 
+**[Try the demo](https://tironiluca.github.io/hvac-erp/demo/)**: the whole app in your browser, over
+invented data, with nothing to install or sign up for (see [Try-it demo](#try-it-demo)).
+
 **Project site**: [tironiluca.github.io/hvac-erp](https://tironiluca.github.io/hvac-erp/), with the
 [API reference](https://tironiluca.github.io/hvac-erp/api/) and the
 [roadmap dashboard](https://tironiluca.github.io/hvac-erp/roadmap/).
@@ -246,7 +249,7 @@ frontend/                        Angular 21 app (see frontend/README.md)
 .github/workflows/codeql.yml     CodeQL static analysis of the C#, the TypeScript and the workflows (also weekly)
 .github/workflows/labeler.yml    path labels on pull requests (rules in .github/labeler.yml)
 .github/workflows/welcome.yml    a welcome comment on someone's first issue or pull request
-.github/workflows/pages.yml      the project site on GitHub Pages: docs/site/, the roadmap dashboard, the API reference
+.github/workflows/pages.yml      the project site on GitHub Pages: docs/site/, the roadmap dashboard, the API reference, the demo
 .github/workflows/scorecard.yml  OpenSSF Scorecard (the README badge; also weekly)
 .github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
 .github/scripts/check-links.mjs  CI: every relative link and #anchor in the Markdown files resolves
@@ -259,6 +262,7 @@ docs/screenshots/                the README's screenshots, from invented data (f
 CONTRIBUTING.md, SECURITY.md, CHANGELOG.md  workflow, vulnerability reporting, what changed
 CODE_OF_CONDUCT.md, SUPPORT.md   how we treat each other, where to ask
 frontend/scripts/write-env.mjs   writes the SPA's deployment settings from HVAC_* env vars at build time
+frontend/src/app/demo/           the try-it demo's in-browser API (the `demo` build only); its data in frontend/demo/
 ```
 
 ## Local development
@@ -381,7 +385,7 @@ A second workflow, `.github/workflows/security.yml`, runs on the same events and
 
 `.github/workflows/codeql.yml` runs GitHub's CodeQL over the API (built), the SPA and the workflows on the same events and every Wednesday; findings are listed under *Security → Code scanning* and annotated on the pull request that introduces them. Two small bots keep the tracker tidy: `labeler.yml` labels pull requests by the paths they touch (`backend`, `frontend`, `database`, `translations`, `documentation`, `github_actions`) and `welcome.yml` greets a first-time issue or pull request author. Both run from `main` with `pull_request_target` and never check out the pull request's code. `scorecard.yml` publishes the OpenSSF Scorecard behind the README badge.
 
-`release.yml` publishes a GitHub release for each new dated section of the changelog (see [CONTRIBUTING.md](CONTRIBUTING.md#releases)) and pushes that release's API image to `ghcr.io/tironiluca/hvac-erp-api` (`:<version>` and `:latest`). `pages.yml` builds the [project site](https://tironiluca.github.io/hvac-erp/) from every push to `main`: the landing page in `docs/site/`, the screenshots, the roadmap dashboard and an API reference rendered from the OpenAPI document (the API is started without a database just to read it). It needs GitHub Pages turned on once (Settings → Pages → Source: *GitHub Actions*); until then the deploy step is skipped with a notice.
+`release.yml` publishes a GitHub release for each new dated section of the changelog (see [CONTRIBUTING.md](CONTRIBUTING.md#releases)) and pushes that release's API image to `ghcr.io/tironiluca/hvac-erp-api` (`:<version>` and `:latest`). `pages.yml` builds the [project site](https://tironiluca.github.io/hvac-erp/) from every push to `main`: the landing page in `docs/site/`, the screenshots, the roadmap dashboard, an API reference rendered from the OpenAPI document (the API is started without a database just to read it) and the [try-it demo](#try-it-demo). It needs GitHub Pages turned on once (Settings → Pages → Source: *GitHub Actions*); until then the deploy step is skipped with a notice.
 
 Render and Vercel deploy the default branch themselves. **Migrations** are applied by the API's own `migrate` command, before the new release takes traffic: set Render's **Pre-Deploy Command** to `dotnet HvacErp.Api.dll migrate` (Settings → Build & Deploy; it runs in the new image with the service's environment, and a failing migration stops the deploy). It prints what is applied and pending, applies the pending migrations under EF's lock, and warns when the database has a migration the release does not know (after a rollback). Postgres 15 or later; use the session pooler or a direct connection, not the transaction pooler. Without a pre-deploy step — or to look first — run it by hand with the API's connection string; the CI summary flags every push that adds a migration:
 
@@ -400,6 +404,31 @@ A reference setup (any equivalent host works):
   - *Upgrading a deployment whose documents bucket is public*: create the public bucket, deploy and apply the `PrivateDocumentStorage` migration, run `dotnet run -- move-branding-assets` once (from `backend/src/HvacErp.Api`, with the same settings as the API; it copies the branding images to the public bucket and relinks them, and can be re-run), then switch the documents bucket to private in the Supabase dashboard. The old public links keep working until that last step.
 - **Render** (or any Docker host) — the API from [`backend/src/HvacErp.Api/Dockerfile`](backend/src/HvacErp.Api/Dockerfile): Root Directory `backend`, Dockerfile Path `src/HvacErp.Api/Dockerfile` (the build context needs all 4 projects). It binds to the injected `$PORT` at container start. Pre-Deploy Command `dotnet HvacErp.Api.dll migrate`. Env vars: `ConnectionStrings__Postgres`, `Supabase__Url`, `Supabase__ServiceRoleKey`, `Cors__AllowedOrigins__0` (the SPA origin), optionally `Supabase__StorageBucket`, `Sentry__Dsn`, `Redis__ConnectionString`. Health-check path `/health/live`. The *Deploy to Render* button sets all this up from [`render.yaml`](render.yaml); a release's image is also on `ghcr.io/tironiluca/hvac-erp-api` for other Docker hosts.
 - **Vercel** (or any static host) — the SPA per [`frontend/vercel.json`](frontend/vercel.json): Root Directory `frontend`, output `dist/hvac-erp/browser`, SPA rewrite. Set the `HVAC_*` variables above in the project settings; they are compiled in at build time, so changing one needs a redeploy.
+
+### Try-it demo
+
+[The demo](https://tironiluca.github.io/hvac-erp/demo/) is the SPA built with `ng build
+--configuration demo`. That configuration swaps `src/app/demo/demo.ts` (empty in every other build)
+for `demo.on.ts`, which signs the visitor in as an administrator, answers every call to the API in
+the browser and switches to hash routing so that GitHub Pages can serve any screen. The in-browser
+API (`src/app/demo/demo-api.ts`) keeps the real list contract (paging, sorting, search, filters),
+adds up the dashboard and the search, prices quotes with the wizard's own estimate and records edits
+in the audit log; edits last until the page is reloaded. PDFs, uploads, the ERP, sign-in e-mails and
+the calendar's live updates need the server, and say so.
+
+It starts from `frontend/demo/data.json`: the API's own answers over the demo seed
+(`seed` + `seed-demo`, invented names only), recorded by a test, with every date moved forward by
+whole weeks to the visit. Record it again after a change to the seed or to a DTO:
+
+```bash
+# Needs a Postgres the test can create a scratch database in
+cd backend && DEMO_DATA_OUT=../frontend/demo/data.json \
+  POSTGRES_TEST_CONNECTION="Host=localhost;Username=postgres;Password=postgres" \
+  dotnet test tests/HvacErp.Api.Tests --filter "FullyQualifiedName~DemoDataExport"
+
+# Build and serve it locally under the same path as on Pages
+cd frontend && npx ng build --configuration demo --base-href /hvac-erp/demo/
+```
 
 ## Testing
 
