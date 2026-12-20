@@ -1,16 +1,94 @@
 # HVAC ERP
 
-Management portal for HVAC installers — clients, quotes with a pricing engine, repairs, a real-time
-installation calendar, F-Gas records and generated PDFs — on a **C# (.NET) API + Angular** stack,
-backed by **Supabase**. One installation serves several companies (tenants), each with one or more
-stores, kept apart by the database.
+[![CI](https://github.com/tironiluca/hvac-erp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tironiluca/hvac-erp/actions/workflows/ci.yml)
+[![Security](https://github.com/tironiluca/hvac-erp/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/tironiluca/hvac-erp/actions/workflows/security.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%C2%B7%20Auth%20%C2%B7%20Storage-3ECF8E?logo=supabase&logoColor=white)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+**An open-source management portal for HVAC installers.** It covers clients, quotes priced by a pricing engine,
+repairs and yearly revisions, a real-time installation calendar for crews, F-Gas records and generated PDFs.
+It runs on a **C# (.NET) API + Angular** stack backed by **Supabase**. One installation serves several
+companies (tenants), each with one or more stores, and the database keeps them apart.
 
 The product carries no customer identity: a deployment's company name, colours, logo, PDF footer,
 storage bucket and hosts are configuration and data (see [Configuration](#configuration)), never code.
 
+![The installation calendar: crews as rows, days as columns, bookings in morning, afternoon and full-day bands](docs/screenshots/installation-calendar.png)
+
 **Documentation**: [roadmap and status](docs/ROADMAP.md) ([dashboard](docs/dashboard/index.html)) · [architecture and conventions](docs/ARCHITECTURE.md) ·
 [contributing](CONTRIBUTING.md) and its [rules](CLAUDE.md) · [security policy](SECURITY.md) ·
-[changelog](CHANGELOG.md)
+[changelog](CHANGELOG.md) · [support](SUPPORT.md)
+
+## Features
+
+- **Quotes with a pricing engine**: outdoor and indoor units from the catalogue, price lists with
+  discount ladders, ducted systems, extras, VAT schemes and incentive schemes (tax deductions,
+  invoice discounts). A live preview in the browser mirrors the server's calculation, and a quote
+  can be printed as a PDF.
+- **Repairs and revisions**: a status workflow with history, service items, urgent flags, status
+  changes in bulk and work-order PDFs.
+- **Real-time installation calendar**: crews × days with morning, afternoon and full-day bands.
+  Drag to reschedule; every viewer sees the change live (SignalR) and knows who else is looking.
+- **Clients**: global search (`Ctrl+K`), import from a legacy system's CSV, and a full export for a
+  data-access request.
+- **Lists that scale**: server-side paging, sorting and filters, saved views, a column chooser,
+  CSV and Excel exports, bulk actions and a layout for phones.
+- **Multi-company by design**: companies and stores, roles per company (Admin, Sales,
+  Warehouse), Postgres row-level security as a second line behind the API, and an audit log.
+- **White-label and multilingual**: colours, logos, titles and PDF texts are data edited in the
+  app. The UI ships in English and Italian.
+- **Integrations**: confirmed orders go to a company's main ERP through an outbox, with retries.
+  Sign-in and two-step sign-in (TOTP) come from Supabase Auth.
+- **Held to a bar**: WCAG 2.1 AA as axe checks it, 750+ backend tests (including Postgres
+  integration and a performance budget), a migration safety check and a secret scan in CI.
+
+What is planned next, and the questions still open, are on the [roadmap](docs/ROADMAP.md).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Dashboard: quotes awaiting action, this week's installations and open repairs](docs/screenshots/dashboard.png) | ![Quotes list with status chips, saved views, columns and export](docs/screenshots/quotes.png) |
+| **Dashboard**: what needs attention today | **Quotes**: filter, sort, save views, export |
+| ![Repairs list with two rows ticked and the bulk-actions bar](docs/screenshots/repairs-bulk-actions.png) | ![Settings, Deployment, Lookups: the repair statuses with their colours and order](docs/screenshots/settings-lookups.png) |
+| **Repairs**: bulk status changes and exports | **Settings**: the lookups a platform administrator edits |
+| ![The dashboard in dark mode](docs/screenshots/dashboard-dark.png) | ![The repairs list on a phone](docs/screenshots/phone-repairs.png) |
+| **Dark mode** | **On a phone** |
+
+The screenshots use invented demo data; `frontend/scripts/screenshots.mjs` takes them again.
+
+## Getting started
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js](https://nodejs.org/) 22
+and a [Supabase](https://supabase.com/) project for Postgres, Auth and Storage.
+
+```bash
+git clone https://github.com/tironiluca/hvac-erp.git && cd hvac-erp
+
+# API: point it at your Supabase project (README → Local development), then
+cd backend/src/HvacErp.Api
+dotnet run -- migrate      # create the schema
+dotnet run -- seed-demo    # optional: a large, interlinked demo dataset
+dotnet run                 # http://localhost:5299, Swagger at /swagger
+
+# SPA, in another terminal
+cd frontend && npm install && npm start    # http://localhost:4200
+```
+
+[Local development](#local-development) has the secrets to set and the first administrator's
+sign-in; [Deployment](#deployment) covers Render, Vercel and Supabase.
+
+## Community
+
+- **Questions and ideas**: see [SUPPORT.md](SUPPORT.md). Bugs and feature requests go in
+  [issues](https://github.com/tironiluca/hvac-erp/issues/new/choose), which offer a form for each.
+- **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md) explains the workflow, and the
+  [roadmap](docs/ROADMAP.md) lists what to pick up. Everyone taking part follows the
+  [code of conduct](CODE_OF_CONDUCT.md).
+- **Security**: report vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## Architecture
 
@@ -150,7 +228,11 @@ frontend/                        Angular 21 app (see frontend/README.md)
 .github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
 .github/scripts/check-links.mjs  CI: every relative link and #anchor in the Markdown files resolves
 docs/dashboard/                  roadmap dashboard, generated from docs/ROADMAP.md (build.mjs)
+.github/ISSUE_TEMPLATE/          the bug report and feature request forms
+.github/dependabot.yml           weekly, grouped dependency updates (NuGet, npm, GitHub Actions)
+docs/screenshots/                the README's screenshots, from invented data (frontend/scripts/screenshots.mjs)
 CONTRIBUTING.md, SECURITY.md, CHANGELOG.md  workflow, vulnerability reporting, what changed
+CODE_OF_CONDUCT.md, SUPPORT.md   how we treat each other, where to ask
 frontend/scripts/write-env.mjs   writes the SPA's deployment settings from HVAC_* env vars at build time
 ```
 
@@ -316,6 +398,9 @@ cd frontend && npm run check:a11y
 # Accessibility audit (axe-core, WCAG 2.1 AA) of the main screens, with `npm start` running;
 # the API is stubbed. Needs Playwright's Chromium (`npx playwright install chromium`)
 cd frontend && node scripts/a11y-audit.mjs [--dark] [--phone]
+
+# The README's screenshots, from invented data with the API stubbed, with `npm start` running
+cd frontend && node scripts/screenshots.mjs [--out ../docs/screenshots]
 ```
 
 Guard-rail tests worth knowing about:

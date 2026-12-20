@@ -9,7 +9,10 @@ than repeating them.
 
 - Read [docs/ROADMAP.md](docs/ROADMAP.md), or its [dashboard](docs/dashboard/index.html): what is done,
   what is next and which questions are still open. Pick an unchecked item, or open an issue for anything
-  that is not on it.
+  that is not on it. New here? Issues labelled
+  [`good first issue`](https://github.com/tironiluca/hvac-erp/labels/good%20first%20issue) are small and
+  self-contained; say in the issue that you are taking one.
+- Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 - A change that needs a business decision listed in the roadmap's *Open product questions* waits for that
   decision. Say so in the issue rather than choosing an answer in code.
 - **HVAC ERP carries no customer identity.** Never commit a company's name, address, host, project id,
@@ -46,6 +49,9 @@ cd frontend && npm install && npx ng test --watch=false
 - **Docs in the same change**: the README when behaviour or configuration changes, `docs/ROADMAP.md` when
   status changes (tick the box, add a short note), then regenerate the dashboard with
   `node docs/dashboard/build.mjs`. Add a line to [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
+- **Screens**: when a change alters a screen shown in the README, take the screenshots again with
+  `node frontend/scripts/screenshots.mjs` (invented data, the API stubbed; see
+  [README → Testing](README.md#testing)).
 - **Commits**: a short summary in the imperative or as a noun phrase ("Quote numbering per store without
   races"), then a body that says why and what. Name anything a deployment must do (a migration, a new
   setting) in the body.

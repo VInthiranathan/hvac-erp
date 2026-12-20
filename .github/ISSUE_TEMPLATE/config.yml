@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/tironiluca/hvac-erp/security/advisories/new
+    about: Privately, so it can be fixed before anyone else learns of it. Never in a public issue.
+  - name: Roadmap and open questions
+    url: https://github.com/tironiluca/hvac-erp/blob/main/docs/ROADMAP.md
+    about: What is done, what is planned next, and the product decisions still open.
+  - name: Questions and help
+    url: https://github.com/tironiluca/hvac-erp/blob/main/SUPPORT.md
+    about: Where to ask how to set up, configure or extend HVAC ERP.

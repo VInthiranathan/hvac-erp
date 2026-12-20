@@ -49,7 +49,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; per-store overrides, store column in lists, a second tenant open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser, saved views, CSV / Excel export and bulk actions done; search over unit serials waits for §16 |
-| Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
+| Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG, link check, README front page, screenshots, badges and community files done; docker quick start, concepts, FAQ open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
 | Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types, price lists and the structural lookups done; products, price history, incentive schemes and crews board open (today: SQL) |
@@ -558,8 +558,17 @@ in CI.
 
 **Steps**
 - [ ] Demo seed + `docker-compose.yml` quick start, verified from a clean clone.
-- [ ] README rewrite with features, concepts, deploy-your-own.
-- [ ] Screenshot script and images; badges.
+- [ ] README rewrite with features, concepts, deploy-your-own. *Front page done: pitch, badges,
+  hero screenshot, features, screenshot gallery, getting started and community links above the
+  reference sections. Still to do: concepts (roles, quote lifecycle, incentives worked example,
+  glossary), troubleshooting / FAQ, a deploy-your-own walkthrough.*
+- [x] Screenshot script and images; badges. *`frontend/scripts/screenshots.mjs` takes the README's
+  seven screenshots (`docs/screenshots/`) against `npm start` with the API stubbed by invented data
+  (no database or real client needed, nothing identifiable); CI, Security, licence and stack badges.*
+- [x] Community health files: issue forms (bug report, feature request; blank issues off, security
+  routed to private reporting), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SUPPORT.md`,
+  Dependabot (weekly, grouped minor and patch for NuGet, npm and GitHub Actions), `good first issue`
+  / `help wanted` issues drawn from this roadmap.
 - [x] Link check in CI: *Markdown links* (`.github/scripts/check-links.mjs`, no dependencies) fails
   on a relative link to a missing file or a `#anchor` with no matching heading; external links are
   not fetched (they fail for reasons outside the repository).
