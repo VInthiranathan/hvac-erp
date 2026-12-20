@@ -12,6 +12,14 @@ same pull request as the change; cutting a release moves those lines under the d
 
 ## Unreleased
 
+### Changed
+- Backend dependencies (Dependabot #40, minus one): ASP.NET Core / EF Core 10.0.16 (and the pinned
+  `dotnet-ef` tool), Npgsql 10.0.4, OpenTelemetry instrumentation 1.22, Sentry 6.13, Swashbuckle
+  10.3, MessagePack 2.5.307, test SDK and runner patches. QuestPDF stays on 2026.8: from 2026.9 a
+  font family that is not bundled stops PDF generation, and the templates default to Calibri, which
+  is not; Dependabot skips it until the fonts are bundled
+  ([#42](https://github.com/tironiluca/hvac-erp/issues/42)). No migration or new setting.
+
 ## 2026-12-20
 
 The first published release.
