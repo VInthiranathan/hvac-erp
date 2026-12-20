@@ -9,8 +9,8 @@ using HvacErp.Infrastructure.Persistence;
 namespace HvacErp.Application.Tests.Services;
 
 /// <summary>
-/// The server side of the pickers' rule: a retired installer, operator, client source, service item or
-/// extra type stays on the records that already name it, but a record cannot be newly given one —
+/// The server side of the pickers' rule: a retired installer, operator, client source, service item,
+/// extra type, VAT option, quote department, repair status or day slot stays on the records that already name it, but a record cannot be newly given one —
 /// whoever calls the API.
 /// </summary>
 public class OfferedReferencesTests
@@ -77,8 +77,66 @@ public class OfferedReferencesTests
     }
 
     [Fact]
+    public async Task A_quote_keeps_a_retired_vat_option_or_department_but_cannot_be_given_one()
+    {
+        TestDb.SeedVatOptions(_db);
+        TestDb.SeedBaseInstallationItems(_db);
+        _db.QuoteDepartments.AddRange(
+            new QuoteDepartment { Code = QuoteDepartmentCodes.Store, Label = "Store" },
+            new QuoteDepartment { Code = QuoteDepartmentCodes.Field, Label = "Field", Active = false });
+        var product = TestDb.AddProduct(_db, TestDb.AddPriceList(_db), 1000m);
+        var client = TestDb.AddClient(_db);
+        await _db.SaveChangesAsync();
+        _db.VatOptions.Single(v => v.Code == VatCodes.Exempt).Active = false;
+        await _db.SaveChangesAsync();
+        var quotes = new QuoteService(_db, new QuoteNumberingService(_db), new QuotePricingService(_db), _admin);
+
+        UpsertQuoteRequest Request(string department, string vat) => new(
+            client.Id, null, null, department, true, vat, 0m, null, null, null,
+            [new QuoteProductInput(product.Id, ProductRole.ExternalUnit, 1)], [], [], []);
+
+        var vat = await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.CreateAsync(Request(QuoteDepartmentCodes.Store, VatCodes.Exempt)));
+        Assert.Contains("VAT option", vat.Message);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.CreateAsync(Request(QuoteDepartmentCodes.Field, VatCodes.Standard22)));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.CreateAsync(Request(QuoteDepartmentCodes.Store, "Nope")));
+
+        var quote = await quotes.CreateAsync(Request(QuoteDepartmentCodes.Store, VatCodes.Reduced10));
+        _db.VatOptions.Single(v => v.Code == VatCodes.Reduced10).Active = false;
+        await _db.SaveChangesAsync();
+
+        var kept = await quotes.UpdateAsync(quote.Id, Request(QuoteDepartmentCodes.Store, VatCodes.Reduced10));
+        Assert.Equal(VatCodes.Reduced10, kept.Vat);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => quotes.UpdateAsync(quote.Id, Request(QuoteDepartmentCodes.Store, VatCodes.Exempt)));
+    }
+
+    [Fact]
+    public async Task An_installation_keeps_a_retired_slot_but_cannot_be_given_one()
+    {
+        TestDb.SeedDaySlots(_db);
+        _db.DaySlots.Single(s => s.Code == DaySlotCodes.FullDay).Active = false;
+        var quote = new Quote { Client = TestDb.AddClient(_db), Number = 1, CurrentStatus = QuoteStatusCodes.Confirmed };
+        _db.Quotes.Add(quote);
+        await _db.SaveChangesAsync();
+        var installations = new InstallationService(_db, _admin, new RecordingCalendarNotifier());
+        var date = DateTime.UtcNow.Date.AddDays(3);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => installations.CreateAsync(
+            new UpsertScheduledInstallationRequest(quote.Id, date, DaySlotCodes.FullDay, null, [])));
+        var created = await installations.CreateAsync(new UpsertScheduledInstallationRequest(quote.Id, date, DaySlotCodes.Afternoon, null, []));
+        _db.DaySlots.Single(s => s.Code == DaySlotCodes.Afternoon).Active = false;
+        await _db.SaveChangesAsync();
+
+        var moved = await installations.UpdateAsync(created.Id,
+            new UpsertScheduledInstallationRequest(quote.Id, date.AddDays(1), DaySlotCodes.Afternoon, null, []));
+        Assert.Equal(DaySlotCodes.Afternoon, moved.Slot);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => installations.UpdateAsync(created.Id,
+            new UpsertScheduledInstallationRequest(quote.Id, date, DaySlotCodes.FullDay, null, [])));
+    }
+
+    [Fact]
     public async Task An_installation_keeps_a_retired_installer_but_cannot_be_given_one()
     {
+        TestDb.SeedDaySlots(_db);
         var aldo = new Installer { Name = "Aldo", Crew = 1 };
         var bruno = new Installer { Name = "Bruno", Crew = 1, Active = false };
         _db.Installers.AddRange(aldo, bruno);

@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { RepairListItem } from '../../../core/models/repair.model';
 import { UserRole } from '../../../core/models/branding.model';
 import { CurrentUserService } from '../../../core/services/current-user.service';
+import { LookupsService } from '../../../core/services/lookups.service';
 import { RepairsService } from '../../../core/services/repairs.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { RepairsListComponent } from './repairs-list.component';
@@ -53,6 +54,17 @@ describe('RepairsListComponent', () => {
       ],
       providers: [
         { provide: RepairsService, useValue: { list, changeStatuses } },
+        {
+          provide: LookupsService,
+          useValue: {
+            getRepairStatuses: () =>
+              of([
+                { code: 'New', active: true },
+                { code: 'Scheduled', active: true },
+                { code: 'Closed', active: false },
+              ]),
+          },
+        },
         { provide: CurrentUserService, useValue: { role: signal(role) } },
         { provide: SnackbarService, useValue: snackbar },
         {
@@ -130,6 +142,10 @@ describe('RepairsListComponent', () => {
     component.changeStatus('Scheduled');
 
     expect(changeStatuses).toHaveBeenCalledWith({ ids: [7, 6], status: 'Scheduled' });
+    // The menu offers no retired status: the API would refuse it.
+    expect((component as unknown as { bulkStatusChoices(): string[] }).bulkStatusChoices()).toEqual(
+      ['New', 'Scheduled'],
+    );
     expect(snackbar.success).toHaveBeenCalled();
     expect(component.selection.ids()).toEqual([]);
     expect(list.mock.calls.length).toBe(loads + 1);

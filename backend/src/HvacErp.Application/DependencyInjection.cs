@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IInstallationService, InstallationService>();
         services.AddScoped<IInstallationPdfService, InstallationPdfService>();
         services.AddScoped<ILookupService, LookupService>();
+        services.AddScoped<IStructuralLookupService, StructuralLookupService>();
         services.AddScoped<IFGasRecordService, FGasRecordService>();
         services.AddScoped<IBrandingService, BrandingService>();
         services.AddScoped<IPdfTemplateService, PdfTemplateService>();

@@ -51,32 +51,32 @@ public class LookupsController(ILookupService lookups) : ControllerBase
     public async Task<ActionResult<List<ProductPriceListDto>>> GetProductPriceLists(CancellationToken cancellationToken) =>
         Ok(await lookups.GetProductPriceListsAsync(cancellationToken));
 
-    /// <summary>VAT schemes with the blend shape and multipliers the pricing engine applies.</summary>
+    /// <summary>VAT schemes with the blend shape and multipliers the pricing engine applies; retired ones too (<c>active</c> false), for the quotes that use them.</summary>
     [HttpGet("vat-options")]
     public async Task<ActionResult<List<VatOptionDto>>> GetVatOptions(CancellationToken cancellationToken) =>
         Ok(await lookups.GetVatOptionsAsync(cancellationToken));
 
-    /// <summary>The 10 repair states in legacy ordinal order, with workflow flags.</summary>
+    /// <summary>The repair states in their order, with workflow flags; retired ones too (<c>active</c> false).</summary>
     [HttpGet("repair-statuses")]
     public async Task<ActionResult<List<RepairStatusDto>>> GetRepairStatuses(CancellationToken cancellationToken) =>
         Ok(await lookups.GetRepairStatusesAsync(cancellationToken));
 
-    /// <summary>Quote lifecycle milestones.</summary>
+    /// <summary>Quote lifecycle milestones; retired ones too (<c>active</c> false).</summary>
     [HttpGet("quote-statuses")]
     public async Task<ActionResult<List<LookupItemDto>>> GetQuoteStatuses(CancellationToken cancellationToken) =>
         Ok(await lookups.GetQuoteStatusesAsync(cancellationToken));
 
-    /// <summary>Ducted-system product lines (Standard / Airzone).</summary>
+    /// <summary>Ducted-system product lines (Standard / Airzone); retired ones too (<c>active</c> false).</summary>
     [HttpGet("duct-system-types")]
     public async Task<ActionResult<List<LookupItemDto>>> GetDuctSystemTypes(CancellationToken cancellationToken) =>
         Ok(await lookups.GetDuctSystemTypesAsync(cancellationToken));
 
-    /// <summary>Quote origin desks (Store / Field).</summary>
+    /// <summary>Quote origin desks (Store / Field); retired ones too (<c>active</c> false).</summary>
     [HttpGet("quote-departments")]
     public async Task<ActionResult<List<LookupItemDto>>> GetQuoteDepartments(CancellationToken cancellationToken) =>
         Ok(await lookups.GetQuoteDepartmentsAsync(cancellationToken));
 
-    /// <summary>Installation time bands (Morning / Afternoon / FullDay).</summary>
+    /// <summary>Installation time bands (Morning / Afternoon / FullDay); retired ones too (<c>active</c> false).</summary>
     [HttpGet("day-slots")]
     public async Task<ActionResult<List<LookupItemDto>>> GetDaySlots(CancellationToken cancellationToken) =>
         Ok(await lookups.GetDaySlotsAsync(cancellationToken));

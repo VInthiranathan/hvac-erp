@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { formatDate, DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,6 +13,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { RepairListItem, RepairStatus, RepairType } from '../../../core/models/repair.model';
 import { CurrentUserService } from '../../../core/services/current-user.service';
+import { LookupsService } from '../../../core/services/lookups.service';
 import { RepairsService } from '../../../core/services/repairs.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import {
@@ -27,6 +30,7 @@ import { injectListQuery } from '../../../shared/data-table/list-query';
 import { injectPagedList } from '../../../shared/data-table/paged-list';
 import { TableSelection } from '../../../shared/data-table/table-selection';
 import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
+import { offered } from '../../../core/utils/offered';
 
 const TYPES: readonly RepairType[] = ['Repair', 'Revision'];
 
@@ -96,10 +100,19 @@ export class RepairsListComponent {
   private readonly currentUser = inject(CurrentUserService);
   private readonly snackbar = inject(SnackbarService);
   private readonly transloco = inject(TranslocoService);
+  private readonly lookups = inject(LookupsService);
 
   protected readonly columns = COLUMNS;
   protected readonly summary = SUMMARY;
   protected readonly statuses = REPAIR_STATUSES;
+  /** The statuses the bulk menu moves repairs to: every status but the retired ones. */
+  protected readonly bulkStatusChoices = toSignal(
+    this.lookups.getRepairStatuses().pipe(
+      map((rows) => offered(rows).map((r) => r.code as RepairStatus)),
+      catchError(() => of(REPAIR_STATUSES)),
+    ),
+    { initialValue: REPAIR_STATUSES },
+  );
   protected readonly types = TYPES;
   protected readonly query = injectListQuery({
     viewId: 'repairs',

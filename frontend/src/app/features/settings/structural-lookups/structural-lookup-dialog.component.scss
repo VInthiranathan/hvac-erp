@@ -1,0 +1,20 @@
+.lookup-color {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  mat-form-field {
+    flex: 1;
+  }
+
+  &__picker {
+    flex: none;
+    inline-size: 44px;
+    block-size: 56px;
+    padding: 2px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 8px;
+    background: var(--mat-sys-surface);
+    cursor: pointer;
+  }
+}

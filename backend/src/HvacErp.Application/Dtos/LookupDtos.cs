@@ -54,8 +54,11 @@ public record IncentiveSchemeDto(
     decimal? RoundingStep,
     int SortOrder);
 
-/// <summary>A row from one of the Phase 8c enum-replacement lookup tables.</summary>
-public record LookupItemDto(string Code, string Label, string? Description, string? Color, int SortOrder);
+/// <summary>
+/// A row from one of the Phase 8c enum-replacement lookup tables. A retired row (<paramref name="Active"/> false) is
+/// listed so records that already use it can show it; pickers offer it only to those records.
+/// </summary>
+public record LookupItemDto(string Code, string Label, string? Description, string? Color, int SortOrder, bool Active = true);
 
 /// <summary>A VAT scheme with the blend shape and multipliers the pricing engine applies.</summary>
 public record VatOptionDto(
@@ -66,7 +69,8 @@ public record VatOptionDto(
     string BlendShape,
     decimal MachinesMultiplier,
     decimal InstallationMultiplier,
-    string PdfLabel);
+    string PdfLabel,
+    bool Active = true);
 
 /// <summary>A repair state with its workflow flags.</summary>
 public record RepairStatusDto(
@@ -77,7 +81,8 @@ public record RepairStatusDto(
     int SortOrder,
     int LegacyOrdinal,
     bool IsTerminal,
-    bool RequiresDirectAssistance);
+    bool RequiresDirectAssistance,
+    bool Active = true);
 
 /// <summary>A product price list.</summary>
 public record ProductPriceListDto(int Id, string Description, decimal Vat, decimal Markup, bool CoversExternalCode);
@@ -132,3 +137,19 @@ public record ProductDto(
     bool Active,
     int Stock,
     IReadOnlyList<DiscountTierDto> DiscountTiers);
+
+/// <summary>
+/// One row of a structural lookup as the platform administrator's editor sees it, retired rows included.
+/// </summary>
+/// <param name="Code">The fixed key records store and the SPA translates by.</param>
+/// <param name="Label">The default (English) wording; the SPA shows its own translation of the code where it has one.</param>
+/// <param name="Description">Optional note on what the entry means.</param>
+/// <param name="Color">Optional chip colour, <c>#RRGGBB</c>.</param>
+/// <param name="SortOrder">Position in lists and pickers, lowest first.</param>
+/// <param name="Active">Retired entries stay on the records that have them but are no longer offered.</param>
+/// <param name="Required">The application relies on this code (a workflow step, a default, a pricing rule), so it cannot be retired.</param>
+public record StructuralLookupDto(
+    string Code, string Label, string? Description, string? Color, int SortOrder, bool Active, bool Required);
+
+/// <summary>What the editor may change on a structural lookup row; the code never changes.</summary>
+public record UpdateStructuralLookupRequest(string Label, string? Description, string? Color, int SortOrder, bool Active);

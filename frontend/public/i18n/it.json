@@ -303,6 +303,10 @@
         "title": "Aziende",
         "hint": "Crea, modifica e sospendi le aziende, ognuna con il primo negozio e il primo Admin."
       },
+      "structuralLookups": {
+        "title": "Tabelle di sistema",
+        "hint": "Stati, aliquote IVA, fasce orarie e tipi condivisi da tutte le aziende: etichette, colori, ordine e quali sono proposti."
+      },
       "companyDetails": {
         "title": "Dati aziendali",
         "hint": "Nome, ragione sociale e partita IVA."
@@ -820,6 +824,53 @@
       "newTitle": "Nuovo listino",
       "editTitle": "Modifica listino",
       "empty": "Nessun listino."
+    }
+  },
+  "structuralLookups": {
+    "subtitle": "Condivise da tutte le aziende. Le schermate mostrano ogni voce nella lingua dell’utente; l’etichetta è quella stampata nei PDF e nell’export verso l’ERP, l’ordine ordina elenchi e menu, e una voce dismessa non è più proposta per i nuovi record (quelli che la usano la mantengono).",
+    "kind": "Tabella",
+    "empty": "Questa tabella non ha voci.",
+    "code": "Codice",
+    "label": "Etichetta",
+    "labelHint": "Stampata nei PDF e nell’export verso l’ERP.",
+    "description": "Descrizione",
+    "shownAs": "A schermo",
+    "color": "Colore",
+    "clearColor": "Rimuovi il colore",
+    "colorInvalid": "Usa #RRGGBB, ad es. #1E88E5.",
+    "sortOrder": "Ordine",
+    "sortOrderHint": "Da 0 a 9999; i valori più bassi vengono prima.",
+    "active": "Proposta",
+    "activeHint": "Disattivata: non è più proposta per i nuovi record. I record che la usano la mantengono.",
+    "required": "Usata dall’applicazione",
+    "requiredHint": "L’applicazione si basa su questo codice, quindi è sempre proposta.",
+    "edit": "Modifica {{code}}",
+    "saved": "Salvato. Le schermate mostrano la modifica alla prossima apertura.",
+    "kinds": {
+      "repairStatuses": {
+        "title": "Stati delle riparazioni",
+        "hint": "Le fasi di una riparazione, da Nuovo a Chiuso."
+      },
+      "quoteStatuses": {
+        "title": "Stati dei preventivi",
+        "hint": "Bozza, sopralluogo fatto, richiamato, confermato."
+      },
+      "vatOptions": {
+        "title": "Aliquote IVA",
+        "hint": "Le aliquote IVA applicabili a un preventivo."
+      },
+      "daySlots": {
+        "title": "Fasce orarie",
+        "hint": "Le parti della giornata che un’installazione può occupare."
+      },
+      "quoteDepartments": {
+        "title": "Reparti dei preventivi",
+        "hint": "Dove nasce un preventivo: in negozio o all’esterno."
+      },
+      "ductSystemTypes": {
+        "title": "Tipi di canalizzato",
+        "hint": "I tipi di impianto canalizzato che un preventivo può prezzare."
+      }
     }
   },
   "clients": {

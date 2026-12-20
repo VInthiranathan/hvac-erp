@@ -11,6 +11,12 @@ same pull request as the change.
 ## Unreleased
 
 ### Added
+- **Structural lookup editor** (platform administrators): Settings → Deployment → Lookups edits the
+  label, description, colour, order and active flag of the repair and quote statuses, VAT options,
+  day slots, quote departments and duct system types (`/api/platform/lookups`); codes the
+  application relies on cannot be retired. `/api/lookups/*` now also list retired rows, with
+  `active` false, so records that use one keep it; a retired code newly chosen is refused (400).
+  No migration or new setting.
 - **Bulk actions on lists**: tick rows (or a whole page) on the clients, quotes, repairs and
   installations lists, export just those, and move many repairs to one status in one go
   (`POST /api/repairs/status`, Sales / Admin, all or nothing). No migration or new setting.

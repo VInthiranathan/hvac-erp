@@ -1,0 +1,134 @@
+<div class="hvac-page">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ 'settingsTree.sections.structuralLookups.title' | transloco }}</h1>
+      <p class="hvac-page__subtitle">{{ 'structuralLookups.subtitle' | transloco }}</p>
+    </div>
+  </header>
+
+  <mat-form-field appearance="outline" class="lookup-kind" subscriptSizing="dynamic">
+    <mat-label>{{ 'structuralLookups.kind' | transloco }}</mat-label>
+    <mat-select [value]="kind()" (selectionChange)="select($event.value)">
+      @for (k of kinds; track k.kind) {
+        <mat-option [value]="k">{{
+          'structuralLookups.kinds.' + k.key + '.title' | transloco
+        }}</mat-option>
+      }
+    </mat-select>
+    <mat-hint>{{ 'structuralLookups.kinds.' + kind().key + '.hint' | transloco }}</mat-hint>
+  </mat-form-field>
+
+  @if (loading()) {
+    <div class="hvac-loading">
+      <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="32" />
+    </div>
+  } @else if (rows().length === 0) {
+    <p class="hvac-empty">{{ 'structuralLookups.empty' | transloco }}</p>
+  } @else {
+    <table
+      mat-table
+      [dataSource]="rows()"
+      class="hvac-table"
+      [attr.aria-label]="'structuralLookups.kinds.' + kind().key + '.title' | transloco"
+    >
+      <ng-container matColumnDef="sortOrder">
+        <th mat-header-cell *matHeaderCellDef>{{ 'structuralLookups.sortOrder' | transloco }}</th>
+        <td mat-cell *matCellDef="let row">{{ row.sortOrder }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="code">
+        <th mat-header-cell *matHeaderCellDef>{{ 'structuralLookups.code' | transloco }}</th>
+        <td mat-cell *matCellDef="let row">
+          <code>{{ row.code }}</code>
+          @if (row.required) {
+            <mat-icon
+              class="lookup-required"
+              [matTooltip]="'structuralLookups.requiredHint' | transloco"
+              [attr.aria-label]="'structuralLookups.required' | transloco"
+              >lock</mat-icon
+            >
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="label">
+        <th mat-header-cell *matHeaderCellDef>{{ 'structuralLookups.label' | transloco }}</th>
+        <td mat-cell *matCellDef="let row">
+          <span class="hvac-table__primary">{{ row.label }}</span>
+          @if (row.description) {
+            <span class="hvac-table__secondary">{{ row.description }}</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="shownAs">
+        <th mat-header-cell *matHeaderCellDef>{{ 'structuralLookups.shownAs' | transloco }}</th>
+        <td mat-cell *matCellDef="let row">{{ shownAs(row) ?? '—' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="color">
+        <th mat-header-cell *matHeaderCellDef>{{ 'structuralLookups.color' | transloco }}</th>
+        <td mat-cell *matCellDef="let row">
+          @if (row.color) {
+            <span
+              class="lookup-swatch"
+              [style.background-color]="row.color"
+              aria-hidden="true"
+            ></span>
+            <code>{{ row.color }}</code>
+          } @else {
+            —
+          }
+        </td>
+      </ng-container>
+
+      <!-- Compact layout (narrow screens): label with code and order, then the status. -->
+      <ng-container matColumnDef="summary">
+        <th mat-header-cell *matHeaderCellDef>{{ 'structuralLookups.label' | transloco }}</th>
+        <td mat-cell *matCellDef="let row" class="hvac-table__summary">
+          <span class="hvac-table__primary">
+            @if (row.color) {
+              <span
+                class="lookup-swatch"
+                [style.background-color]="row.color"
+                aria-hidden="true"
+              ></span>
+            }
+            {{ row.label }}
+          </span>
+          <span class="hvac-table__secondary">
+            {{ row.code }} · {{ 'structuralLookups.sortOrder' | transloco }} {{ row.sortOrder }}
+            @if (row.required) {
+              · {{ 'structuralLookups.required' | transloco }}
+            }
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef [class.hvac-table__trailing]="compact()">
+          {{ 'admin.status' | transloco }}
+        </th>
+        <td mat-cell *matCellDef="let row" [class.hvac-table__trailing]="compact()">
+          <mat-chip
+            class="status-chip"
+            [class.status-chip--ready]="row.active"
+            [class.status-chip--on-hold]="!row.active"
+          >
+            {{ (row.active ? 'admin.active' : 'referenceLists.retired') | transloco }}
+          </mat-chip>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: displayedColumns()"
+        class="lookup-row"
+        tabindex="0"
+        (click)="openEdit(row)"
+        (keydown.enter)="openEdit(row)"
+      ></tr>
+    </table>
+  }
+</div>

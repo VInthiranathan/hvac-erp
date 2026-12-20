@@ -72,7 +72,7 @@
     }
     <!-- The menu stays outside the @if: a projected block needs a single root element. -->
     <mat-menu #bulkStatuses="matMenu">
-      @for (status of statuses; track status) {
+      @for (status of bulkStatusChoices(); track status) {
         <button mat-menu-item type="button" (click)="changeStatus(status)">
           {{ 'repairs.statuses.' + status | transloco }}
         </button>

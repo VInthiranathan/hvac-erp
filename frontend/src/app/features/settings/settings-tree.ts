@@ -53,6 +53,10 @@ export const SETTINGS_LEVELS: readonly SettingsLevel[] = [
         key: 'tenancy',
         sections: [{ path: 'companies', icon: 'domain', key: 'companies' }],
       },
+      {
+        key: 'lists',
+        sections: [{ path: 'lookups', icon: 'tune', key: 'structuralLookups' }],
+      },
     ],
   },
   {

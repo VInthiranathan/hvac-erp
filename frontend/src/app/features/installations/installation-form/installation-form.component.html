@@ -64,7 +64,7 @@
         <mat-form-field appearance="outline">
           <mat-label>{{ 'installations.slot' | transloco }}</mat-label>
           <mat-select formControlName="slot">
-            @for (option of daySlots(); track option.code) {
+            @for (option of slotChoices(); track option.code) {
               <mat-option [value]="option.code">{{ 'installations.slots.' + option.code | transloco }}</mat-option>
             }
           </mat-select>

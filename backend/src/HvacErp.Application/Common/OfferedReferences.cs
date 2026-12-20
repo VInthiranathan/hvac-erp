@@ -4,7 +4,8 @@ using HvacErp.Domain.Entities;
 namespace HvacErp.Application.Common;
 
 /// <summary>
-/// Which installers, operators, client sources, service items and extra types a record may be given — the server side of the
+/// Which installers, operators, client sources, service items, extra types and structural lookup codes (VAT option, quote
+/// department, repair status, day slot) a record may be given — the server side of the
 /// pickers' rule. Each must exist (404), and one newly put on the record must be active (400); one the
 /// record already names may stay, so retiring an entry never blocks editing the records that name it.
 /// </summary>
@@ -107,6 +108,30 @@ public static class OfferedReferences
             .Select(e => new Offered(e.Id, e.Label, e.Active))
             .ToListAsync(cancellationToken);
         EnsureActive(nameof(ExtraType), added, found);
+    }
+
+    /// <summary>
+    /// A structural lookup code (<paramref name="rows"/>: e.g. the VAT options), unless it is <paramref name="current"/>:
+    /// 400 when no row has it or the row is retired. <paramref name="what"/> names it in the message.
+    /// </summary>
+    public static async Task EnsureOfferedCodeAsync<T>(
+        this IQueryable<T> rows, string code, string? current, string what, CancellationToken cancellationToken)
+        where T : LookupBase
+    {
+        if (code == current)
+        {
+            return;
+        }
+
+        var active = await rows.Where(r => r.Code == code).Select(r => (bool?)r.Active).FirstOrDefaultAsync(cancellationToken);
+        if (active is null)
+        {
+            throw new BusinessRuleException($"'{code}' is not a {what}.");
+        }
+        if (active is false)
+        {
+            throw new BusinessRuleException($"'{code}' is no longer offered, so cannot be newly chosen as the {what}.");
+        }
     }
 
     private sealed record Offered(int Id, string Name, bool Active);

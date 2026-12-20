@@ -303,6 +303,10 @@
         "title": "Companies",
         "hint": "Create, edit and suspend companies, each with its first store and Admin."
       },
+      "structuralLookups": {
+        "title": "Lookups",
+        "hint": "Statuses, VAT options, day slots and types every company shares: labels, colours, order, and which are offered."
+      },
       "companyDetails": {
         "title": "Company details",
         "hint": "Name, legal name and VAT number."
@@ -820,6 +824,53 @@
       "newTitle": "New price list",
       "editTitle": "Edit price list",
       "empty": "No price lists yet."
+    }
+  },
+  "structuralLookups": {
+    "subtitle": "Shared by every company. Screens name each row in the user’s language; the label is what PDFs and the ERP export print, the order sorts lists and pickers, and a retired row is no longer offered for new records (records that use it keep it).",
+    "kind": "List",
+    "empty": "This list has no rows.",
+    "code": "Code",
+    "label": "Label",
+    "labelHint": "Printed on PDFs and in the ERP export.",
+    "description": "Description",
+    "shownAs": "On screen",
+    "color": "Colour",
+    "clearColor": "Remove the colour",
+    "colorInvalid": "Use #RRGGBB, e.g. #1E88E5.",
+    "sortOrder": "Order",
+    "sortOrderHint": "From 0 to 9999; lower comes first.",
+    "active": "Offered",
+    "activeHint": "Off: no longer offered for new records. Records that already use it keep it.",
+    "required": "Used by the application",
+    "requiredHint": "The application relies on this code, so it is always offered.",
+    "edit": "Edit {{code}}",
+    "saved": "Saved. Screens show the change the next time they open.",
+    "kinds": {
+      "repairStatuses": {
+        "title": "Repair statuses",
+        "hint": "The steps of a repair, from New to Closed."
+      },
+      "quoteStatuses": {
+        "title": "Quote statuses",
+        "hint": "Draft, survey done, recalled, confirmed."
+      },
+      "vatOptions": {
+        "title": "VAT options",
+        "hint": "The VAT rates a quote can apply."
+      },
+      "daySlots": {
+        "title": "Day slots",
+        "hint": "The parts of a day an installation can take."
+      },
+      "quoteDepartments": {
+        "title": "Quote departments",
+        "hint": "Where a quote is prepared: in the store or in the field."
+      },
+      "ductSystemTypes": {
+        "title": "Duct system types",
+        "hint": "The kinds of ducted system a quote can price."
+      }
     }
   },
   "clients": {

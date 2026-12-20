@@ -59,6 +59,15 @@ export const SETTINGS_ROUTES: Routes = [
             loadComponent: () =>
               import('./tenants/tenants.component').then((m) => m.TenantsComponent),
           },
+          {
+            // The lookups every company shares: statuses, VAT options, day slots and types.
+            path: 'lookups',
+            data: { crumb: 'settingsTree.sections.structuralLookups.title' },
+            loadComponent: () =>
+              import('./structural-lookups/structural-lookups.component').then(
+                (m) => m.StructuralLookupsComponent,
+              ),
+          },
         ],
       },
       {

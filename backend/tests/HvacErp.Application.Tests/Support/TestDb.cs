@@ -43,6 +43,16 @@ public static class TestDb
             new VatOption { Code = VatCodes.Exempt, Label = "Esente", BlendShape = VatBlendShapes.None, MachinesMultiplier = 1m, InstallationMultiplier = 1m });
     }
 
+    /// <summary>The three day slots, all offered.</summary>
+    public static void SeedDaySlots(AppDbContext db)
+    {
+        db.DaySlots.AddRange(
+            new DaySlot { Code = DaySlotCodes.Morning, Label = "Morning", SortOrder = 1 },
+            new DaySlot { Code = DaySlotCodes.Afternoon, Label = "Afternoon", SortOrder = 2 },
+            new DaySlot { Code = DaySlotCodes.FullDay, Label = "Full day", SortOrder = 3 });
+        db.SaveChanges();
+    }
+
     /// <summary>Base installation prices keyed by internal-unit count (Mono…Penta).</summary>
     public static void SeedBaseInstallationItems(AppDbContext db)
     {

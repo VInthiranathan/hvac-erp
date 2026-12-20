@@ -106,6 +106,7 @@ public class RepairService(IAppDbContext context, ICurrentUser currentUser, IFil
         var repair = await context.Repairs.FirstOrDefaultAsync(r => r.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Repair), id);
 
+        await context.RepairStatuses.EnsureOfferedCodeAsync(request.Status, repair.Status, "repair status", cancellationToken);
         repair.Status = request.Status;
         repair.StatusEvents.Add(new RepairStatusEvent
         {

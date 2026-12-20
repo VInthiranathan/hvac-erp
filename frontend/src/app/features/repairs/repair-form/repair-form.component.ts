@@ -25,7 +25,12 @@ import { ClientsService } from '../../../core/services/clients.service';
 import { LookupsService } from '../../../core/services/lookups.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { Client } from '../../../core/models/client.model';
-import { Installer, ServiceItem as ServiceItemLookup } from '../../../core/models/lookup.model';
+import {
+  Installer,
+  RepairStatusLookup,
+  ServiceItem as ServiceItemLookup,
+} from '../../../core/models/lookup.model';
+import { offered } from '../../../core/utils/offered';
 import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { RepairDetail, RepairStatus, RepairType, UpsertRepairRequest } from '../../../core/models/repair.model';
 import { REPAIR_STATUSES, repairStatusColorClass } from '../repair-status';
@@ -80,7 +85,14 @@ export class RepairFormComponent {
   private transloco = inject(TranslocoService);
 
   // Option set + order come from `GET /api/lookups/repair-statuses`; labels stay Transloco-driven.
-  protected statuses = signal<RepairStatus[]>(REPAIR_STATUSES);
+  private statusRows = signal<RepairStatusLookup[] | null>(null);
+  /** The statuses offered: the active ones, plus the repair's own if it has been retired since. */
+  protected statuses = computed<RepairStatus[]>(() => {
+    const rows = this.statusRows();
+    return rows
+      ? offered(rows, this.repair()?.status).map((r) => r.code as RepairStatus)
+      : REPAIR_STATUSES;
+  });
 
   protected loading = signal(true);
   protected saving = signal(false);
@@ -138,7 +150,7 @@ export class RepairFormComponent {
     this.lookupsService.getInstallers().subscribe((installers) => this.installers.set(installers));
     this.lookupsService
       .getRepairStatuses()
-      .subscribe((rows) => this.statuses.set(rows.map((r) => r.code as RepairStatus)));
+      .subscribe((rows) => this.statusRows.set(rows));
 
     this.clientControl.valueChanges
       .pipe(
