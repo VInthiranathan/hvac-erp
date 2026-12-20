@@ -1,16 +1,26 @@
 # Changelog
 
-What changed in HVAC ERP, newest first. `main` deploys continuously and there are no version numbers, so
-entries are grouped by the day they reached `main`. A **Deployment** line names whatever an operator must
+What changed in HVAC ERP, newest first. `main` deploys continuously, so entries are grouped by day
+rather than by version. When a dated section reaches `main`, the *Release* workflow publishes it as a
+[GitHub release](https://github.com/tironiluca/hvac-erp/releases) tagged `vYYYY.MM.DD`. A **Deployment** line names whatever an operator must
 do: a migration to apply, or a setting to add. The detail of each change is in its commit and in the
 [README](README.md); the plans are in the [roadmap](docs/ROADMAP.md).
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add your line under *Unreleased* in the
-same pull request as the change.
+same pull request as the change; cutting a release moves those lines under the day's date
+([CONTRIBUTING.md](CONTRIBUTING.md#releases)).
 
 ## Unreleased
 
+## 2026-12-20
+
+The first published release.
+
 ### Added
+- **GitHub releases from this changelog**: the *Release* workflow (`.github/workflows/release.yml`)
+  runs after CI passes on `main` and publishes the newest dated section as a release tagged
+  `vYYYY.MM.DD` (`.github/scripts/changelog-release.mjs`, also checked in CI's *Markdown links*
+  job), once per date. No migration or new setting.
 - **Community and front page**: the README opens with badges, a feature overview, screenshots
   taken from invented data (`frontend/scripts/screenshots.mjs`, `docs/screenshots/`) and a
   getting-started summary. Added issue forms (bug report, feature request), `CODE_OF_CONDUCT.md`

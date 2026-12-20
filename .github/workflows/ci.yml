@@ -155,6 +155,8 @@ jobs:
         with:
           node-version: 22
       - run: node .github/scripts/check-links.mjs
+      # The Release workflow publishes the newest dated CHANGELOG section; it must parse.
+      - run: node .github/scripts/changelog-release.mjs --check
 
   roadmap-dashboard:
     # docs/dashboard/index.html is generated from docs/ROADMAP.md; fail when someone edited one

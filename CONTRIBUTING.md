@@ -74,6 +74,15 @@ A pull request is merged only when every check is green:
 CI also flags destructive operations in new migrations (*Migration safety*) for the reviewer. If `main`
 moves while the pull request is open, merge it into the branch and let the checks run again.
 
+## Releases
+
+`main` deploys continuously; releases are dated snapshots of it for people who follow the project or
+deploy their own copy. To cut one, open a pull request that moves the lines under *Unreleased* in
+[CHANGELOG.md](CHANGELOG.md) under a new `## YYYY-MM-DD` heading (today's date) and leaves *Unreleased*
+empty above it. When it merges and CI passes on `main`, the *Release* workflow tags the commit
+`vYYYY.MM.DD` and publishes the section as the GitHub release; nothing else is needed. A date already
+released is skipped, so a second release on the same day goes under the next day's heading.
+
 ## Licence
 
 By contributing you agree that your contribution is licensed under the project's [MIT licence](LICENSE).
