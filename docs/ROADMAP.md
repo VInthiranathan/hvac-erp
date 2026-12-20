@@ -52,7 +52,7 @@ items waiting on a deployment). It is generated: after editing this file run
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG and a link check done; quick start, README rewrite, screenshots open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
-| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types and price lists done; products, price history, incentive schemes, structural lookups and crews board open (today: SQL) |
+| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types, price lists and the structural lookups done; products, price history, incentive schemes and crews board open (today: SQL) |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | ❌ | §13 |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
@@ -751,9 +751,9 @@ Found by reading the code against a live-deployment threat model. Each item name
 Goal: nothing a business changes in normal operation needs SQL or a release.
 
 **Today** — members, stores, companies, installers, operators, client sources, product types,
-service items, extra types and price lists (with their discount ladder) have their screens (below).
-The API has no write endpoint for products, incentive schemes or the lookup tables:
-`LookupsController` is read-only and `seed` and the CSV import are the only writers. RLS already limits these tables to Admin writes, so the screens add no
+service items, extra types, price lists (with their discount ladder) and the structural lookups
+have their screens (below). The API has no write endpoint for products or incentive schemes:
+`seed` and the CSV import are their only writers. RLS already limits these tables to Admin writes, so the screens add no
 new policy shape.
 
 **Screens** (all `AdminOnly`, all on the §8 data table)
@@ -790,9 +790,16 @@ new policy shape.
   `active` flag on each entry (migration `ReferenceListsActive`). Deleting an entry a record names
   is refused (409) — it is retired instead, and pickers offer only active entries plus the one a
   record already names; the API refuses a newly chosen retired entry (400).*
-- [ ] Generic editor for the structural lookups (labels, colours, order and active flag of
+- [x] Generic editor for the structural lookups (labels, colours, order and active flag of
   statuses, VAT options, day slots, departments). They are shared by every company and the SPA
-  translates them by code, so this is a platform administrator's screen.
+  translates them by code, so this is a platform administrator's screen. *Done: Settings →
+  Deployment → Lookups, on `/api/platform/lookups/{kind}` (platform administrator; no migration —
+  the RLS already let only a platform administrator write). Codes are fixed; the codes the
+  application relies on (`StructuralLookupService.RequiredCodes`) cannot be retired. A retired row
+  stays in `/api/lookups/*` with `active` false and on the records that use it, the pickers offer it
+  only to them, and the API refuses one newly chosen (400). The label is what PDFs and the ERP
+  export print; screens keep naming codes through translations. Lookups are not audited (the audit
+  log is per company).*
 - [ ] Crews board: drag installers between crews (today: the crew number in the installer form).
 - [x] Product types, service items, extra types, price lists and their discount ladder. *Done:
   Settings → Company → Catalogue, on `/api/admin/{product-types,service-items,extra-types,price-lists}`
