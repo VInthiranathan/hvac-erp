@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -28,6 +28,7 @@ import { DaySlot, ScheduledInstallation, UpsertScheduledInstallationRequest } fr
 import { FloorPlanSketchComponent } from '../../../shared/floor-plan-sketch/floor-plan-sketch.component';
 import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { openDocument } from '../../../core/utils/open-document';
+import { offered } from '../../../core/utils/offered';
 import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 
 @Component({
@@ -73,6 +74,10 @@ export class InstallationFormComponent {
   protected installers = signal<Installer[]>([]);
   // Option set + order from `GET /api/lookups/day-slots`; labels via Transloco.
   protected daySlots = signal<LookupItem[]>([]);
+  /** The slots offered: the active ones, plus the installation's own if it has been retired since. */
+  protected readonly slotChoices = computed(() =>
+    offered(this.daySlots(), this.installation()?.slot),
+  );
 
   protected clientControl = new FormControl<Client | string | null>(null);
   protected clientOptions = signal<Client[]>([]);

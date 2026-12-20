@@ -22,17 +22,17 @@ public interface ILookupService
     /// <summary>Product price lists.</summary>
     Task<List<ProductPriceListDto>> GetProductPriceListsAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Active VAT schemes with blend shape and multipliers.</summary>
+    /// <summary>VAT schemes with blend shape and multipliers, retired ones included (<c>Active</c> false).</summary>
     Task<List<VatOptionDto>> GetVatOptionsAsync(CancellationToken cancellationToken = default);
-    /// <summary>Active repair states in legacy ordinal order.</summary>
+    /// <summary>Repair states in their order, retired ones included.</summary>
     Task<List<RepairStatusDto>> GetRepairStatusesAsync(CancellationToken cancellationToken = default);
-    /// <summary>Active quote lifecycle milestones.</summary>
+    /// <summary>Quote lifecycle milestones, retired ones included.</summary>
     Task<List<LookupItemDto>> GetQuoteStatusesAsync(CancellationToken cancellationToken = default);
-    /// <summary>Active ducted-system product lines.</summary>
+    /// <summary>Ducted-system product lines, retired ones included.</summary>
     Task<List<LookupItemDto>> GetDuctSystemTypesAsync(CancellationToken cancellationToken = default);
-    /// <summary>Active quote origin desks.</summary>
+    /// <summary>Quote origin desks, retired ones included.</summary>
     Task<List<LookupItemDto>> GetQuoteDepartmentsAsync(CancellationToken cancellationToken = default);
-    /// <summary>Active installation time bands.</summary>
+    /// <summary>Installation time bands, retired ones included.</summary>
     Task<List<LookupItemDto>> GetDaySlotsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

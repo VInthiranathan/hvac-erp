@@ -57,6 +57,7 @@ import {
 import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { PriceEstimate, defaultQuoteAmount, estimateQuotePrice } from '../quote-price-estimate';
 import { openDocument } from '../../../core/utils/open-document';
+import { offered } from '../../../core/utils/offered';
 import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
 import { CurrentUserService } from '../../../core/services/current-user.service';
 
@@ -184,6 +185,17 @@ export class QuoteFormComponent {
   // Phase 8c lookup tables — option set + order from the server, labels via Transloco.
   protected vatOptions = signal<VatOptionLookup[]>([]);
   protected departments = signal<LookupItem[]>([]);
+  // The pickers offer active rows plus the quote's own (retired since); the pricing reads every row.
+  protected readonly vatChoices = computed(() => offered(this.vatOptions(), this.quote()?.vat));
+  protected readonly departmentChoices = computed(() =>
+    offered(this.departments(), this.quote()?.department),
+  );
+  protected readonly ductSystemTypeChoices = computed(() =>
+    offered(
+      this.ductSystemTypes(),
+      ...(this.quote()?.ductedUnits ?? []).flatMap((d) => d.outlets.map((o) => o.systemType)),
+    ),
+  );
   protected ductSystemTypes = signal<LookupItem[]>([]);
 
   /** Quote extras held until the extras form array can be built from the lookup. */

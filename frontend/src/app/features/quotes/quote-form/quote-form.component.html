@@ -61,7 +61,7 @@
             <mat-form-field appearance="outline">
               <mat-label>{{ 'quotes.department' | transloco }}</mat-label>
               <mat-select formControlName="department">
-                @for (dept of departments(); track dept.code) {
+                @for (dept of departmentChoices(); track dept.code) {
                   <mat-option [value]="dept.code">{{ 'quotes.departments.' + dept.code | transloco }}</mat-option>
                 }
               </mat-select>
@@ -192,7 +192,7 @@
                       <mat-form-field appearance="outline" class="grow">
                         <mat-label>{{ 'quotes.ducted.systemType' | transloco }}</mat-label>
                         <mat-select formControlName="systemType">
-                          @for (type of ductSystemTypes(); track type.code) {
+                          @for (type of ductSystemTypeChoices(); track type.code) {
                             <mat-option [value]="type.code">
                               {{ 'quotes.ductSystemTypes.' + type.code | transloco }}
                             </mat-option>
@@ -270,7 +270,7 @@
                 <mat-form-field appearance="outline">
                   <mat-label>{{ 'quotes.vat' | transloco }}</mat-label>
                   <mat-select formControlName="vat">
-                    @for (option of vatOptions(); track option.code) {
+                    @for (option of vatChoices(); track option.code) {
                       <mat-option [value]="option.code">{{ 'quotes.vatOptions.' + option.code | transloco }}</mat-option>
                     }
                   </mat-select>

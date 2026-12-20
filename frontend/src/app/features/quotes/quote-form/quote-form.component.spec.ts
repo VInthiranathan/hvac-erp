@@ -172,6 +172,21 @@ describe('QuoteFormComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/quotes', 77], { replaceUrl: true });
   });
 
+  it('offers a retired VAT option only to the quote that has it, and still prices with it', () => {
+    vatOptions[1] = { ...vatOptions[1], active: false };
+    try {
+      const fresh = setup();
+      expect(fresh['vatChoices']().map((v: { code: string }) => v.code)).toEqual(['Standard22']);
+
+      TestBed.resetTestingModule();
+      const saved = setup({ id: '5' }, detail({ vat: 'Exempt' }));
+      expect(saved['vatChoices']().map((v: { code: string }) => v.code)).toEqual(['Standard22', 'Exempt']);
+      expect(saved['vatOptions']().length).toBe(2);
+    } finally {
+      vatOptions[1] = { ...vatOptions[1], active: undefined };
+    }
+  });
+
   it('loads an existing draft quote into an editable form', () => {
     const component = setup({ id: '5' });
 

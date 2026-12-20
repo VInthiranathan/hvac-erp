@@ -21,6 +21,7 @@ public class InstallationServiceTests
 
     public InstallationServiceTests()
     {
+        TestDb.SeedDaySlots(_db);
         _client = TestDb.AddClient(_db);
         _luigi = new Installer { Name = "Luigi", Crew = 1 };
         _mario = new Installer { Name = "Mario", Crew = 1 };

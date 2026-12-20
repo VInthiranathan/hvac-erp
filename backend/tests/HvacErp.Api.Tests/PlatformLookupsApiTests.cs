@@ -31,7 +31,7 @@ public class PlatformLookupsApiTests : IClassFixture<ApiFactory>
     private HttpClient PlatformAdmin() => _factory.ClientAs("Sales", platformAdmin: true);
 
     [Fact]
-    public async Task A_retired_entry_stays_in_the_editor_and_leaves_the_apps_list()
+    public async Task A_retired_entry_stays_in_the_editor_and_is_flagged_in_the_apps_list()
     {
         var saved = await PlatformAdmin().PutAsJsonAsync(
             $"/api/platform/lookups/day-slots/{Code}", new UpdateStructuralLookupRequest(" Late evening ", null, "#ab47bc", 4, Active: false));
@@ -42,8 +42,9 @@ public class PlatformLookupsApiTests : IClassFixture<ApiFactory>
         var editor = await PlatformAdmin().GetFromJsonAsync<List<StructuralLookupDto>>("/api/platform/lookups/day-slots");
         Assert.Contains(editor!, r => r.Code == Code && !r.Active);
         Assert.Contains(editor!, r => r.Code == DaySlotCodes.Morning && r.Required);
+        // The app still lists it, flagged, so records that use it can show it; pickers offer it only to them.
         var app = await _factory.ClientAs("Sales").GetFromJsonAsync<List<LookupItemDto>>("/api/lookups/day-slots");
-        Assert.DoesNotContain(app!, r => r.Code == Code);
+        Assert.Contains(app!, r => r.Code == Code && !r.Active && r.Label == "Late evening");
     }
 
     [Theory]

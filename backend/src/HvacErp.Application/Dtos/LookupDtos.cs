@@ -54,8 +54,11 @@ public record IncentiveSchemeDto(
     decimal? RoundingStep,
     int SortOrder);
 
-/// <summary>A row from one of the Phase 8c enum-replacement lookup tables.</summary>
-public record LookupItemDto(string Code, string Label, string? Description, string? Color, int SortOrder);
+/// <summary>
+/// A row from one of the Phase 8c enum-replacement lookup tables. A retired row (<paramref name="Active"/> false) is
+/// listed so records that already use it can show it; pickers offer it only to those records.
+/// </summary>
+public record LookupItemDto(string Code, string Label, string? Description, string? Color, int SortOrder, bool Active = true);
 
 /// <summary>A VAT scheme with the blend shape and multipliers the pricing engine applies.</summary>
 public record VatOptionDto(
@@ -66,7 +69,8 @@ public record VatOptionDto(
     string BlendShape,
     decimal MachinesMultiplier,
     decimal InstallationMultiplier,
-    string PdfLabel);
+    string PdfLabel,
+    bool Active = true);
 
 /// <summary>A repair state with its workflow flags.</summary>
 public record RepairStatusDto(
@@ -77,7 +81,8 @@ public record RepairStatusDto(
     int SortOrder,
     int LegacyOrdinal,
     bool IsTerminal,
-    bool RequiresDirectAssistance);
+    bool RequiresDirectAssistance,
+    bool Active = true);
 
 /// <summary>A product price list.</summary>
 public record ProductPriceListDto(int Id, string Description, decimal Vat, decimal Markup, bool CoversExternalCode);

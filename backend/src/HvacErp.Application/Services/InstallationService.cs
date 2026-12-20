@@ -204,6 +204,8 @@ public class InstallationService(
         ScheduledInstallation installation, DateTime date, string slot, List<int> installerIds,
         CancellationToken cancellationToken, IReadOnlyCollection<int>? previous = null)
     {
+        // A retired slot the installation already has may stay on it.
+        await context.DaySlots.EnsureOfferedCodeAsync(slot, installation.Slot, "day slot", cancellationToken);
         installation.Date = date;
         installation.Slot = slot;
 

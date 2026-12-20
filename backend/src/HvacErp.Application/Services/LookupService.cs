@@ -46,35 +46,35 @@ public class LookupService(IAppDbContext context) : ILookupService
             .ToListAsync(cancellationToken);
 
     public async Task<List<VatOptionDto>> GetVatOptionsAsync(CancellationToken cancellationToken = default) =>
-        await context.VatOptions.Where(v => v.Active).OrderBy(v => v.SortOrder)
+        await context.VatOptions.OrderBy(v => v.SortOrder)
             .Select(v => new VatOptionDto(
-                v.Code, v.Label, v.Color, v.SortOrder, v.BlendShape, v.MachinesMultiplier, v.InstallationMultiplier, v.PdfLabel))
+                v.Code, v.Label, v.Color, v.SortOrder, v.BlendShape, v.MachinesMultiplier, v.InstallationMultiplier, v.PdfLabel, v.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<RepairStatusDto>> GetRepairStatusesAsync(CancellationToken cancellationToken = default) =>
-        await context.RepairStatuses.Where(s => s.Active).OrderBy(s => s.SortOrder)
+        await context.RepairStatuses.OrderBy(s => s.SortOrder)
             .Select(s => new RepairStatusDto(
-                s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.LegacyOrdinal, s.IsTerminal, s.RequiresDirectAssistance))
+                s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.LegacyOrdinal, s.IsTerminal, s.RequiresDirectAssistance, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<LookupItemDto>> GetQuoteStatusesAsync(CancellationToken cancellationToken = default) =>
-        await context.QuoteStatuses.Where(s => s.Active).OrderBy(s => s.SortOrder)
-            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder))
+        await context.QuoteStatuses.OrderBy(s => s.SortOrder)
+            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<LookupItemDto>> GetDuctSystemTypesAsync(CancellationToken cancellationToken = default) =>
-        await context.DuctSystemTypes.Where(s => s.Active).OrderBy(s => s.SortOrder)
-            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder))
+        await context.DuctSystemTypes.OrderBy(s => s.SortOrder)
+            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<LookupItemDto>> GetQuoteDepartmentsAsync(CancellationToken cancellationToken = default) =>
-        await context.QuoteDepartments.Where(s => s.Active).OrderBy(s => s.SortOrder)
-            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder))
+        await context.QuoteDepartments.OrderBy(s => s.SortOrder)
+            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<LookupItemDto>> GetDaySlotsAsync(CancellationToken cancellationToken = default) =>
-        await context.DaySlots.Where(s => s.Active).OrderBy(s => s.SortOrder)
-            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder))
+        await context.DaySlots.OrderBy(s => s.SortOrder)
+            .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<IncentiveSchemeDto>> GetIncentiveSchemesAsync(CancellationToken cancellationToken = default) =>

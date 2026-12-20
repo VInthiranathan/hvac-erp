@@ -63,6 +63,8 @@ export interface LookupItem {
   description?: string;
   color?: string;
   sortOrder: number;
+  /** False once a platform administrator retires the row: offered only to records that have it. */
+  active?: boolean;
 }
 
 export interface VatOptionLookup extends LookupItem {

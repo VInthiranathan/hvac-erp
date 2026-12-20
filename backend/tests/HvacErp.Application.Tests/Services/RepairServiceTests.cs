@@ -77,6 +77,7 @@ public class RepairServiceTests
     [Fact]
     public async Task Status_change_updates_status_and_appends_stamped_history()
     {
+        SeedStatuses();
         var created = await _sut.CreateAsync(Request());
 
         await _sut.ChangeStatusAsync(created.Id, new ChangeRepairStatusRequest(RepairStatusCodes.Scheduled));
@@ -93,8 +94,28 @@ public class RepairServiceTests
         _db.RepairStatuses.AddRange(
             new RepairStatus { Code = RepairStatusCodes.New, Label = "New" },
             new RepairStatus { Code = RepairStatusCodes.Scheduled, Label = "Scheduled" },
+            new RepairStatus { Code = RepairStatusCodes.InProgress, Label = "In progress" },
             new RepairStatus { Code = RepairStatusCodes.Closed, Label = "Closed", Active = false });
         _db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task A_repair_keeps_a_retired_status_but_cannot_be_moved_to_one()
+    {
+        SeedStatuses();
+        var repair = await _sut.CreateAsync(Request());
+
+        var refused = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _sut.ChangeStatusAsync(repair.Id, new ChangeRepairStatusRequest(RepairStatusCodes.Closed)));
+        Assert.Contains("no longer offered", refused.Message);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.ChangeStatusAsync(repair.Id, new ChangeRepairStatusRequest("Nope")));
+
+        await _sut.ChangeStatusAsync(repair.Id, new ChangeRepairStatusRequest(RepairStatusCodes.Scheduled));
+        _db.RepairStatuses.Single(s => s.Code == RepairStatusCodes.Scheduled).Active = false;
+        await _db.SaveChangesAsync();
+        // Saving the status it already has is not a new choice.
+        await _sut.ChangeStatusAsync(repair.Id, new ChangeRepairStatusRequest(RepairStatusCodes.Scheduled));
+        Assert.Equal(RepairStatusCodes.Scheduled, (await _sut.GetByIdAsync(repair.Id)).Status);
     }
 
     [Fact]

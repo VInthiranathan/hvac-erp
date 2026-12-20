@@ -280,6 +280,9 @@ public class QuoteService(
             request.ServiceItems.Select(s => s.ServiceItemId), previousLines?.ServiceItemIds ?? [], cancellationToken);
         await context.EnsureOfferedExtraTypesAsync(
             request.Extras.Select(e => e.ExtraTypeId), previousLines?.ExtraTypeIds ?? [], cancellationToken);
+        // A retired VAT option or department the quote already has may stay on it.
+        await context.VatOptions.EnsureOfferedCodeAsync(request.Vat, quote.Vat, "VAT option", cancellationToken);
+        await context.QuoteDepartments.EnsureOfferedCodeAsync(request.Department, quote.Department, "quote department", cancellationToken);
         quote.OperatorId = request.OperatorId;
         quote.ParentQuoteId = request.ParentQuoteId;
         quote.Department = request.Department;
