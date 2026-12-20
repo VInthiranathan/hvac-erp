@@ -5,9 +5,10 @@
 //
 // Usage (from frontend/, with `npm start` running):
 //   node scripts/a11y-audit.mjs [--dark] [--phone] [--base http://localhost:4200] [route…]
-// A route may end in `#search`, `#menu`, `#month`, `#new`, `#views`, `#columns` or `#select` to open the
-// search dialog, the phone menu, the calendar's month view, the list's "new" dialog, saved views, the wide
-// table's column chooser or, by ticking the first row, the bulk-actions bar before the audit.
+// A route may end in `#search`, `#menu`, `#month`, `#new`, `#views`, `#columns`, `#select` or `#row` to
+// open the search dialog, the phone menu, the calendar's month view, the list's "new" dialog, saved views,
+// the wide table's column chooser, by ticking the first row the bulk-actions bar, or the first row's
+// dialog before the audit.
 // Needs Playwright with Chromium (`npx playwright install chromium` once).
 
 import { readFileSync } from 'node:fs';
@@ -31,7 +32,7 @@ const ROUTES = [
   '/installations', '/installations#month', '/installations/new', '/settings', '/settings/company',
   '/settings/company/members', '/settings/company/pdf-templates', '/settings/company/erp-exports',
   '/settings/company/audit-log', '/settings/company/installers', '/settings/deployment/look',
-  '/account/security',
+  '/settings/deployment/lookups', '/settings/deployment/lookups#row', '/account/security',
 ];
 
 // A signed-in session the SPA accepts (the API is stubbed, so the token is never checked).
@@ -48,6 +49,10 @@ const api = {
   '/api/quotes': page1([{ id: 5, displayNumber: '12/1', clientName: 'Sample Client', department: 'Store', currentStatus: 'Draft', finalPrice: 2400, createdAt: '2026-12-01T10:00:00Z' }]),
   '/api/repairs': page1([{ id: 9, type: 'Repair', clientName: 'Sample Client', brand: 'Acme', status: 'New', urgent: true, total: 120, insertedAt: '2026-12-01T10:00:00Z' }]),
   '/api/installations': page1([]),
+  '/api/platform/lookups/repair-statuses': [
+    { code: 'New', label: 'New', description: null, color: '#1E88E5', sortOrder: 1, active: true, required: true },
+    { code: 'Urgent', label: 'Urgent', description: 'Call back today', color: null, sortOrder: 2, active: false, required: false },
+  ],
   '/api/audit-entries': page1([]),
   '/api/erp-exports': { enabled: true, failed: 0, pending: 0, sent: 0, truncated: false, items: [] },
   '/api/dashboard': { weekStart: '2026-12-14T00:00:00Z', quotes: { awaitingSurvey: 3, awaitingRecall: 2, awaitingConfirmation: 1, confirmedLast30Days: 4, oldestOpen: [] }, openRepairsByStatus: [{ code: 'New', count: 2 }], urgentOpenRepairs: 1, weekInstallations: [], recentActivity: [], erpExportsFailed: 1 },
@@ -82,6 +87,7 @@ for (const spec of routes.length ? routes : ROUTES) {
   if (action === 'views') await page.getByRole('button', { name: 'Saved views', exact: true }).click();
   if (action === 'columns') await page.getByRole('button', { name: 'Columns', exact: true }).click();
   if (action === 'select') await page.locator('td mat-checkbox input').first().check();
+  if (action === 'row') await page.locator('tr.mat-mdc-row').first().click();
   if (action) await page.waitForTimeout(800);
 
   await page.addScriptTag({ content: axeSource });

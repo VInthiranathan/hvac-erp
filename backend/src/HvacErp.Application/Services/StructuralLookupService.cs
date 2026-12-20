@@ -28,6 +28,9 @@ public partial class StructuralLookupService(IAppDbContext context) : IStructura
         ["duct-system-types"] = new HashSet<string> { DuctSystemTypeCodes.Standard, DuctSystemTypeCodes.Airzone },
     };
 
+    /// <summary>The highest position a row can take in its list (the SPA's form uses the same bound).</summary>
+    public const int MaxSortOrder = 9999;
+
     public IReadOnlyList<string> Kinds { get; } = [.. RequiredCodes.Keys];
 
     private IQueryable<LookupBase> Rows(string kind) => kind switch
@@ -57,6 +60,10 @@ public partial class StructuralLookupService(IAppDbContext context) : IStructura
         if (color is not null && !HexColor().IsMatch(color))
         {
             throw new BusinessRuleException($"'{color}' is not a colour: use #RRGGBB.");
+        }
+        if (request.SortOrder is < 0 or > MaxSortOrder)
+        {
+            throw new BusinessRuleException($"The order must be between 0 and {MaxSortOrder}.");
         }
         if (!request.Active && IsRequired(kind, code))
         {

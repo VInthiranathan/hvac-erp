@@ -73,6 +73,14 @@ public class StructuralLookupServiceTests
         Assert.Equal("Urgent", _db.RepairStatuses.Single(s => s.Code == RepairStatusCodes.Urgent).Label);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(StructuralLookupService.MaxSortOrder + 1)]
+    public async Task Refuses_an_order_out_of_range(int order)
+    {
+        await Assert.ThrowsAsync<BusinessRuleException>(() => _sut.UpdateAsync("repair-statuses", RepairStatusCodes.Urgent, Edit("Urgent", order: order)));
+    }
+
     [Fact]
     public async Task An_unknown_kind_or_code_is_not_found()
     {

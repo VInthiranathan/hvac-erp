@@ -149,3 +149,24 @@ export interface IncentiveScheme {
   roundingStep?: number | null;
   sortOrder: number;
 }
+
+/** One row of a structural lookup as a platform administrator edits it (`/api/platform/lookups`). */
+export interface StructuralLookup {
+  code: string;
+  label: string;
+  description: string | null;
+  color: string | null;
+  sortOrder: number;
+  active: boolean;
+  /** The application relies on the code itself, so it cannot be retired. */
+  required: boolean;
+}
+
+/** Everything of a structural lookup row but its code, which never changes. */
+export interface UpdateStructuralLookupRequest {
+  label: string;
+  description: string | null;
+  color: string | null;
+  sortOrder: number;
+  active: boolean;
+}

@@ -1,0 +1,97 @@
+<h2 mat-dialog-title>{{ 'structuralLookups.edit' | transloco: { code: row.code } }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="form-grid">
+    <p class="span-2 hvac-page__subtitle">
+      {{ 'structuralLookups.kinds.' + data.kind.key + '.title' | transloco }} ·
+      <code>{{ row.code }}</code>
+    </p>
+
+    <mat-form-field appearance="outline" class="span-2" subscriptSizing="dynamic">
+      <mat-label>{{ 'structuralLookups.label' | transloco }}</mat-label>
+      <input matInput formControlName="label" [maxlength]="limits.label" cdkFocusInitial />
+      <mat-hint>{{ 'structuralLookups.labelHint' | transloco }}</mat-hint>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="span-2">
+      <mat-label>{{ 'structuralLookups.description' | transloco }}</mat-label>
+      <textarea
+        matInput
+        formControlName="description"
+        rows="2"
+        [maxlength]="limits.description"
+      ></textarea>
+    </mat-form-field>
+
+    <div class="lookup-color">
+      <input
+        type="color"
+        class="lookup-color__picker"
+        [value]="pickerValue()"
+        (input)="pick($any($event.target).value)"
+        [attr.aria-label]="'structuralLookups.color' | transloco"
+      />
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'structuralLookups.color' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="color"
+          maxlength="7"
+          placeholder="#RRGGBB"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        @if (form.controls.color.value) {
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="clearColor()"
+            [attr.aria-label]="'structuralLookups.clearColor' | transloco"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+        @if (form.controls.color.hasError('pattern')) {
+          <mat-error>{{ 'structuralLookups.colorInvalid' | transloco }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'structuralLookups.sortOrder' | transloco }}</mat-label>
+      <input
+        matInput
+        type="number"
+        formControlName="sortOrder"
+        min="0"
+        [max]="limits.maxSortOrder"
+        step="1"
+      />
+      <mat-hint>{{ 'structuralLookups.sortOrderHint' | transloco }}</mat-hint>
+    </mat-form-field>
+
+    <div class="span-2">
+      <mat-slide-toggle formControlName="active">
+        {{ 'structuralLookups.active' | transloco }}
+      </mat-slide-toggle>
+      <p class="hvac-page__subtitle">
+        {{
+          (row.required ? 'structuralLookups.requiredHint' : 'structuralLookups.activeHint')
+            | transloco
+        }}
+      </p>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()">{{ 'common.cancel' | transloco }}</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || submitting()">
+      @if (submitting()) {
+        <mat-spinner [attr.aria-label]="'common.loading' | transloco" diameter="20" />
+      } @else {
+        {{ 'common.save' | transloco }}
+      }
+    </button>
+  </mat-dialog-actions>
+</form>

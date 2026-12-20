@@ -1,0 +1,27 @@
+.lookup-kind {
+  inline-size: min(100%, 360px);
+  margin-block-end: 16px;
+}
+
+.lookup-row {
+  cursor: pointer;
+}
+
+.lookup-required {
+  inline-size: 16px;
+  block-size: 16px;
+  font-size: 16px;
+  margin-inline-start: 6px;
+  vertical-align: text-bottom;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.lookup-swatch {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-inline-end: 6px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 4px;
+  vertical-align: middle;
+}
