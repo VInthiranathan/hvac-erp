@@ -6,6 +6,6 @@ contact_links:
   - name: Roadmap and open questions
     url: https://github.com/tironiluca/hvac-erp/blob/main/docs/ROADMAP.md
     about: What is done, what is planned next, and the product decisions still open.
-  - name: Questions and help
-    url: https://github.com/tironiluca/hvac-erp/blob/main/SUPPORT.md
-    about: Where to ask how to set up, configure or extend HVAC ERP.
+  - name: Questions and ideas
+    url: https://github.com/tironiluca/hvac-erp/discussions
+    about: Ask how to set up, configure or extend HVAC ERP, or talk through an idea before it is an issue.

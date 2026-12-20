@@ -9,7 +9,8 @@ than repeating them.
 
 - Read [docs/ROADMAP.md](docs/ROADMAP.md), or its [dashboard](docs/dashboard/index.html): what is done,
   what is next and which questions are still open. Pick an unchecked item, or open an issue for anything
-  that is not on it. New here? Issues labelled
+  that is not on it; an idea you are unsure about can start in
+  [Discussions](https://github.com/tironiluca/hvac-erp/discussions). New here? Issues labelled
   [`good first issue`](https://github.com/tironiluca/hvac-erp/labels/good%20first%20issue) are small and
   self-contained; say in the issue that you are taking one.
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

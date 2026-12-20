@@ -568,7 +568,7 @@ in CI.
 - [x] Community health files: issue forms (bug report, feature request; blank issues off, security
   routed to private reporting), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SUPPORT.md`,
   Dependabot (weekly, grouped minor and patch for NuGet, npm and GitHub Actions), `good first issue`
-  / `help wanted` issues drawn from this roadmap.
+  / `help wanted` issues drawn from this roadmap (#28–#35), GitHub Discussions for questions and ideas.
 - [x] Link check in CI: *Markdown links* (`.github/scripts/check-links.mjs`, no dependencies) fails
   on a relative link to a missing file or a `#anchor` with no matching heading; external links are
   not fetched (they fail for reasons outside the repository).
