@@ -12,6 +12,15 @@ same pull request as the change; cutting a release moves those lines under the d
 
 ## Unreleased
 
+### Added
+- **Roadmap as issues**: every open step in `docs/ROADMAP.md` §5–§20 and every open §22 question
+  has a GitHub issue, linked from the roadmap and the dashboard (issue links stay clickable there),
+  labelled `roadmap`, `area: …` per section and `needs decision` while a product question blocks it.
+- **Repository bots**: CodeQL code scanning (C#, TypeScript, workflows; also weekly), path labels
+  on pull requests (`backend`, `frontend`, `database`, `translations`, `documentation`,
+  `github_actions`) and a welcome comment for a first issue or pull request. Nothing to do for a
+  deployment; code scanning results appear under *Security → Code scanning*.
+
 ### Changed
 - Backend dependencies (Dependabot #40, minus one): ASP.NET Core / EF Core 10.0.16 (and the pinned
   `dotnet-ef` tool), Npgsql 10.0.4, OpenTelemetry instrumentation 1.22, Sentry 6.13, Swashbuckle

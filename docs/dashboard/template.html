@@ -170,6 +170,7 @@ const md = (s) => esc(s)
   .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
   .replace(/~~(.+?)~~/g, '<s>$1</s>')
   .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:]|$)/g, '$1<i>$2</i>')
+  .replace(/\[#(\d+)\]\((https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+)\)/g, '<a href="$2">#$1</a>')
   .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
   .replace(/§(\d+)/g, (m, n) => known.has(+n) ? `<a href="#s-${n}">§${n}</a>` : m);
 const plain = (s) => s.replace(/[`*~]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');

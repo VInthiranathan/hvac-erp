@@ -1,0 +1,43 @@
+name: Welcome
+
+# Greets someone opening their first issue or pull request here, and points them at the guides.
+# `pull_request_target` runs this file from `main` so it can comment on pull requests from forks; it
+# never checks out or runs the pull request's code.
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  greet:
+    name: First contribution
+    runs-on: ubuntu-latest
+    # Bots (Dependabot, …) and the maintainer are not greeted.
+    if: >-
+      !endsWith(github.actor, '[bot]') &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+        github.event.issue.author_association || github.event.pull_request.author_association)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      KIND: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
+    steps:
+      - name: Comment when this is their first issue or pull request
+        run: |
+          set -euo pipefail
+          count=$(gh api -X GET search/issues -f q="repo:$REPO author:$AUTHOR type:$KIND" --jq .total_count)
+          if [ "$count" -gt 1 ]; then echo "Not their first $KIND."; exit 0; fi
+          base="https://github.com/$REPO/blob/main"
+          if [ "$KIND" = issue ]; then
+            text="Thanks for opening your first issue here, @$AUTHOR! The maintainer reads every one. Meanwhile, [the roadmap]($base/docs/ROADMAP.md) shows what is planned and [SUPPORT.md]($base/SUPPORT.md) says where questions go best."
+          else
+            text="Thanks for your first pull request, @$AUTHOR! Checks run automatically; [CONTRIBUTING.md]($base/CONTRIBUTING.md) has the rules a change follows (tests, migrations, docs), and the template's checklist says what reviewers look for."
+          fi
+          gh api "repos/$REPO/issues/$NUMBER/comments" -f body="$text"

@@ -8,8 +8,12 @@ than repeating them.
 ## Before you start
 
 - Read [docs/ROADMAP.md](docs/ROADMAP.md), or its [dashboard](docs/dashboard/index.html): what is done,
-  what is next and which questions are still open. Pick an unchecked item, or open an issue for anything
-  that is not on it; an idea you are unsure about can start in
+  what is next and which questions are still open. Every open step has an issue, labelled
+  [`roadmap`](https://github.com/tironiluca/hvac-erp/labels/roadmap) and with an `area: …` label for its
+  part of the product (`area: quotes`, `area: calendar`, …); filter by area to find work you know.
+  Issues labelled [`needs decision`](https://github.com/tironiluca/hvac-erp/labels/needs%20decision) wait
+  on an open product question, which has its own issue. Pick one, or open an issue for anything that is
+  not on it; an idea you are unsure about can start in
   [Discussions](https://github.com/tironiluca/hvac-erp/discussions). New here? Issues labelled
   [`good first issue`](https://github.com/tironiluca/hvac-erp/labels/good%20first%20issue) are small and
   self-contained; say in the issue that you are taking one.

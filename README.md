@@ -228,6 +228,9 @@ frontend/                        Angular 21 app (see frontend/README.md)
 .github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests, docs checks
 .github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
 .github/workflows/release.yml    after CI on main: the newest dated CHANGELOG section becomes a GitHub release
+.github/workflows/codeql.yml     CodeQL static analysis of the C#, the TypeScript and the workflows (also weekly)
+.github/workflows/labeler.yml    path labels on pull requests (rules in .github/labeler.yml)
+.github/workflows/welcome.yml    a welcome comment on someone's first issue or pull request
 .github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
 .github/scripts/check-links.mjs  CI: every relative link and #anchor in the Markdown files resolves
 docs/dashboard/                  roadmap dashboard, generated from docs/ROADMAP.md (build.mjs)
@@ -356,6 +359,8 @@ A second workflow, `.github/workflows/security.yml`, runs on the same events and
 - **NuGet advisories** — `dotnet list package --vulnerable --include-transitive`; a high or critical advisory fails it.
 - **npm advisories** — `frontend/scripts/audit-check.mjs` over `npm audit`: a high or critical advisory in a production dependency always fails it; one in build or test tooling fails it unless the package is in `frontend/audit-allowlist.json` with a reason and an `until` date (past that date, the entry itself fails the check).
 - **Secret scan** — gitleaks (pinned, checksum-verified) over the whole git history; exceptions are single values in `.gitleaks.toml`. Locally: `gitleaks git --config .gitleaks.toml .`.
+
+`.github/workflows/codeql.yml` runs GitHub's CodeQL over the API (built), the SPA and the workflows on the same events and every Wednesday; findings are listed under *Security → Code scanning* and annotated on the pull request that introduces them. Two small bots keep the tracker tidy: `labeler.yml` labels pull requests by the paths they touch (`backend`, `frontend`, `database`, `translations`, `documentation`, `github_actions`) and `welcome.yml` greets a first-time issue or pull request author. Both run from `main` with `pull_request_target` and never check out the pull request's code.
 
 Render and Vercel deploy the default branch themselves. **Migrations** are applied by the API's own `migrate` command, before the new release takes traffic: set Render's **Pre-Deploy Command** to `dotnet HvacErp.Api.dll migrate` (Settings → Build & Deploy; it runs in the new image with the service's environment, and a failing migration stops the deploy). It prints what is applied and pending, applies the pending migrations under EF's lock, and warns when the database has a migration the release does not know (after a rollback). Postgres 15 or later; use the session pooler or a direct connection, not the transaction pooler. Without a pre-deploy step — or to look first — run it by hand with the API's connection string; the CI summary flags every push that adds a migration:
 

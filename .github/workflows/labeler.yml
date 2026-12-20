@@ -1,0 +1,19 @@
+name: Labeler
+
+# Adds path labels (backend, frontend, database, translations, documentation, github_actions) to
+# pull requests, forks included. `pull_request_target` runs this file from `main` with a token that
+# can write labels; it never checks out or runs the pull request's code.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    name: Path labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v7
