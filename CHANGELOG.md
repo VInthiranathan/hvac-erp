@@ -28,6 +28,11 @@ same pull request as the change; cutting a release moves those lines under the d
   the API image to `ghcr.io/tironiluca/hvac-erp-api` (`:<version>`, `:latest`).
 - **OpenSSF Scorecard** (`.github/workflows/scorecard.yml`) with its README badge. No migration or
   new setting for any of these.
+- **Try-it demo** on the project site (`/demo/`): the SPA's new `demo` build answers the API in the
+  browser from invented data (`frontend/demo/data.json`, recorded by the `DemoDataExport` test), so
+  anyone can click through every screen without a server or an account. A deployment's build is
+  unchanged except that the SPA now loads its translations relative to `<base href>`; nothing to do.
+  The demo seed's client e-mails now use reserved example domains instead of real providers'.
 
 ### Changed
 - Backend dependencies (Dependabot #40, minus one): ASP.NET Core / EF Core 10.0.16 (and the pinned

@@ -7,6 +7,7 @@ export class TranslocoHttpLoader implements TranslocoLoader {
   private http = inject(HttpClient);
 
   getTranslation(lang: string) {
-    return this.http.get<Translation>(`/i18n/${lang}.json`);
+    // Relative to <base href>, so a build served under a sub-path (the demo) finds its files.
+    return this.http.get<Translation>(`i18n/${lang}.json`);
   }
 }

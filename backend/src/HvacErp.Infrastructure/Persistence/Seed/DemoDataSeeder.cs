@@ -371,7 +371,7 @@ public static class DemoDataSeeder
                 City = $"{cap} {city}",
                 Phone = Chance(0.55) ? $"0{Rng.Next(2, 4)} {Rng.Next(200, 999)} {RandomDigits(4)}" : null,
                 Mobile = $"3{Rng.Next(20, 99)} {RandomDigits(3)} {RandomDigits(4)}",
-                Email = hasEmail ? $"{slug}@{Pick(new[] { "gmail.com", "libero.it", "outlook.it", "pec.it", "tiscali.it" })}" : null,
+                Email = hasEmail ? $"{slug}@{Pick(new[] { "example.com", "example.org", "example.net", "mail.example", "pec.example" })}" : null,
                 TaxCode = taxCode,
                 ShippingAddress = Chance(0.12) ? $"{Pick(Streets)} {Rng.Next(1, 120)}" : null,
                 ShippingCity = null,
