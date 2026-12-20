@@ -132,3 +132,19 @@ public record ProductDto(
     bool Active,
     int Stock,
     IReadOnlyList<DiscountTierDto> DiscountTiers);
+
+/// <summary>
+/// One row of a structural lookup as the platform administrator's editor sees it, retired rows included.
+/// </summary>
+/// <param name="Code">The fixed key records store and the SPA translates by.</param>
+/// <param name="Label">The default (English) wording; the SPA shows its own translation of the code where it has one.</param>
+/// <param name="Description">Optional note on what the entry means.</param>
+/// <param name="Color">Optional chip colour, <c>#RRGGBB</c>.</param>
+/// <param name="SortOrder">Position in lists and pickers, lowest first.</param>
+/// <param name="Active">Retired entries stay on the records that have them but are no longer offered.</param>
+/// <param name="Required">The application relies on this code (a workflow step, a default, a pricing rule), so it cannot be retired.</param>
+public record StructuralLookupDto(
+    string Code, string Label, string? Description, string? Color, int SortOrder, bool Active, bool Required);
+
+/// <summary>What the editor may change on a structural lookup row; the code never changes.</summary>
+public record UpdateStructuralLookupRequest(string Label, string? Description, string? Color, int SortOrder, bool Active);
