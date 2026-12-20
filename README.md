@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/tironiluca/hvac-erp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tironiluca/hvac-erp/actions/workflows/ci.yml)
 [![Security](https://github.com/tironiluca/hvac-erp/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/tironiluca/hvac-erp/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/tironiluca/hvac-erp?sort=date&display_name=release)](https://github.com/tironiluca/hvac-erp/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)
@@ -226,6 +227,7 @@ backend/                         .NET 10 solution (HvacErp.sln)
 frontend/                        Angular 21 app (see frontend/README.md)
 .github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests, docs checks
 .github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
+.github/workflows/release.yml    after CI on main: the newest dated CHANGELOG section becomes a GitHub release
 .github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
 .github/scripts/check-links.mjs  CI: every relative link and #anchor in the Markdown files resolves
 docs/dashboard/                  roadmap dashboard, generated from docs/ROADMAP.md (build.mjs)
