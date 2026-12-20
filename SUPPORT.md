@@ -9,7 +9,8 @@ HVAC ERP is an open-source project with no paid support. Here is where to go.
 | Know what is planned, or what is undecided | [docs/ROADMAP.md](docs/ROADMAP.md) and its [dashboard](docs/dashboard/index.html) |
 | Report something that does not work | a [bug report](https://github.com/tironiluca/hvac-erp/issues/new?template=bug_report.yml) |
 | Ask for something it does not do | a [feature request](https://github.com/tironiluca/hvac-erp/issues/new?template=feature_request.yml) |
-| Ask a question the docs do not answer | an [issue](https://github.com/tironiluca/hvac-erp/issues) labelled `question` |
+| Ask a question the docs do not answer | [Discussions](https://github.com/tironiluca/hvac-erp/discussions), *Q&A* |
+| Float an idea before it is a feature request, or show what you built with it | [Discussions](https://github.com/tironiluca/hvac-erp/discussions), *Ideas* or *Show and tell* |
 | Report a vulnerability | privately, as [SECURITY.md](SECURITY.md) describes, never in an issue |
 | Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
 

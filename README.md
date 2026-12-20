@@ -83,7 +83,8 @@ sign-in; [Deployment](#deployment) covers Render, Vercel and Supabase.
 
 ## Community
 
-- **Questions and ideas**: see [SUPPORT.md](SUPPORT.md). Bugs and feature requests go in
+- **Questions and ideas**: ask in [Discussions](https://github.com/tironiluca/hvac-erp/discussions); [SUPPORT.md](SUPPORT.md) says where
+  everything else goes. Bugs and feature requests go in
   [issues](https://github.com/tironiluca/hvac-erp/issues/new/choose), which offer a form for each.
 - **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md) explains the workflow, and the
   [roadmap](docs/ROADMAP.md) lists what to pick up. Everyone taking part follows the
