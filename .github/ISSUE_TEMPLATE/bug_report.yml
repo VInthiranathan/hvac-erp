@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in the API or the SPA does not work as the README says it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Security problems do not go here**: report them privately as
+        [SECURITY.md](https://github.com/tironiluca/hvac-erp/blob/main/SECURITY.md) describes.
+
+        **No real data.** Do not paste a company's or a client's name, address, host, project id, key or
+        records, in the text or in a screenshot. Use invented values.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From a fresh page, with the role you were signed in as (Admin, Sales, Warehouse, platform administrator).
+      placeholder: |
+        1. Sign in as Sales
+        2. Open Quotes, then …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Clients
+        - Quotes and pricing
+        - Repairs and revisions
+        - Installation calendar
+        - F-Gas records
+        - Settings, companies and members
+        - ERP integration
+        - Sign-in and accounts
+        - Lists (filters, views, exports)
+        - Deployment, migrations, configuration
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit of `main` you ran (`git rev-parse --short HEAD`), or the date of your deployment.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and device for the SPA; OS, .NET and Postgres versions for the API.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error response
+      description: The `correlationId` of an error response helps. Remove any key, token or personal data first.
+      render: text

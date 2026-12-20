@@ -1,0 +1,38 @@
+name: Feature request
+description: Something an HVAC installer needs that the product does not do yet.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at the [roadmap](https://github.com/tironiluca/hvac-erp/blob/main/docs/ROADMAP.md) first:
+        it may already be planned, or waiting on one of its *Open product questions*.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who needs this (office, installer in the field, warehouse, an administrator) and what they do today without it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: How it would work for them. Screens, rules and examples help; implementation details are optional.
+    validations:
+      required: true
+  - type: input
+    id: roadmap
+    attributes:
+      label: Roadmap section
+      description: The roadmap section this belongs to, if any (e.g. "§9 Warehouse").
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself (see CONTRIBUTING.md).

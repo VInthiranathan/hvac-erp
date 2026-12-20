@@ -11,6 +11,11 @@ same pull request as the change.
 ## Unreleased
 
 ### Added
+- **Community and front page**: the README opens with badges, a feature overview, screenshots
+  taken from invented data (`frontend/scripts/screenshots.mjs`, `docs/screenshots/`) and a
+  getting-started summary. Added issue forms (bug report, feature request), `CODE_OF_CONDUCT.md`
+  (Contributor Covenant 2.1), `SUPPORT.md` and weekly grouped Dependabot updates (NuGet, npm,
+  GitHub Actions; major versions left out). No migration or new setting.
 - **Structural lookup editor** (platform administrators): Settings → Deployment → Lookups edits the
   label, description, colour, order and active flag of the repair and quote statuses, VAT options,
   day slots, quote departments and duct system types (`/api/platform/lookups`); codes the
