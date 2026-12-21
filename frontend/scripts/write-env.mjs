@@ -1,5 +1,5 @@
 // Writes the SPA's deployment settings into an Angular environment file from environment
-// variables, so a deployment is configured in its host (Vercel project env vars) rather than in
+// variables, so a deployment is configured in its host's build settings rather than in
 // code. Angular compiles environment files in at build time; this runs just before `ng build`.
 //
 //   HVAC_API_URL                   API base, e.g. https://api.example.com/api      (required)
@@ -14,7 +14,7 @@
 //   --dev     writes src/environments/environment.development.ts (ng serve; API defaults to localhost)
 //
 // With none of the variables set it leaves the committed file alone, so a plain local build still
-// works. On Vercel (VERCEL=1) or with HVAC_REQUIRE_ENV=1 a missing required variable fails the
+// works. With HVAC_REQUIRE_ENV=1 (set it in a deployment's build) a missing required variable fails the
 // build instead of shipping placeholder settings.
 
 import { readdirSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const dev = process.argv.includes('--dev');
 const env = process.env;
-const strict = env.VERCEL === '1' || env.HVAC_REQUIRE_ENV === '1';
+const strict = env.HVAC_REQUIRE_ENV === '1';
 
 const settings = {
   apiUrl: env.HVAC_API_URL ?? (dev ? 'http://localhost:5299/api' : undefined),

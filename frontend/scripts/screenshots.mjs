@@ -1,4 +1,4 @@
-// The README's screenshots (docs/screenshots/), taken from a running dev server against a stubbed API
+// The screenshots of the README and docs/features.md (docs/screenshots/), taken from a running dev server against a stubbed API
 // filled with invented demo data, so they need no backend, no Supabase project and no customer data.
 // Every name, city and amount below is made up; keep it that way (CONTRIBUTING.md: no customer identity).
 //

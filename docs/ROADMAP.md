@@ -2,7 +2,7 @@
 
 **This file is the source of truth for progress.** Checkboxes track outstanding work; resume from the
 first unchecked box of the next item in §1's *Suggested order*. What was delivered is summarised
-here; the detail lives in git history, the [README](../README.md) and
+here; the detail lives in git history, the [documentation](README.md) and
 [ARCHITECTURE.md](ARCHITECTURE.md), not duplicated back into this file.
 
 **Dashboard**: [`docs/dashboard/index.html`](dashboard/index.html) shows this file as progress bars,
@@ -549,7 +549,7 @@ a developer running it, an operator deploying it.
 - **Concepts**: roles and what each can do; the quote lifecycle (Draft → SurveyDone → Confirmed /
   Recalled, revisions, ERP export); incentive kinds with a worked pricing example; a glossary
   (F-Gas, WEEE, split / multi-split, ducted…).
-- **Deploy your own**: step by step Supabase, Render and Vercel, with a checklist and the
+- **Deploy your own**: step by step Supabase, Render and a static host, with a checklist and the
   first-admin bootstrap; a note on other hosts.
 - **Configuration** grouped (required / optional / integrations) with defaults; **Architecture**
   diagram linking to [ARCHITECTURE.md](ARCHITECTURE.md); **Development** (layout, tests, migrations,
@@ -563,11 +563,11 @@ in CI.
 
 **Steps**
 - [ ] Demo seed + `docker-compose.yml` quick start, verified from a clean clone. ([#32](https://github.com/tironiluca/hvac-erp/issues/32))
-- [ ] README rewrite with features, concepts, deploy-your-own. *Front page done: pitch, badges,
-  hero screenshot, features, screenshot gallery, getting started and community links above the
-  reference sections. Still to do: concepts (roles, quote lifecycle, incentives worked example,
+- [ ] README rewrite with features, concepts, deploy-your-own. *Front page done: a short README
+  (pitch, badges, hero screenshot, feature table, quick start, three-step deploy your own, links),
+  with the reference split into topic pages indexed by [docs/README.md](README.md). Still to do: concepts (roles, quote lifecycle, incentives worked example,
   glossary), troubleshooting / FAQ, a deploy-your-own walkthrough.* ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30), [#72](https://github.com/tironiluca/hvac-erp/issues/72))
-- [x] Screenshot script and images; badges. *`frontend/scripts/screenshots.mjs` takes the README's
+- [x] Screenshot script and images; badges. *`frontend/scripts/screenshots.mjs` takes the docs'
   seven screenshots (`docs/screenshots/`) against `npm start` with the API stubbed by invented data
   (no database or real client needed, nothing identifiable); CI, Security, licence and stack badges.*
 - [x] Community health files: issue forms (bug report, feature request; blank issues off, security
@@ -576,7 +576,7 @@ in CI.
   / `help wanted` issues drawn from this roadmap (#28–#35), GitHub Discussions for questions and ideas.
 - [x] Project site and deploy shortcuts. *`pages.yml` publishes [the site](https://tironiluca.github.io/hvac-erp/)
   from `main`: a landing page (`docs/site/`), the roadmap dashboard and an API reference rendered from
-  the OpenAPI document. *Deploy to Render* (`render.yaml`) and *Deploy with Vercel* buttons; each
+  the OpenAPI document. *Deploy to Render* button (`render.yaml`); each
   release pushes the API image to `ghcr.io`; an OpenSSF Scorecard badge.*
 - [x] Try-it demo on the project site: the SPA with an in-browser API over invented data. ([#129](https://github.com/tironiluca/hvac-erp/issues/129))
   *[`/demo/`](https://tironiluca.github.io/hvac-erp/demo/) is the `demo` build: an in-browser API

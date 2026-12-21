@@ -4,7 +4,7 @@ What changed in HVAC ERP, newest first. `main` deploys continuously, so entries 
 rather than by version. When a dated section reaches `main`, the *Release* workflow publishes it as a
 [GitHub release](https://github.com/tironiluca/hvac-erp/releases) tagged `vYYYY.MM.DD`. A **Deployment** line names whatever an operator must
 do: a migration to apply, or a setting to add. The detail of each change is in its commit and in the
-[README](README.md); the plans are in the [roadmap](docs/ROADMAP.md).
+[documentation](docs/README.md); the plans are in the [roadmap](docs/ROADMAP.md).
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add your line under *Unreleased* in the
 same pull request as the change; cutting a release moves those lines under the day's date
@@ -13,6 +13,10 @@ same pull request as the change; cutting a release moves those lines under the d
 ## Unreleased
 
 ### Added
+- **Documentation split**: the README is a short front page (pitch, feature table, quick start,
+  deploy your own) and the reference moved to topic pages indexed by [docs/README.md](docs/README.md):
+  features, tenancy and access, ERP integration, configuration, development, import, deployment and
+  the demo. Nothing to do for a deployment.
 - **Roadmap as issues**: every open step in `docs/ROADMAP.md` §5–§20 and every open §22 question
   has a GitHub issue, linked from the roadmap and the dashboard (issue links stay clickable there),
   labelled `roadmap`, `area: …` per section and `needs decision` while a product question blocks it.
@@ -23,8 +27,8 @@ same pull request as the change; cutting a release moves those lines under the d
 - **Project site** on GitHub Pages (`.github/workflows/pages.yml`): a landing page, the roadmap
   dashboard and an API reference generated from the OpenAPI document, rebuilt from every push to
   `main`. It needs Pages turned on once (Settings → Pages → Source: GitHub Actions).
-- **Deploy your own faster**: *Deploy to Render* (`render.yaml`, the API with its pre-deploy
-  migration) and *Deploy with Vercel* (the SPA) buttons in the README, and each release publishes
+- **Deploy your own faster**: a *Deploy to Render* button (`render.yaml`, the API with its
+  pre-deploy migration) in the README, and each release publishes
   the API image to `ghcr.io/tironiluca/hvac-erp-api` (`:<version>`, `:latest`).
 - **OpenSSF Scorecard** (`.github/workflows/scorecard.yml`) with its README badge. No migration or
   new setting for any of these.
@@ -35,6 +39,9 @@ same pull request as the change; cutting a release moves those lines under the d
   The demo seed's client e-mails now use reserved example domains instead of real providers'.
 
 ### Changed
+- The docs describe the SPA on any static host rather than on Vercel. `write-env.mjs` now fails a
+  build on a missing `HVAC_*` setting only with `HVAC_REQUIRE_ENV=1` (it no longer reacts to
+  `VERCEL=1`): a deployment that relied on that sets `HVAC_REQUIRE_ENV=1` in its build settings.
 - Backend dependencies (Dependabot #40, minus one): ASP.NET Core / EF Core 10.0.16 (and the pinned
   `dotnet-ef` tool), Npgsql 10.0.4, OpenTelemetry instrumentation 1.22, Sentry 6.13, Swashbuckle
   10.3, MessagePack 2.5.307, test SDK and runner patches. QuestPDF stays on 2026.8: from 2026.9 a
@@ -109,7 +116,7 @@ The first published release.
   ([CLAUDE.md](CLAUDE.md), *Pull requests*; a line in the pull-request checklist).
 - **Legacy import**: `dotnet run -- import <kind> <file.csv> … [--apply] [--tenant <id>]` loads clients,
   price lists and units from a previous system's CSV exports, repeatably and with a dry run
-  ([README](README.md#importing-from-a-previous-system)). No migration.
+  ([docs/import.md](docs/import.md)). No migration.
 - **Global search** in the toolbar (`Ctrl+K`, `⌘K` or `/`): clients, quotes and repairs in one box,
   keyboard driven (`GET /api/search`). Needs migration `GlobalSearchIndexes`, which enables the
   `pg_trgm` extension and adds trigram indexes.

@@ -1,7 +1,7 @@
 # Render Blueprint for the API ("Deploy to Render" in the README). It creates the web service from
 # backend/src/HvacErp.Api/Dockerfile and asks for the settings below; the database, auth and storage
-# are a Supabase project you create first (README → Deployment). The SPA goes on Vercel or any
-# static host. The pre-deploy migration step needs a paid instance type, hence `starter`.
+# are a Supabase project you create first (docs/deployment.md). The SPA goes on any static host.
+# The pre-deploy migration step needs a paid instance type, hence `starter`.
 services:
   - type: web
     name: hvac-erp-api

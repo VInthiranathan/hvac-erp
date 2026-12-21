@@ -58,7 +58,7 @@ const clone = <T>(value: T): T => structuredClone(value);
 
 /**
  * The API of the try-it demo, in the browser: list endpoints with the real paging, sorting, search
- * and filters (README, *Lists and paging*), detail endpoints, and edits kept in memory for the
+ * and filters (docs/features.md, *Paging, sorting and filters*), detail endpoints, and edits kept in memory for the
  * visit. Quotes are priced by the SPA's own estimate, which mirrors `QuotePricingService`.
  */
 export class DemoApi {
@@ -551,7 +551,7 @@ export class DemoApi {
     result = [...result].sort((a, b) => {
       const x = by(a);
       const y = by(b);
-      // Rows without a value come last either way (README, Lists and paging).
+      // Rows without a value come last either way (docs/features.md, Paging, sorting and filters).
       if (x == null || x === '') return y == null || y === '' ? 0 : 1;
       if (y == null || y === '') return -1;
       const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));

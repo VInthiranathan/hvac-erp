@@ -38,7 +38,7 @@ row-level security, the CI workflows. Especially welcome:
 - secrets (ERP API keys, tokens) leaking into responses, logs or telemetry.
 
 Out of scope: a deployment run by someone else (report it to its operator), the hosting platforms
-themselves (Supabase, Render, Vercel), denial of service by volume, and findings that need a
+themselves (Supabase, Render, GitHub Pages), denial of service by volume, and findings that need a
 compromised administrator account or server.
 
 ## How the product protects data

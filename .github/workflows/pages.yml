@@ -74,7 +74,7 @@ jobs:
             --output _site/api/index.html --title "HVAC ERP API reference" --inlineBundle
 
       - name: Try-it demo
-        # The SPA with an in-browser API over frontend/demo/data.json (see the README, *Try-it demo*):
+        # The SPA with an in-browser API over frontend/demo/data.json (see docs/demo.md):
         # no server, no keys. The environment keeps its placeholders, which the demo answers for.
         working-directory: frontend
         run: |
