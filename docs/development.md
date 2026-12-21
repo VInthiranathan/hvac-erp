@@ -1,0 +1,128 @@
+# Development
+
+Run the API and the SPA locally, seed data, run the tests. The rules every change follows are in [CLAUDE.md](../CLAUDE.md#rules-of-thumb) and [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org/) 20+ and npm
+- A Supabase project (Postgres + Auth + Storage) — see [configuration.md](configuration.md)
+
+## Backend
+
+```bash
+cd backend/src/HvacErp.Api
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=...;Database=...;Username=...;Password=..."
+dotnet user-secrets set "Supabase:Url" "https://<project-ref>.supabase.co"
+dotnet user-secrets set "Supabase:ServiceRoleKey" "<service-role-key>"
+dotnet user-secrets set "Secrets:EncryptionKey" "<32+ random characters>"   # optional: to save ERP API keys
+dotnet run
+```
+
+The API listens on `http://localhost:5299` (Swagger UI at `/swagger` in Development). To seed lookup data needed to exercise the UI (installers — eight crews — operators, product types, price lists, sample products), run:
+
+## Seed data
+
+```bash
+dotnet run -- seed
+```
+
+For a large, interlinked demo dataset to exercise the UI at volume — ~130 clients, an expanded product catalogue, ~220 quotes across every status (with line items, extras, ducted systems and status history), ~160 repairs/revisions across all states, a dense installation calendar (whole-crew assignments plus a packed band of ~400 appointments spanning ±6 weeks around today, to fill the week/month views), and F-Gas records — run:
+
+```bash
+dotnet run -- seed-demo
+```
+
+`seed-demo --scale N` (1–20) multiplies clients, quotes, repairs, F-Gas records and the catalogue (numbered copies of each model) for a load test; `--scale 10` is the dataset of the performance budget below.
+
+Both write to one tenant and its first store: the first tenant (the one the migrations create) unless `--tenant <id>` names another, e.g. `dotnet run -- seed --tenant 2` to give a new tenant its catalogue. Both are idempotent — safe to re-run against a partially-seeded database. `seed-demo` runs the lookup seed first, then skips itself if it has already run (every generated client's code is `DEMO####`; remove them with `DELETE FROM clients WHERE code LIKE 'DEMO%'`, dropping the referencing `scheduled_installations` rows first).
+
+## Frontend
+
+```bash
+cd frontend
+npm install
+ng serve
+```
+
+Serves on `http://localhost:4200` using `frontend/src/environments/environment.development.ts`, which points `apiUrl` at the local API and already holds the shared dev Supabase project's URL and publishable (anon) key. That key is public by design, so it is only safe once row-level security is on: apply the `EnableRowLevelSecurity` migration to every database the key can reach.
+
+## Testing
+
+```bash
+# Backend: unit + API tests (in-memory DB, test auth scheme — no external services needed)
+dotnet test backend/HvacErp.sln
+
+# Optional integration tests, skipped unless pointed at real servers (CI provides both):
+#   POSTGRES_TEST_CONNECTION="Host=localhost;Username=postgres;Password=postgres"  (applies every migration to a scratch DB)
+#   REDIS_TEST_CONNECTION="localhost:6379"                                        (Redis presence store)
+
+# Migration drift: fails when the EF model changed without a migration
+cd backend && dotnet tool restore && dotnet tool run dotnet-ef migrations has-pending-model-changes \
+  --project src/HvacErp.Infrastructure --startup-project src/HvacErp.Api
+
+# Frontend unit tests (Vitest)
+cd frontend && npx ng test --watch=false
+
+# Translations: every key, placeholder and language name in every language file
+cd frontend && npm run check:i18n
+
+# Accessible names in templates (icon buttons, toggles, spinners, images)
+cd frontend && npm run check:a11y
+
+# Accessibility audit (axe-core, WCAG 2.1 AA) of the main screens, with `npm start` running;
+# the API is stubbed. Needs Playwright's Chromium (`npx playwright install chromium`)
+cd frontend && node scripts/a11y-audit.mjs [--dark] [--phone]
+
+# The screenshots in docs/screenshots/, from invented data with the API stubbed, with `npm start` running
+cd frontend && node scripts/screenshots.mjs [--out ../docs/screenshots]
+```
+
+## Guard-rail tests
+
+- `AuthorizationMatrixTests` fails when a mutating endpoint ships without a role policy.
+- `XmlDocumentationCoverageTests` fails when a public type or method has no `<summary>`.
+- `RowLevelSecurityCoverageTests` fails when a table exists without RLS.
+- `npm run check:i18n` (CI) fails when a language file lacks a key `en.json` has, carries one it
+  does not, or changes a `{{ placeholder }}`; `PdfLanguageTests` fails when a PDF language lacks a
+  caption or a default heading English has.
+- `npm run check:a11y` (CI) fails when an icon-only button or toggle, a spinner or progress bar has no `aria-label`, or an image has no `alt` (see [Accessibility](features.md#accessibility)).
+- `TenancyCoverageTests` fails when a tenant-owned table, or a reference between two of them, is missing from a migration's lists — and so from its tenant key, composite foreign key or policies.
+- `LoadBudgetPostgresTests` (with `POSTGRES_TEST_CONNECTION`) is the **performance budget**: it seeds `seed-demo --scale 10` (about 1 300 clients, 2 200 quotes, 1 600 repairs, 1 200 installations, 500 catalogue units) and fails when a list's first page, a filtered or searched page, the product picker or the toolbar search takes more than 300 ms (median of five runs after a warm-up). Each takes 2–6 ms on CI's Postgres today; the timings are in the test output.
+- `MultiTenancyPostgresTests` (with `POSTGRES_TEST_CONNECTION`) runs the row-level-security policies as the Data API would, as members of different tenants and stores, and checks the data move and rollback of the migration.
+
+## Repository layout
+
+```
+backend/                         .NET 10 solution (HvacErp.sln)
+  src/HvacErp.Api
+  src/HvacErp.Application
+  src/HvacErp.Domain
+  src/HvacErp.Infrastructure
+  tests/HvacErp.Application.Tests   xUnit: pricing, numbering, workflows, validators, tenant isolation, Postgres integration
+  tests/HvacErp.Api.Tests           xUnit + WebApplicationFactory: role matrix, tenancy over HTTP, health, presence, doc coverage
+  dotnet-tools.json              pins dotnet-ef (run `dotnet tool restore`)
+frontend/                        Angular 21 app (see frontend/README.md)
+.github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests, docs checks
+.github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
+.github/workflows/release.yml    after CI on main: the newest dated CHANGELOG section becomes a GitHub release
+.github/workflows/codeql.yml     CodeQL static analysis of the C#, the TypeScript and the workflows (also weekly)
+.github/workflows/labeler.yml    path labels on pull requests (rules in .github/labeler.yml)
+.github/workflows/welcome.yml    a welcome comment on someone's first issue or pull request
+.github/workflows/pr-intake.yml  records which pull request fired, for labeler.yml and welcome.yml (no permissions)
+.github/workflows/pages.yml      the project site on GitHub Pages: docs/site/, the roadmap dashboard, the API reference, the demo
+.github/workflows/scorecard.yml  OpenSSF Scorecard (the README badge; also weekly)
+.github/pull_request_template.md the layout of every pull request (see CLAUDE.md, Pull requests)
+.github/scripts/check-links.mjs  CI: every relative link and #anchor in the Markdown files resolves
+docs/dashboard/                  roadmap dashboard, generated from docs/ROADMAP.md (build.mjs)
+.github/ISSUE_TEMPLATE/          the bug report and feature request forms
+.github/dependabot.yml           weekly, grouped dependency updates (NuGet, npm, GitHub Actions)
+docs/site/                       the project site's landing page (published by pages.yml)
+docs/*.md                        the documentation (index: docs/README.md)
+render.yaml                      Render Blueprint for the API (the README's Deploy to Render button)
+docs/screenshots/                the screenshots in the docs, from invented data (frontend/scripts/screenshots.mjs)
+CONTRIBUTING.md, SECURITY.md, CHANGELOG.md  workflow, vulnerability reporting, what changed
+CODE_OF_CONDUCT.md, SUPPORT.md   how we treat each other, where to ask
+frontend/scripts/write-env.mjs   writes the SPA's deployment settings from HVAC_* env vars at build time
+frontend/src/app/demo/           the try-it demo's in-browser API (the `demo` build only); its data in frontend/demo/
+```

@@ -194,7 +194,7 @@ jobs:
             | grep -v -e '\.Designer\.cs$' -e 'ModelSnapshot\.cs$' || true)
           {
             echo "## Deploy"
-            echo "Render (API) and Vercel (frontend) auto-deploy this commit."
+            echo "Render auto-deploys the API from this commit; Pages publishes the site and the demo."
             echo
             if [ -n "$MIGRATIONS" ]; then
               echo "### :warning: Pending database migrations"

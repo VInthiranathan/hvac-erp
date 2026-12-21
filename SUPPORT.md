@@ -4,7 +4,8 @@ HVAC ERP is an open-source project with no paid support. Here is where to go.
 
 | You want to… | Go to |
 |---|---|
-| Set it up, configure or deploy it | [README](README.md): [Getting started](README.md#getting-started), [Local development](README.md#local-development), [Configuration](README.md#configuration), [Deployment](README.md#deployment) |
+| Set it up, configure or deploy it | [README](README.md#quick-start), then [development](docs/development.md), [configuration](docs/configuration.md) and [deployment](docs/deployment.md) |
+| Know what a screen or setting does | the [documentation index](docs/README.md) |
 | Understand how it is built, or why | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Know what is planned, or what is undecided | [docs/ROADMAP.md](docs/ROADMAP.md) and its [dashboard](docs/dashboard/index.html) |
 | Report something that does not work | a [bug report](https://github.com/tironiluca/hvac-erp/issues/new?template=bug_report.yml) |

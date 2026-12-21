@@ -12,7 +12,9 @@ developed; `main` is the default branch and deploys automatically.
   dashboard, generated from `ROADMAP.md`.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — the rules every change follows (dates, lookup
   tables, RLS on every table, role policies, migrations, no customer identity…).
-- [`README.md`](README.md) — what each feature does, configuration, deployment, tests.
+- [`docs/README.md`](docs/README.md) — the documentation index: what each feature does
+  (`features.md`, `tenancy-and-access.md`, `erp-integration.md`), `configuration.md`,
+  `development.md` (tests), `deployment.md`. The root `README.md` stays a short front page.
 
 ## Commands
 
@@ -26,11 +28,11 @@ dotnet test HvacErp.sln
 dotnet tool restore
 dotnet tool run dotnet-ef migrations add <Name> --project src/HvacErp.Infrastructure --startup-project src/HvacErp.Api
 dotnet tool run dotnet-ef migrations has-pending-model-changes --project src/HvacErp.Infrastructure --startup-project src/HvacErp.Api
-# Run the API (from backend/src/HvacErp.Api; secrets via dotnet user-secrets, see README)
+# Run the API (from backend/src/HvacErp.Api; secrets via dotnet user-secrets, see docs/development.md)
 dotnet run                 # http://localhost:5299, Swagger at /swagger
 dotnet run -- seed         # lookup data
 dotnet run -- seed-demo    # large demo dataset
-dotnet run -- import clients clients.csv [--apply]   # legacy CSV import (README); dry run without --apply
+dotnet run -- import clients clients.csv [--apply]   # legacy CSV import (docs/import.md); dry run without --apply
 dotnet run -- migrate      # apply pending EF migrations (--list: show only); the pre-deploy step
 
 # Frontend (from frontend/)
@@ -56,8 +58,9 @@ npm run build              # production build (needs the HVAC_* variables)
   endpoint that loads the owning record first. No document URLs in DTOs, logs or the database.
 - A pricing change: Application tests plus the frontend preview (`quote-price-estimate.ts`) kept in
   step with `QuotePricingService`.
-- Update the README and `docs/ROADMAP.md` in the same change when behaviour or status changes, then
-  regenerate the dashboard: `node docs/dashboard/build.mjs` (CI's `--check` fails on a stale page).
+- Update the matching page under `docs/` (and the root README if its summary changes) and
+  `docs/ROADMAP.md` in the same change when behaviour or status changes, then regenerate the
+  dashboard: `node docs/dashboard/build.mjs` (CI's `--check` fails on a stale page).
   Add a line under *Unreleased* in [`CHANGELOG.md`](CHANGELOG.md), with what a deployment must do.
   Relative links and `#anchors` in Markdown must resolve (`node .github/scripts/check-links.mjs`).
 - Migrations are applied by the deployment's pre-deploy `migrate` command (or by hand), not by CI;

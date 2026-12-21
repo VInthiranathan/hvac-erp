@@ -28,7 +28,7 @@ than repeating them.
 ## Set up
 
 You need the .NET 10 SDK and Node 22. A local Postgres (15 or later) and Redis are optional; they run the
-integration tests that CI always runs. [README → Local development](README.md#local-development) has the
+integration tests that CI always runs. [docs/development.md](docs/development.md) has the
 full steps: user secrets, seeding and the dev Supabase project.
 
 ```bash
@@ -51,12 +51,12 @@ cd frontend && npm install && npx ng test --watch=false
 - **Style**: `.editorconfig` for every file; Prettier (`frontend/.prettierrc`) for the SPA. English for
   every identifier, seed and default; other languages are translations (`frontend/public/i18n/`, PDF
   captions), and every key exists in every language file (CI checks it).
-- **Docs in the same change**: the README when behaviour or configuration changes, `docs/ROADMAP.md` when
+- **Docs in the same change**: the matching page under `docs/` ([index](docs/README.md)) when behaviour or configuration changes, `docs/ROADMAP.md` when
   status changes (tick the box, add a short note), then regenerate the dashboard with
   `node docs/dashboard/build.mjs`. Add a line to [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
-- **Screens**: when a change alters a screen shown in the README, take the screenshots again with
+- **Screens**: when a change alters a screen shown in the screenshots, take the screenshots again with
   `node frontend/scripts/screenshots.mjs` (invented data, the API stubbed; see
-  [README → Testing](README.md#testing)).
+  [docs/development.md](docs/development.md#testing)).
 - **Commits**: a short summary in the imperative or as a noun phrase ("Quote numbering per store without
   races"), then a body that says why and what. Name anything a deployment must do (a migration, a new
   setting) in the body.

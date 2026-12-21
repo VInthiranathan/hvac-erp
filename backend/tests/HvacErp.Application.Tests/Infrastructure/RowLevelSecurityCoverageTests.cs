@@ -9,7 +9,7 @@ public class RowLevelSecurityCoverageTests
 {
     /// <summary>
     /// Every table in the EF model must have RLS enabled. A new entity's migration must ship its own
-    /// ENABLE ROW LEVEL SECURITY + policies (see the README's Authorization section) and then be
+    /// ENABLE ROW LEVEL SECURITY + policies (see docs/tenancy-and-access.md, Authorization) and then be
     /// listed here, so this check fails loudly instead of leaving a table open to the Data API.
     /// </summary>
     private static readonly string[] SecuredByLaterMigrations =

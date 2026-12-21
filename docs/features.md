@@ -1,0 +1,158 @@
+# Features
+
+What each part of HVAC ERP does, screen by screen. Configuration is in [configuration.md](configuration.md); the ERP connection has its own page, [erp-integration.md](erp-integration.md); companies, stores, roles and sign-in are in [tenancy-and-access.md](tenancy-and-access.md).
+
+- [Screenshots](#screenshots)
+- [Quotes](#quotes): [incentive schemes](#incentive-schemes), [floor-plan sketches](#floor-plan-sketches)
+- [Installation calendar](#installation-calendar)
+- [Lists](#lists): [paging and filters](#paging-sorting-and-filters), [columns](#columns), [saved views](#saved-views), [exports](#table-exports), [bulk actions](#bulk-actions), [phones](#lists-on-phones)
+- [Global search](#global-search)
+- [Settings](#settings): [branding](#branding), [reference lists](#reference-lists), [catalogue](#catalogue), [structural lookups](#structural-lookups), [module switches](#module-switches)
+- [Records and privacy](#records-and-privacy): [documents](#documents), [audit log](#audit-log), [client data export](#client-data-export)
+- [Accessibility](#accessibility)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Dashboard: quotes awaiting action, this week's installations and open repairs](screenshots/dashboard.png) | ![Quotes list with status chips, saved views, columns and export](screenshots/quotes.png) |
+| **Dashboard**: what needs attention today | **Quotes**: filter, sort, save views, export |
+| ![Repairs list with two rows ticked and the bulk-actions bar](screenshots/repairs-bulk-actions.png) | ![Settings, Deployment, Lookups: the repair statuses with their colours and order](screenshots/settings-lookups.png) |
+| **Repairs**: bulk status changes and exports | **Settings**: the lookups a platform administrator edits |
+| ![The dashboard in dark mode](screenshots/dashboard-dark.png) | ![The repairs list on a phone](screenshots/phone-repairs.png) |
+| **Dark mode** | **On a phone** |
+
+The screenshots use invented demo data; `frontend/scripts/screenshots.mjs` takes them again.
+
+## Quotes
+
+A quote is priced by the server's pricing engine (`QuotePricingService`) from catalogue units, a price list with its discount ladder, ducted systems, extras, VAT and incentive schemes; the wizard's live preview (`quote-price-estimate.ts`) mirrors it, and a quote prints as a PDF.
+
+### Incentive schemes
+
+Tax incentives, fees, invoice discounts and per-line options (an energy-efficiency deduction, equipment take-back, a 50% invoice discount, an extended warranty for the whole quote) are rows in `incentive_schemes`, not code. Each row picks one of two built-in calculations and stores its parameters, so a rate, threshold or rounding change is a row edit:
+
+| `kind` | Calculation | Parameters |
+|---|---|---|
+| `QuoteAmount` | One amount per quote, as the salesperson picks on the quote: a fixed € amount or a % of the equipment list total (list unit price × quantity, all units). A newly ticked scheme starts from the row's `percent` when set, else its `default_amount`; the quote stores the mode and value it was priced with. | `add_to_price` (charged, else shown only), `charge_before_vat` (charged on the machines side before the VAT blend, e.g. the extended warranty; else after VAT), `include_in_invoice_discount_basis` |
+| `InvoiceDiscount` | Basis = final price − manual discount + flagged quote amounts; × `rate_below_threshold` below `threshold`, else × `rate_above_threshold`; raised to the next `rounding_step` (a full step even on an exact multiple, as legacy did). The customer pays `percent` %. | `requires_vat`, `requires_confirmation` (accepted per quote via `POST /api/quotes/{id}/incentives/{schemeId}/confirmation`) |
+
+`pdf_label` is printed in the quote PDF's pricing summary (the block title, for an invoice discount) and `pdf_invoice_discount_note` inside the invoice-discount block. Check constraints require each kind's parameters. `quote_incentives` / `quote_product_incentives` keep the amounts each quote was priced with, and the wizard's live preview (`quote-price-estimate.ts`) mirrors the same calculations from `GET /api/lookups/incentive-schemes`. There is no admin screen for the schemes yet: edit the rows in SQL.
+
+### Floor-plan sketches
+
+The quote, repair and installation forms embed a hand-rolled HTML5-canvas drawing tool (`shared/floor-plan-sketch/`, a `ControlValueAccessor`) replacing the legacy Windows-Ink form. Strokes are stored as resolution-independent **vector JSON** in a `jsonb` column (`FloorPlanSketchJson` on each entity), validated server-side by `FloorPlanSketchValidator`, and rendered into the generated PDFs as SVG via QuestPDF's `.Svg()` element — no image files are stored.
+
+## Installation calendar
+
+`/installations` is a drag-and-drop scheduling calendar with a **week** view (a crew resource grid: crews as rows, days as columns; the **Morning** and **Afternoon** bands collapse to a single **Full day** row when that crew is booked all day — the day slots are lookup codes, labelled in the UI language) and a **month** view; both support drag-to-reschedule. It live-syncs across every connected user over a **SignalR** hub (`/hubs/installations`) — server→client fan-out of appointment changes, plus a presence roster so each viewer sees who else has the page open. A dead hub degrades to REST-only. Drags are optimistic and guarded by a per-row `ConcurrencyToken`; a racing edit surfaces as a 409 and refetches. Crews come from `Installer.Crew` (a `GET /api/lookups/installers` field); `DevDataSeeder` seeds eight of them.
+
+## Lists
+
+### Paging, sorting and filters
+
+A list endpoint returns one page at a time: `page` (from 1), `size` (1–100, default 25), `sort` (`field`, `field:asc` or `field:desc`, from the list's own whitelist — anything else is a 400), `search`, and the list's own filters; the answer is `{ items, total, page, size }`, with `total` counting every matching row. Rows without a value in the sorted column come last either way. The lists on it:
+
+| Endpoint | Sort (default first) | Filters | Search |
+| --- | --- | --- | --- |
+| `GET /api/clients` | `fullName`, `code`, `city`, `source` | `sourceId`, `city` | name, code, phone, mobile |
+| `GET /api/quotes` | `createdAt` (newest first), `number`, `client`, `department`, `status`, `finalPrice` | `clientId`, `status`, `department` | number, client name or code |
+| `GET /api/repairs` | `insertedAt` (newest first), `type`, `client`, `brand`, `status`, `total` | `clientId`, `status`, `type`, `urgent` | number, client, brand, description |
+| `GET /api/installations` | `date` (latest first), `client` | `from`, `to` (inclusive days, `yyyy-MM-dd`), `hasReportPdf` | quote number, client name or code |
+| `GET /api/audit-entries` | `at` (newest first), `entity`, `action`, `user` | `entity`, `entityKey`, `action` (`Created`, `Updated`, `Deleted`, `Exported`) | person (contains), record key (exact) |
+| `GET /api/admin/installers` | `name`, `crew`, `department` | `active` | name, e-mail, mobile |
+| `GET /api/admin/operators` | `name`, `code` | `active` | name, code, e-mail |
+| `GET /api/admin/client-sources` | `description` | `active` | description |
+| `GET /api/admin/product-types` | `name` | — | name, description |
+| `GET /api/admin/service-items` | `name`, `price`, `code` | `active` | name, code, description |
+| `GET /api/admin/extra-types` | `sortOrder`, `label`, `code`, `defaultPrice` | `active` | label, code |
+| `GET /api/admin/price-lists` | `description` | — | description |
+
+The catalogue is not a list screen but is searched the same way: the quote wizard's outdoor and indoor unit fields are type-ahead pickers that ask `GET /api/lookups/products?category=&search=&limit=` for the first 20 matches (each word of the search must match the brand, the model or the EAN; active units only; `limit` 1–200, default 50, ordered by brand and model), and a saved quote loads just its own units with `?ids=…` (retired ones included).
+
+The installation calendar needs every appointment of the weeks it shows rather than a page: it reads `GET /api/installations/calendar?from=…&to=…` (both required, at most 93 days apart). In the app each list is an `hvac-data-table`: click a header to sort, page 25 / 50 / 100 rows at a time, search as you type, filter above the table (clients: source, and city as a whole name; quotes: status and department; repairs: status, type and priority; installations: from / to day and work order). Where you are is in the address (`/clients?page=2&sort=code:desc&sourceId=3`), so a view can be bookmarked, shared, reloaded and gone back to with the browser's Back button.
+
+### Columns
+
+On the full table, open *Columns* to show or hide columns and move the visible ones earlier or later; at least one remains visible. *Reset columns* restores the original order and all columns. The URL also keeps a customised layout (`/clients?columns=fullName,code,city`), so the same bookmark restores it. Column changes leave the page, search, filters and server sort alone (even if the sorted column is hidden). The compact phone layout is unchanged.
+
+### Saved views
+
+Open *Saved views* on a shared table, enter a name and choose *Save view*. Select
+a name to restore the page, page size, search, filters, sort and column layout together. Remove a
+name with its delete button. *Reset view* returns to the list defaults and keeps named views.
+Named views, including search text, stay in this browser profile until removed. Avoid saving
+sensitive searches on a shared device. The last view is remembered automatically in this tab
+for each user, company, store selection and list. A link with query parameters takes precedence.
+
+### Table exports
+
+Choose *Export* → *CSV* or *Excel (.xlsx)* to download every row matching
+the current search and filters in the list’s sort order. Both formats use the selected wide
+columns, including on phones. The screen stays on its current page. You can cancel while rows
+load. Changing the view or leaving the list also cancels the download. If the count changes or
+the server returns a repeated row, refresh the list and retry. Each page is read separately, so
+edits made during the export can appear in the file. Keep downloaded data on a trusted device.
+
+### Bulk actions
+
+The clients, quotes, repairs and installations lists have a checkbox before
+each row and one in the header for the whole page. Ticked rows stay ticked while you page or
+sort (up to 500) and are cleared when the search or a filter changes. A bar above the table shows
+how many are ticked and offers *Export selected* (CSV or Excel of those rows, in the chosen
+columns, written in the browser), *Clear selection*, and the list's own actions. On repairs, Sales
+and Admin can *Change status*: every ticked repair moves to the chosen status in one request
+(`POST /api/repairs/status` with `{ "ids": […], "status": "InProgress" }`), each that changes gets
+an entry in its status history, and those already in that status are counted as unchanged. It is
+all or nothing: if any repair is gone or belongs to a store you cannot see, or the status is
+unknown or retired, nothing changes.
+
+### Lists on phones
+
+Below 720 px wide, the clients, quotes, repairs, installations, stores and members lists swap their columns for two: a summary (the name in bold, then code, number, date or role in small type) and a trailing cell (status and amount, or the client's number as a tap-to-call link). The table then fits the screen instead of scrolling sideways; wider screens keep the full columns (`core/layout/compact-layout.ts`).
+
+## Global search
+
+The toolbar's search button, `Ctrl+K` (`⌘K` on a Mac) or `/` outside a field opens one box over clients (name, code, phone, mobile, tax code), quotes (by number: `12`, `12/1` or `12/1.2`) and repairs and revisions (by number or words of the description), up to five of each, within the company and the stores the person works in (`GET /api/search?q=&limit=`, any signed-in role). The arrow keys move through the results, Enter opens one: a quote or a repair on its page, a client in the client list narrowed to its code; *Show all in the list* opens that list searched with the same words. Text needs two characters; a single digit still finds a quote or repair by number. Matching is a case-insensitive substring, served by `pg_trgm` trigram indexes on `lower(column)` (migration `GlobalSearchIndexes`, which enables the extension, in the `extensions` schema where there is one, as on Supabase).
+
+## Settings
+
+One **Settings** entry in the side menu drills down from the deployment to the company to each store; see [tenancy-and-access.md](tenancy-and-access.md#settings-hierarchy).
+
+### Branding
+
+Is white-label and editable at runtime — there are no compile-time brand constants. There are two looks. The **deployment's** — a single-row `PortalBranding` record: three Material 3 colour seeds, portal title, and logo / favicon / login-background images — is served by `GET /api/branding` (anonymous, so it applies on first paint and on the login page) and edited by a platform administrator under **Settings → Deployment → Portal look** (`/settings/deployment/look`). A **company's own** look (`tenant_brandings`: seeds, title, logo, dark logo, favicon) is edited by its Admin under **Settings → Company → Branding** (`/settings/company/look`, `GET/PUT/DELETE /api/admin/branding`, images through `POST/DELETE /api/admin/branding/assets/{logo|logo-dark|favicon}`; PNG, JPEG, WebP or ICO up to 5 MB, recognised by their bytes). The login page cannot know the company before sign-in, so it always shows the deployment's look; once someone signs in, the app asks `GET /api/branding/current` and switches to their company's look if it has one, and back on sign-out. *Use the standard look* drops a company's look. The Angular app maps the seeds onto the full `--mat-sys-*` Material 3 token set; the company's title and logo (else the deployment's) are rendered into its PDF headers.
+
+### Reference lists
+
+A company's Admin keeps its **installers** (name, crew, department, mobile, e-mail), **operators** (code, name, extension, e-mail) and **client sources** under **Settings → Company → Reference lists** (`/api/admin/installers`, `/api/admin/operators`, `/api/admin/client-sources`: paged `GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, all `AdminOnly`). Names, operator codes and source descriptions are unique within the company, ignoring case. An entry a record names — an installer on a repair visit, an installation or a member; an operator on a quote; a source on a client — cannot be deleted (409, with the count): switch **Active** off instead. A retired entry stays on those records and in `GET /api/lookups/*` (with `active` false), but the pickers (quote, repair, installation and client forms, the member dialog, the calendar's installer filter) offer only active entries plus the one a record already names, and the calendar shows no row for a crew of retired installers. The API holds the same line whoever calls it: creating or editing a client, quote, installation, repair visit or member with a retired entry it did not already name is refused (400); one it already names may stay. Deleting an operator checks every store's quotes, so it needs every store in view. Every change is in the audit log.
+
+### Catalogue
+
+Under **Settings → Company → Catalogue** the Admin keeps the company's **product types**, **service items** (name, price, product type), **extra types** (code, label, default price, order, priced per quantity, excluded from VAT) and **price lists** (VAT, markup, initial discount, transport / waste-disposal / deposit fees, whether it covers products with an external code, and the discount ladder: up to 10 steps of 0–100%, applied in order) (`/api/admin/product-types`, `/service-items`, `/extra-types`, `/price-lists`: paged `GET`, `POST`, `PUT /{id}`, `DELETE /{id}`, all `AdminOnly`). Names, labels and descriptions are unique within the company, ignoring case. An extra type's code (capitals, digits and `_`) is fixed once added. Service items and extra types are retired like the reference lists: one a quote or repair names cannot be deleted (409), and `GET /api/lookups/service-items` and `/extra-types` return retired entries with `active` false — the quote and repair forms offer them only where a record already has them, and saving a quote or repair with one it did not already have is refused (400). A service item with a `code` is read by the quote pricing (`BASE_SYSTEM_n`, `DUCTED_*`): its name and price can change, but it can be neither retired nor deleted (400). Product types and price lists have no active flag: one a service item or product names cannot be deleted (409). Products themselves are not edited here yet ([roadmap §12](ROADMAP.md#12-administration--users-catalogue-and-reference-data-in-app)). Every change is in the audit log.
+
+### Structural lookups
+
+The six lists every company shares and the code branches on (repair statuses, quote statuses, VAT options, day slots, quote departments, duct system types) are edited by a platform administrator under **Settings → Deployment → Lookups** (`/settings/deployment/lookups?kind=…`; `GET /api/platform/lookups` lists the kinds, `GET /api/platform/lookups/{kind}` every row, `PUT /api/platform/lookups/{kind}/{code}` edits one). A row's code never changes: records and the application name rows by code, and screens show each code through its translation, so the **label** is what PDFs and the ERP export print, the **order** sorts pickers, the repairs and quotes lists' status sort and the dashboard's slots, and the **colour** (`#RRGGBB`) and description are kept with the row (served by `GET /api/lookups/*`; the screens colour status chips by code). A row can be retired (**Offered** off) except the codes the application relies on (`StructuralLookupService.RequiredCodes`, e.g. repair status `New`, VAT `Standard22`, slot `Morning`), 400 otherwise. A retired row stays in `GET /api/lookups/*` with `active` false and on the records that use it: the quote, repair and installation forms offer it only to those records, the repairs list's bulk status menu not at all, and the API refuses it as a newly chosen VAT option, quote department, repair status or day slot (400). Screens read the lookups each time they open, so an edit shows from the next one. The lookups are not in a company's audit log.
+
+### Module switches
+
+A deployment whose companies do not use a part of the product switches it off with `Modules:Disabled` (e.g. `Erp,FGas`); the core — clients, quotes, repairs, installations — is always on. The switchable modules today are **`Erp`** (the ERP connection and exports screens, the ERP panel on a confirmed quote, the outbox worker and the dashboard's failed-orders tile; confirming a quote queues no order while it is off) and **`FGas`** (the F-Gas records on quotes and repairs, and the F-Gas entry of the navigation). A switched-off module's endpoints answer 404 with `"module": "<name>"` in the problem body, after sign-in and the role check (`RequiresModuleAttribute`, `ModuleSwitchFilter`); `GET /api/me` lists the modules that are on (`modules`), and the SPA hides the navigation entries, settings screens and form sections of the others and sends old links to the dashboard. Orders already queued wait while `Erp` is off and are sent when it comes back. The switch is per deployment; per company comes with plans (roadmap §6). The warehouse and field app will be switchable when they are built.
+
+## Records and privacy
+
+### Documents
+
+Generated PDFs (quotes, repair and installation work orders) and the photos or PDFs attached to a quote (20 MB max) are private files. The database keeps each one's path in the documents bucket, not a URL; when someone opens a document, the API checks they can read the record it belongs to and issues a signed link that works for ten minutes (`GET /api/quotes/{id}/pdf-url`, `…/attachments/{attachmentId}/url`, and the same for repairs and installations). A link copied elsewhere stops working; nothing is reachable by guessing an address. What an uploaded file is comes from its first bytes, not from the content type the browser sends — anything but a photo or a PDF is refused. Deleting an attachment, or the quote, repair or installation a file belongs to, deletes the file. The branding images are the exception: the deployment's are shown on the login page before anyone signs in, and a company's are as public as its logo on a quote, so they live in the public bucket (a company's under `branding/tenants/{id}/`).
+
+### Audit log
+
+Every change a person makes to a company's access (stores, members, their stores), settings (company details, look, PDF templates, ERP connection), catalogue (products, price lists and discount tiers, services, extras, incentive schemes, product types, installers, operators, client sources) and clients is recorded in `audit_entries`, and so is every deleted quote, repair, installation or F-Gas record (their own status history covers the rest). An entry keeps when, who (e-mail, else the user id), the kind of record and its key, *Created* / *Updated* / *Deleted*, and the changed properties with their old and new values (a deleted record keeps its last values; text is cut at 500 characters). The ERP API key and document columns are recorded only as changed, never their value. Entries are written in the same transaction as the change, so a change never commits without its entry; seeding, migrations and background workers record nothing. A company's Admin reads its log under **Settings → Company → Audit log** (`GET /api/audit-entries`, `AdminOnly`), newest first, filtered by kind of record, action and key and searched by person or key. Nobody can change or delete an entry through the API or Supabase's Data API (RLS lets the company's Admin read, nothing else).
+
+### Client data export
+
+For a data-access request, a company's Admin exports everything held about a client from the client dialog (*Export data*, `GET /api/clients/{id}/export`, `AdminOnly`): the registry entry and every quote (with its lines, status history and attachment names), order sent to the ERP (with the payload as sent), repair, installation and F-Gas record naming them, as one JSON file. Documents are listed by name; no link is included. Store-owned records are filtered to the caller's stores, so the export is refused (400, with the reason) while some of the company's stores are outside the Admin's own; the SPA asks for it without the selected store. Each export is logged as an *Exported* entry. Anonymising a client on an erasure request is not built yet (roadmap §11 and §22).
+
+## Accessibility
+
+The screens meet WCAG 2.1 AA as axe-core checks it (`frontend/scripts/a11y-audit.mjs`: the dashboard, the four lists, the quote, repair and installation forms, the calendar's week and month views, the search and client dialogs, the settings screens, the security page and the sign-in pages, in light and dark and on a phone; no violations). The shell has a *Skip to content* link as the first Tab stop, one banner (the toolbar), one labelled navigation and one `main`; the menu is a labelled dialog on phones. Every icon-only control is named (a tooltip is not a name), every spinner says *Loading*, the floor-plan colours are named and announce which is selected, and form pages step headings one level at a time. Contrast comes from the Material 3 roles; the calendar's days of other months are muted by colour, not by fading the cell. `npm run check:a11y` holds the template part in CI; run the audit after a layout change.

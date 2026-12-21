@@ -1,6 +1,6 @@
 # HVAC ERP — Architecture and conventions
 
-The [README](../README.md) describes what each part does; this file holds the **rules** every change
+The [documentation](README.md) describes what each part does; this file holds the **rules** every change
 follows and the **design decisions** behind the data model. Progress and plans are in
 [ROADMAP.md](ROADMAP.md).
 
@@ -107,7 +107,7 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   `ProductRole`, `RepairType` and `PdfDocumentType` stay real enums.
 - **Market rules are data.** A VAT change is a `vat_options` edit (`blend_shape` +
   machines / installation multipliers); an incentive, fee or warranty is an `incentive_schemes` row
-  (see the README). No rate literals in the pricing engine.
+  ([features.md](features.md#incentive-schemes)). No rate literals in the pricing engine.
 - **Match on codes, never on display text.** Labels are translatable data; use `service_items.code`,
   `products.is_hydronic`, category codes, lookup codes.
 - **No customer identity in the repository.** Brand names, addresses, hosts, project ids and live
@@ -241,8 +241,8 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   `aria-label` (its tooltip is not a name), a spinner or progress bar says *Loading*, an image has
   `alt` (`""` when it repeats text beside it), a page has one `h1` and steps down one level at a
   time, and colour never carries meaning alone. `npm run check:a11y` (CI) checks the templates;
-  `frontend/scripts/a11y-audit.mjs` runs axe over the screens after a layout change (README,
-  *Accessibility*).
+  `frontend/scripts/a11y-audit.mjs` runs axe over the screens after a layout change
+  ([features.md](features.md#accessibility)).
 - **Tests with every change**: Application tests for logic, API tests for endpoints and policies,
   Vitest for frontend services and components.
 

@@ -52,7 +52,7 @@ if (!string.IsNullOrWhiteSpace(sentryDsn))
     });
 }
 
-// Traces and metrics to an OTLP collector when OTEL_EXPORTER_OTLP_ENDPOINT is set (see the README).
+// Traces and metrics to an OTLP collector when OTEL_EXPORTER_OTLP_ENDPOINT is set (docs/deployment.md, Observability).
 builder.Services.AddAppTelemetry(builder.Configuration, builder.Environment);
 
 builder.Services.AddControllers(options => options.Filters.Add<ModuleSwitchFilter>())
@@ -150,13 +150,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorizationBuilder().AddAppPolicies();
 
-// Forwarded headers from the hosting proxy, HSTS and rate limiting (Edge section, see the README).
+// Forwarded headers from the hosting proxy, HSTS and rate limiting (Edge:* settings, docs/configuration.md).
 var edge = builder.Services.AddEdgeProtection(builder.Configuration);
 
 var app = builder.Build();
 
 // One-off deployment step of the move to a private documents bucket: copies the branding assets
-// (logo, favicon, login background) to the public bucket. See the README's Deployment section.
+// (logo, favicon, login background) to the public bucket. See docs/deployment.md.
 if (args.Contains("move-branding-assets", StringComparer.OrdinalIgnoreCase))
 {
     using var scope = app.Services.CreateScope();
@@ -184,7 +184,7 @@ if (args.Contains("migrate", StringComparer.OrdinalIgnoreCase))
 
 // `import <kind> <file.csv> [<kind> <file.csv>…] [--apply] [--tenant <id>]` loads clients and the
 // catalogue from a previous system's CSV exports (kinds: clients, price-lists, products). A dry run
-// unless --apply; nothing is written while any row is rejected. See LegacyImporter and the README.
+// unless --apply; nothing is written while any row is rejected. See LegacyImporter and docs/import.md.
 if (args.Length > 0 && string.Equals(args[0], "import", StringComparison.OrdinalIgnoreCase))
 {
     var files = new List<ImportFile>();

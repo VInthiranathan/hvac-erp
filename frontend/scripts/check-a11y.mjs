@@ -1,6 +1,6 @@
 // Fails on the accessibility mistakes a template can show by itself, so they are caught in CI
 // rather than by a screen-reader user (the full audit, with axe-core in a browser, is in the
-// README, *Accessibility*):
+// docs/features.md, *Accessibility*):
 //
 //   - an icon-only button (`mat-icon-button`, `mat-mini-fab`) without an `aria-label`: a tooltip
 //     is not a name;
