@@ -3,6 +3,7 @@ import {
   ClientSource,
   ExtraType,
   Installer,
+  MAX_CREW,
   Operator,
   ServiceItem,
 } from '../../../core/models/lookup.model';
@@ -63,9 +64,6 @@ export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
    */
   locked?: (entry: T) => string | null;
 }
-
-/** Limits the API enforces (`ReferenceListService`). */
-export const MAX_CREW = 99;
 
 const STATUS: DataTableColumn<ListEntry> = {
   key: 'active',

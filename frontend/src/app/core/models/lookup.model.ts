@@ -8,6 +8,9 @@ export interface ClientSource extends ReferenceEntry {
   description: string;
 }
 
+/** Highest crew number accepted by the installer API. */
+export const MAX_CREW = 99;
+
 export interface Installer extends ReferenceEntry {
   name: string;
   mobile?: string;

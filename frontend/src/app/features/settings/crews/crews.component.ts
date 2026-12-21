@@ -5,12 +5,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { finalize } from 'rxjs';
-import { Installer } from '../../../core/models/lookup.model';
+import { Installer, MAX_CREW } from '../../../core/models/lookup.model';
 import { LookupsService } from '../../../core/services/lookups.service';
 import { ReferenceListsService } from '../../../core/services/reference-lists.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { apiErrorMessage } from '../../../core/utils/api-error';
-import { MAX_CREW } from '../reference-lists/reference-lists';
 
 @Component({
   selector: 'hvac-crews',
@@ -35,7 +34,7 @@ export class CrewsComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly installers = signal<Installer[]>([]);
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
-  protected readonly saving = signal<number | null>(null);
+  protected readonly saving = signal(false);
   protected readonly columns = computed(() => {
     const groups = new Map<number | null, Installer[]>([[null, []]]);
     for (const installer of this.installers()) {
@@ -43,10 +42,12 @@ export class CrewsComponent {
       if (!groups.has(crew)) groups.set(crew, []);
       groups.get(crew)!.push(installer);
     }
-    return [...groups].sort(([a], [b]) => (a ?? 0) - (b ?? 0));
+    return [...groups]
+      .sort(([a], [b]) => (a ?? 0) - (b ?? 0))
+      .map(([crew, installers]) => ({ crew, installers }));
   });
   protected readonly nextCrew = computed(() => {
-    const used = new Set(this.columns().map(([crew]) => crew));
+    const used = new Set(this.columns().map((column) => column.crew));
     for (let crew = 1; crew <= MAX_CREW; crew++) {
       if (!used.has(crew)) return crew;
     }
@@ -69,11 +70,11 @@ export class CrewsComponent {
   }
 
   move(installer: Installer, crew: number | null): void {
-    if (this.saving() !== null || (installer.crew ?? null) === crew) return;
-    this.saving.set(installer.id);
+    if (this.saving() || (installer.crew ?? null) === crew) return;
+    this.saving.set(true);
     this.lists
       .setInstallerCrew(installer.id, crew)
-      .pipe(finalize(() => this.saving.set(null)))
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (saved) => {
           this.installers.update((rows) => rows.map((row) => (row.id === saved.id ? saved : row)));
