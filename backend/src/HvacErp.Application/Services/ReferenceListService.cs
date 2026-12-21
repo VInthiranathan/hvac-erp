@@ -66,6 +66,19 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
     }
 
     /// <inheritdoc />
+    public async Task<InstallerDto> SetInstallerCrewAsync(int id, int? crew, CancellationToken cancellationToken = default)
+    {
+        var installer = await FindInstallerAsync(id, cancellationToken);
+        installer.Crew = ValidCrew(crew);
+        await context.SaveChangesAsync(cancellationToken);
+        return ToDto(installer);
+    }
+
+    private static int? ValidCrew(int? crew) => crew is < 1 or > MaxCrew
+        ? throw new BusinessRuleException($"A crew is a number from 1 to {MaxCrew}.")
+        : crew;
+
+    /// <inheritdoc />
     public async Task DeleteInstallerAsync(int id, CancellationToken cancellationToken = default)
     {
         var installer = await FindInstallerAsync(id, cancellationToken);
@@ -86,10 +99,6 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
     private async Task ApplyAsync(Installer installer, UpsertInstallerRequest request, CancellationToken cancellationToken)
     {
         var name = Required(request.Name, 100, "An installer needs a name.");
-        if (request.Crew is < 1 or > MaxCrew)
-        {
-            throw new BusinessRuleException($"A crew is a number from 1 to {MaxCrew}.");
-        }
         if (await context.Installers.AnyAsync(i => i.Id != installer.Id && i.Name.ToLower() == name.ToLower(), cancellationToken))
         {
             throw new ConflictException($"There is already an installer called '{name}'.");
@@ -99,7 +108,7 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
         installer.Mobile = Optional(request.Mobile, 30, "mobile");
         installer.Email = Email(request.Email);
         installer.Department = Optional(request.Department, 100, "department");
-        installer.Crew = request.Crew;
+        installer.Crew = ValidCrew(request.Crew);
         installer.Active = request.Active;
     }
 

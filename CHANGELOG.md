@@ -13,6 +13,7 @@ same pull request as the change; cutting a release moves those lines under the d
 ## Unreleased
 
 ### Added
+- Company Admins can assign installers to crews on a board using drag-and-drop or a keyboard-accessible move menu (#33).
 - **Documentation split**: the README is a short front page (pitch, feature table, quick start,
   deploy your own) and the reference moved to topic pages indexed by [docs/README.md](docs/README.md):
   features, tenancy and access, ERP integration, configuration, development, import, deployment and

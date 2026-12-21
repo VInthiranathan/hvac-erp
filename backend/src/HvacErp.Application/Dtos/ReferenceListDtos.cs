@@ -21,6 +21,9 @@ public class ReferenceListQuery : PageRequest
 /// <param name="Active">False retires them: they stay on the records that name them and are no longer offered.</param>
 public record UpsertInstallerRequest(string Name, string? Mobile, string? Email, string? Department, int? Crew, bool Active = true);
 
+/// <summary>Assigns an installer to a crew, or clears the assignment when Crew is null.</summary>
+public record SetInstallerCrewRequest([property: System.Text.Json.Serialization.JsonRequired] int? Crew);
+
 /// <summary>Adds or edits a sales operator.</summary>
 /// <param name="Code">Short code, unique in the company.</param>
 /// <param name="Name">Full name.</param>

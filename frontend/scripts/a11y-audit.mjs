@@ -31,7 +31,7 @@ const ROUTES = [
   '/quotes', '/quotes/new', '/repairs', '/repairs#select', '/repairs/new',
   '/installations', '/installations#month', '/installations/new', '/settings', '/settings/company',
   '/settings/company/members', '/settings/company/pdf-templates', '/settings/company/erp-exports',
-  '/settings/company/audit-log', '/settings/company/installers', '/settings/deployment/look',
+  '/settings/company/audit-log', '/settings/company/installers', '/settings/company/crews', '/settings/deployment/look',
   '/settings/deployment/lookups', '/settings/deployment/lookups#row', '/account/security',
 ];
 
@@ -48,6 +48,7 @@ const api = {
   '/api/clients': page1([{ id: 1, code: 'C0001', fullName: 'Sample Client', city: 'Springfield', phone: '555 0100', mobile: null, sourceName: 'Web' }]),
   '/api/quotes': page1([{ id: 5, displayNumber: '12/1', clientName: 'Sample Client', department: 'Store', currentStatus: 'Draft', finalPrice: 2400, createdAt: '2026-12-01T10:00:00Z' }]),
   '/api/repairs': page1([{ id: 9, type: 'Repair', clientName: 'Sample Client', brand: 'Acme', status: 'New', urgent: true, total: 120, insertedAt: '2026-12-01T10:00:00Z' }]),
+  '/api/lookups/installers': [{ id: 1, name: 'Sample Installer', crew: 1, active: true }],
   '/api/installations': page1([]),
   '/api/platform/lookups/repair-statuses': [
     { code: 'New', label: 'New', description: null, color: '#1E88E5', sortOrder: 1, active: true, required: true },

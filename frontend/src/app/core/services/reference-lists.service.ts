@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PagedResult, PageQuery, pageParams } from '../models/paging.model';
+import { Installer } from '../models/lookup.model';
 
 /** The company's own lists an Admin keeps (`/api/admin/<list>`): reference lists and the catalogue. */
 export type ReferenceListKind =
@@ -58,6 +59,10 @@ export class ReferenceListsService {
 
   update<T extends ListEntry>(kind: ReferenceListKind, id: number, body: object): Observable<T> {
     return this.http.put<T>(`${this.url(kind)}/${id}`, body);
+  }
+
+  setInstallerCrew(id: number, crew: number | null): Observable<Installer> {
+    return this.http.put<Installer>(`${this.url('installers')}/${id}/crew`, { crew });
   }
 
   delete(kind: ReferenceListKind, id: number): Observable<void> {

@@ -1,0 +1,79 @@
+<div class="hvac-page" *transloco="let t">
+  <header class="hvac-page__header">
+    <div>
+      <h1>{{ t('settingsTree.sections.crews.title') }}</h1>
+      <p class="hvac-page__subtitle">{{ t('settingsTree.sections.crews.hint') }}</p>
+    </div>
+  </header>
+  @if (status() === 'loading') {
+    <p role="status">{{ t('common.loading') }}</p>
+  } @else if (status() === 'error') {
+    <p role="alert">{{ t('table.error') }}</p>
+    <button mat-button (click)="load()">{{ t('table.retry') }}</button>
+  } @else {
+    <div class="board" cdkDropListGroup>
+      @for (column of columns(); track column[0]) {
+        <section
+          cdkDropList
+          [cdkDropListSortingDisabled]="true"
+          (cdkDropListDropped)="move($event.item.data, column[0])"
+        >
+          <h2>
+            {{
+              column[0] === null
+                ? t('installations.calendar.noCrewLane')
+                : t('installations.calendar.crew', { n: column[0] })
+            }}
+          </h2>
+          @for (installer of column[1]; track installer.id) {
+            <div
+              class="card"
+              cdkDrag
+              [cdkDragData]="installer"
+              [cdkDragDisabled]="saving() !== null"
+            >
+              <mat-icon cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
+              <span
+                >{{ installer.name }}
+                @if (!installer.active) {
+                  ({{ t('referenceLists.retired') }})
+                }
+              </span>
+              <button
+                mat-icon-button
+                [matMenuTriggerFor]="destinations"
+                [matMenuTriggerData]="{ installer }"
+                [disabled]="saving() !== null"
+                [attr.aria-label]="t('crews.move', { name: installer.name })"
+              >
+                <mat-icon>drive_file_move</mat-icon>
+              </button>
+            </div>
+          } @empty {
+            <p>{{ t('crews.empty') }}</p>
+          }
+        </section>
+      }
+    </div>
+    <mat-menu #destinations="matMenu">
+      <ng-template matMenuContent let-installer="installer">
+        @for (column of columns(); track column[0]) {
+          @if ((installer.crew ?? null) !== column[0]) {
+            <button mat-menu-item (click)="move(installer, column[0])">
+              {{
+                column[0] === null
+                  ? t('installations.calendar.noCrewLane')
+                  : t('installations.calendar.crew', { n: column[0] })
+              }}
+            </button>
+          }
+        }
+        @if (nextCrew(); as crew) {
+          <button mat-menu-item (click)="move(installer, crew)">
+            {{ t('crews.new', { n: crew }) }}
+          </button>
+        }
+      </ng-template>
+    </mat-menu>
+  }
+</div>
