@@ -13,6 +13,10 @@ same pull request as the change; cutting a release moves those lines under the d
 ## Unreleased
 
 ### Added
+- **Store column and filter in the lists**: quotes, repairs and installations show each row's store,
+  sortable, with a store filter, for someone who works in several stores with *All stores* selected.
+  The list APIs gained `sort=store`, `storeId` (within the caller's stores only) and `storeId` /
+  `storeName` on each row. Nothing to do for a deployment: no migration, no setting.
 - **Documentation split**: the README is a short front page (pitch, feature table, quick start,
   deploy your own) and the reference moved to topic pages indexed by [docs/README.md](docs/README.md):
   features, tenancy and access, ERP integration, configuration, development, import, deployment and
@@ -50,6 +54,8 @@ same pull request as the change; cutting a release moves those lines under the d
   ([#42](https://github.com/tironiluca/hvac-erp/issues/42)). No migration or new setting.
 
 ### Fixed
+- **npm advisories**: `parse5` 8.1.1 and `http-cache-semantics` 4.3.0 (both indirect) clear two high
+  advisories published on 2026-12-22. Nothing to do for a deployment.
 - PDF templates now offer bundled Carlito, Liberation Sans/Serif/Mono and Lato, with legacy
   font names resolved automatically. QuestPDF 2026.9.2 renders without system fonts; Dependabot
   may update it again ([#42](https://github.com/tironiluca/hvac-erp/issues/42)).
