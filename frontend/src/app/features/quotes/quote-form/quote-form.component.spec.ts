@@ -35,7 +35,7 @@ function detail(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     predisposed: true, vat: 'Exempt', manualDiscount: 0, machinesPrice: 1000, installationPrice: 0, rounding: 0,
     finalPrice: 1000, incentives: [],
     products: [{ id: 1, productId: 1, brand: 'Daikin', model: 'EXT', role: 'ExternalUnit', quantity: 1, price: 1000, discountedPrice: 1000 }],
-    ductedUnits: [], serviceItems: [], extras: [], statusEvents: [], attachments: [],
+    ductedUnits: [], serviceItems: [], extras: [], statusEvents: [], attachments: [], followUps: [],
     ...overrides,
   } as QuoteDetail;
 }
@@ -62,12 +62,14 @@ describe('QuoteFormComponent', () => {
     createVersion: ReturnType<typeof vi.fn>;
     duplicate: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
+    recall: ReturnType<typeof vi.fn>;
   };
 
   function setup(
     params: Record<string, string> = {},
     loaded: QuoteDetail = detail(),
     modules?: AppModule[],
+    query: Record<string, string> = {},
   ) {
     quotes = {
       getById: vi.fn(() => of(loaded)),
@@ -76,6 +78,7 @@ describe('QuoteFormComponent', () => {
       createVersion: vi.fn(() => of(detail({ id: 79, version: 2 }))),
       duplicate: vi.fn(() => of(detail({ id: 80, number: 13 }))),
       delete: vi.fn(() => of(undefined)),
+      recall: vi.fn(() => of(undefined)),
       create: vi.fn(() => of(detail({ id: 77 }))),
       update: vi.fn(() => of(detail())),
       getErpExport: vi.fn(() => of(null)),
@@ -88,7 +91,7 @@ describe('QuoteFormComponent', () => {
       imports: [QuoteFormComponent, TranslocoTestingModule.forRoot({ langs: { it: {} }, translocoConfig: { availableLangs: ['it'], defaultLang: 'it' } })],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params), queryParamMap: convertToParamMap({}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params), queryParamMap: convertToParamMap(query) } } },
         { provide: QuotesService, useValue: quotes },
         ...(modules ? [{ provide: CurrentUserService, useValue: { moduleOn: (m: AppModule) => modules.includes(m) } }] : []),
         { provide: ClientsService, useValue: { getById: () => of(client), search: () => of([]) } },
@@ -111,6 +114,9 @@ describe('QuoteFormComponent', () => {
             getDuctSystemTypes: () => of([]),
             getExtraTypes: () => of([]),
             getIncentiveSchemes: () => of(schemes),
+            getRefrigerants: () => of([]),
+            getFGasRecordTypes: () => of([]),
+            getInstallers: () => of([]),
           },
         },
       ],
@@ -118,6 +124,13 @@ describe('QuoteFormComponent', () => {
     // Constructed but not rendered: the logic under test is form state + pricing, not the template.
     return TestBed.createComponent(QuoteFormComponent).componentInstance;
   }
+
+  it("starts with the client whose page asked for the quote", () => {
+    const form = setup({}, detail(), undefined, { clientId: String(client.id) }) as unknown as {
+      clientControl: { value: unknown };
+    };
+    expect(form.clientControl.value).toEqual(client);
+  });
 
   it('renders the warranty with its mode and value for a saved quote', () => {
     setup(
@@ -381,6 +394,19 @@ describe('QuoteFormComponent', () => {
     expect(fixture.componentInstance['erpExport']()?.invoiceNumber).toBe('FT-2026-000001');
     expect(state().textContent).toContain('quotes.erp.state.Invoiced');
     expect(state().querySelector('button')).toBeNull(); // invoiced: nothing more to ask
+  });
+
+  it('records a recall with its notes and the day to call again, and nothing when cancelled', () => {
+    const component = setup({ id: '5' }, detail({ currentStatus: 'SurveyDone', surveyDone: true }));
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+
+    open.mockReturnValue({ afterClosed: () => of(undefined) } as never);
+    component['recall']();
+    expect(quotes.recall).not.toHaveBeenCalled();
+
+    open.mockReturnValue({ afterClosed: () => of({ note: 'No answer', dueDate: '2099-01-02' }) } as never);
+    component['recall']();
+    expect(quotes.recall).toHaveBeenCalledWith(5, { notes: 'No answer', followUpDate: '2099-01-02' });
   });
 
   it('locks the form when editing a confirmed quote', () => {

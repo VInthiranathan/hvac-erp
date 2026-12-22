@@ -33,7 +33,7 @@ or a list of them. Nothing else grants access: signing in creates a profile and 
 |---|---|---|
 | A store of a tenant | `IStoreOwned` (`tenant_id` + `store_id`) | quotes, repairs, scheduled installations, F-Gas records, ERP exports |
 | A tenant | `ITenantOwned` (`tenant_id`) | clients, the catalogue (products, price lists, service items, extra types, installers, operators…), incentive schemes, PDF templates, its own look (`tenant_brandings`), its ERP connection (`tenant_erp_connections`, server-only), and every line / history row of a store record |
-| Everyone | — | the six structural lookups (statuses, VAT options, day slots, departments, duct types), the deployment's look (`portal_brandings`), `users`, `tenants` |
+| Everyone | — | the structural lookups (statuses, VAT options, day slots, departments, duct types, refrigerants, F-Gas record types), the deployment's look (`portal_brandings`), `users`, `tenants` |
 
 **The request** carries `X-Tenant-Id` and `X-Store-Id` (query `tenant` / `store` for SignalR). Both
 are optional: without them a user works in their first tenant across every store they may use.
@@ -194,7 +194,7 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a
-  request, e.g. seeding). Status-event history tables are append-only.
+  request, e.g. seeding). Status-event history tables are append-only, and so are F-Gas records and their voids.
 - **Who changed what goes to the audit trail** (`audit_entries`, written by `AppDbContext` in the
   same transaction as the change). A record is audited only if its type is in `AuditedEntities`
   (`Infrastructure/Persistence/Auditing/AuditPolicy.cs`): add every new table people configure or

@@ -58,6 +58,19 @@
             <p class="hvac-page__subtitle">{{ 'referenceLists.tiersHint' | transloco }}</p>
           </fieldset>
         }
+        @case ('date') {
+          <mat-form-field appearance="outline" [class.span-2]="field.wide">
+            <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
+            <input
+              matInput
+              [matDatepicker]="picker"
+              [formControlName]="field.key"
+              autocomplete="off"
+            />
+            <mat-datepicker-toggle matSuffix [for]="picker" />
+            <mat-datepicker #picker />
+          </mat-form-field>
+        }
         @default {
           <mat-form-field appearance="outline" [class.span-2]="field.wide">
             <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
@@ -152,6 +165,13 @@
       } @else {
         <p class="span-2 hvac-page__subtitle">{{ 'referenceLists.photo.later' | transloco }}</p>
       }
+    }
+
+    @if (config.priceHistory && data.entry; as entry) {
+      <h3 class="span-2 reference-dialog__part">
+        {{ 'referenceLists.parts.priceHistory' | transloco }}
+      </h3>
+      <hvac-product-prices class="span-2" [productId]="entry.id" />
     }
 
     @if (config.retire) {

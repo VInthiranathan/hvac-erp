@@ -64,6 +64,12 @@ import {
   DuplicateQuoteDialogData,
   DuplicateQuoteDialogResult,
 } from '../duplicate-quote-dialog/duplicate-quote-dialog.component';
+import {
+  FollowUpDialogComponent,
+  FollowUpDialogData,
+  FollowUpDialogResult,
+} from '../follow-up-dialog/follow-up-dialog.component';
+import { QuoteFollowUpsComponent } from '../quote-follow-ups/quote-follow-ups.component';
 import { QuoteSeriesComponent } from '../quote-series/quote-series.component';
 import { openDocument } from '../../../core/utils/open-document';
 import { offered } from '../../../core/utils/offered';
@@ -138,6 +144,7 @@ type ExtraGroup = FormGroup<{
     FGasRecordsSectionComponent,
     FloorPlanSketchComponent,
     ProductPickerComponent,
+    QuoteFollowUpsComponent,
     QuoteSeriesComponent,
   ],
   templateUrl: './quote-form.component.html',
@@ -337,6 +344,11 @@ export class QuoteFormComponent {
       });
     } else {
       this.loading.set(false);
+      // "New quote" on a client's page.
+      const clientId = Number(this.route.snapshot.queryParamMap.get('clientId'));
+      if (clientId) {
+        this.clientsService.getById(clientId).subscribe((client) => this.clientControl.setValue(client));
+      }
     }
   }
 
@@ -505,11 +517,22 @@ export class QuoteFormComponent {
   protected recall(): void {
     const id = this.quoteId();
     if (!id) return;
-    const notes = window.prompt(this.transloco.translate('quotes.recallPrompt')) ?? undefined;
-    this.quotesService.recall(id, { notes }).subscribe(() => {
-      this.snackbar.success(this.transloco.translate('quotes.recalled'));
-      this.reloadQuote(id);
-    });
+    this.dialog
+      .open<FollowUpDialogComponent, FollowUpDialogData, FollowUpDialogResult>(FollowUpDialogComponent, {
+        data: { kind: 'recall' },
+        width: '480px',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (!result) return; // cancelled: nobody was called
+        this.quotesService.recall(id, { notes: result.note, followUpDate: result.dueDate }).subscribe({
+          next: () => {
+            this.snackbar.success(this.transloco.translate('quotes.recalled'));
+            this.reloadQuote(id);
+          },
+          error: (err: HttpErrorResponse) => this.showRefusal(err, 'quotes.saveError'),
+        });
+      });
   }
 
   protected confirmQuote(): void {
@@ -669,7 +692,8 @@ export class QuoteFormComponent {
     });
   }
 
-  private reloadQuote(id: number): void {
+  /** Reads the quote again after an action on it; edits in the form stay. */
+  protected reloadQuote(id: number): void {
     this.quotesService.getById(id).subscribe((detail) => {
       this.quote.set(detail);
       this.loadErpExport(detail);

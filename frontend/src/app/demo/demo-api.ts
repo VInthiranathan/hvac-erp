@@ -1,14 +1,27 @@
 import { AuditAction, AuditChange, AuditEntry } from '../core/models/audit.model';
 import { CompanyBranding, CurrentUser, PortalBranding } from '../core/models/branding.model';
-import { Client, ClientDataExport } from '../core/models/client.model';
+import { ProductPrice } from '../core/models/catalogue.model';
+import {
+  Client,
+  ClientAppointment,
+  ClientDataExport,
+  ClientDocument,
+  ClientFGasRecord,
+  ClientOverview,
+} from '../core/models/client.model';
 import { ActivityItem, Dashboard } from '../core/models/dashboard.model';
 import { ErpConnection } from '../core/models/erp-export.model';
-import { FGasRecord } from '../core/models/fgas-record.model';
+import { FGasRecord, FGasRegisterItem, FGasTotal, UpsertFGasRecordRequest } from '../core/models/fgas-record.model';
+import { PagedResult } from '../core/models/paging.model';
 import { InstallationListItem, ScheduledInstallation } from '../core/models/installation.model';
 import {
   ExtraType,
   IncentiveScheme,
+  CreateRefrigerantRequest,
+  FGasRecordType,
+  Installer,
   LookupItem,
+  Refrigerant,
   Operator,
   Product,
   RepairStatusLookup,
@@ -18,8 +31,18 @@ import {
 } from '../core/models/lookup.model';
 import { CompanyDetail, Member, StoreDetail, TenantSummary } from '../core/models/admin.model';
 import { PdfTemplate } from '../core/models/pdf-template.model';
-import { QuoteDetail, QuoteListItem, QuoteStatus, UpsertQuoteRequest } from '../core/models/quote.model';
+import {
+  QuoteDetail,
+  QuoteFollowUp,
+  QuoteListItem,
+  QuoteStatus,
+  RecallQuoteRequest,
+  SaveFollowUpRequest,
+  UpsertQuoteRequest,
+} from '../core/models/quote.model';
 import { AddRepairScheduleEntryRequest, RepairDetail, RepairListItem, UpsertRepairRequest } from '../core/models/repair.model';
+import { certificateState } from '../core/utils/certificate.util';
+import { toLocalDateIso } from '../core/utils/date.util';
 import { estimateQuotePrice } from '../features/quotes/quote-price-estimate';
 import { DemoData, shiftDates, weeksSince } from './demo-data';
 
@@ -42,8 +65,14 @@ export const NOT_IN_DEMO =
 
 const DEMO_USER = 'demo@example.com';
 const DEMO_NAME = 'Demo user';
+/** The signed-in visitor of `DemoAuthService`. */
+const DEMO_USER_ID = memberUserId(1);
 
 type Row = { id: number } & Record<string, unknown>;
+/** Records added during the visit are numbered from here on. */
+const FIRST_NEW_ID = 100_000;
+const PRICE_FIELDS = ['price', 'pricePrepared', 'priceNotPrepared', 'hydronicPrice', 'extraPrice'] as const;
+
 type Handler = (match: RegExpExecArray, request: DemoRequest) => DemoResponse;
 
 const ok = (body: unknown): DemoResponse => ({ status: 200, body });
@@ -75,7 +104,8 @@ export class DemoApi {
   private readonly templates: PdfTemplate[];
   private readonly members: Member[];
   private readonly repairEvents: ActivityItem[] = [];
-  private nextId = 100_000;
+  private readonly productPrices = new Map<number, ProductPrice[]>();
+  private nextId = FIRST_NEW_ID;
   private readonly routes: [string, RegExp, Handler][] = [];
 
   constructor(raw: DemoData, now: () => Date = () => new Date()) {
@@ -86,6 +116,7 @@ export class DemoApi {
     }
     this.clients = data.clients;
     this.quotes = data.quotes;
+    this.addFollowUps();
     this.repairs = data.repairs;
     this.installations = data.installations;
     this.fgas = data.fgasRecords;
@@ -125,7 +156,7 @@ export class DemoApi {
 
   private register(): void {
     this.on('GET', '/me', () => ok(this.me()));
-    this.on('GET', '/dashboard', (_, r) => ok(this.dashboard(r.params.get('weekStart'))));
+    this.on('GET', '/dashboard', (_, r) => ok(this.dashboard(r.params.get('weekStart'), r.params.get('today'))));
     this.on('GET', '/search', (_, r) => ok(this.search(r.params.get('q') ?? '', Number(r.params.get('limit') ?? 5))));
 
     // Clients
@@ -141,6 +172,7 @@ export class DemoApi {
       }),
     );
     this.on('GET', '/clients/{id}/export', (m) => this.clientExport(+m[1]));
+    this.on('GET', '/clients/{id}/overview', (m) => this.found(this.clientOverview(+m[1])));
     this.on('GET', '/clients/{id}', (m) => this.found(this.clients.find((c) => c.id === +m[1])));
     this.on('POST', '/clients', (_, r) => ok(this.saveClient(null, r.body as Client)));
     this.on('PUT', '/clients/{id}', (m, r) => this.withRow(this.clients, +m[1], () => ok(this.saveClient(+m[1], r.body as Client))));
@@ -153,8 +185,11 @@ export class DemoApi {
     });
 
     // Quotes
-    this.on('GET', '/quotes', (_, r) =>
-      this.page(this.quotes.map((q) => this.quoteListItem(q)), r.params, {
+    this.on('GET', '/quotes', (_, r) => {
+      const by = r.params.get('followUpBy');
+      const mine = r.params.get('followUpMine') === 'true';
+      const quotes = by ? this.quotes.filter((q) => q.followUps.some((f) => isDue(f, day(by), mine))) : this.quotes;
+      return this.page(quotes.map((q) => this.quoteListItem(q)), r.params, {
         sorts: {
           createdAt: (q) => q.createdAt,
           number: (q) => q.number * 10_000 + q.version * 100 + q.revision,
@@ -172,8 +207,8 @@ export class DemoApi {
           department: (q, v) => q.department === v,
           storeId: (q, v) => String(q.storeId) === v,
         },
-      }),
-    );
+      });
+    });
     this.on('GET', '/quotes/{id}/erp-export', () => ok(null));
     this.on('GET', '/quotes/{id}', (m) => this.found(this.quotes.find((q) => q.id === +m[1])));
     this.on('POST', '/quotes', (_, r) => ok(this.saveQuote(null, r.body as UpsertQuoteRequest)));
@@ -189,7 +224,31 @@ export class DemoApi {
     this.on('POST', '/quotes/{id}/versions', (m) => this.copyQuote(+m[1], 'version'));
     this.on('POST', '/quotes/{id}/duplicates', (m, r) => this.copyQuote(+m[1], 'duplicate', (r.body as { clientId?: number })?.clientId));
     this.on('POST', '/quotes/{id}/survey', (m) => this.moveQuote(+m[1], 'SurveyDone'));
-    this.on('POST', '/quotes/{id}/recall', (m, r) => this.moveQuote(+m[1], 'Recalled', (r.body as { notes?: string })?.notes));
+    this.on('POST', '/quotes/{id}/recall', (m, r) => {
+      const { notes, followUpDate } = r.body as RecallQuoteRequest;
+      const quote = this.quotes.find((q) => q.id === +m[1]);
+      if (quote && followUpDate) this.putFollowUp(quote, { dueDate: followUpDate, note: notes });
+      return this.moveQuote(+m[1], 'Recalled', notes ?? undefined);
+    });
+    this.on('GET', '/quotes/{id}/follow-ups/owners', () =>
+      ok(this.members.filter((x) => x.role !== 'Warehouse').map((x) => ({ id: x.userId, name: x.displayName }))));
+    this.on('POST', '/quotes/{id}/follow-ups', (m, r) =>
+      this.withRow(this.quotes, +m[1], (q) => ok(this.putFollowUp(q, r.body as SaveFollowUpRequest))));
+    this.on('PUT', '/quotes/{id}/follow-ups/{followUp}', (m, r) =>
+      this.withFollowUp(m, (q, f) => ok(this.putFollowUp(q, r.body as SaveFollowUpRequest, f))));
+    for (const [method, done] of [['POST', true], ['DELETE', false]] as const) {
+      this.on(method, '/quotes/{id}/follow-ups/{followUp}/done', (m) =>
+        this.withFollowUp(m, (q, f) => {
+          Object.assign(f, { doneAt: done ? this.now().toISOString() : null, doneBy: done ? DEMO_NAME : null });
+          q.followUps.sort(byFollowUp);
+          return ok(f);
+        }));
+    }
+    this.on('DELETE', '/quotes/{id}/follow-ups/{followUp}', (m) =>
+      this.withFollowUp(m, (q, f) => {
+        q.followUps = q.followUps.filter((x) => x !== f);
+        return noContent();
+      }));
     this.on('POST', '/quotes/{id}/confirm', (m) => this.moveQuote(+m[1], 'Confirmed'));
     this.on('POST', '/quotes/{id}/incentives/{scheme}/confirmation', (m) =>
       this.withRow(this.quotes, +m[1], (q) => {
@@ -202,6 +261,9 @@ export class DemoApi {
       const id = +m[1];
       if (this.quotes.some((q) => q.parentQuoteId === id)) {
         return problem(400, 'Other versions or revisions were made from this quote — delete those first.');
+      }
+      if (this.fgas.some((f) => f.quoteId === id)) {
+        return problem(400, 'This quote has F-Gas records, which must be kept, so it can no longer be deleted.');
       }
       for (let i = this.installations.length - 1; i >= 0; i--) {
         if (this.installations[i].quoteId === id) this.installations.splice(i, 1);
@@ -267,7 +329,11 @@ export class DemoApi {
         return ok(entry);
       }),
     );
-    this.on('DELETE', '/repairs/{id}', (m) => this.remove(this.repairs, +m[1], 'Repair'));
+    this.on('DELETE', '/repairs/{id}', (m) =>
+      this.fgas.some((f) => f.repairId === +m[1])
+        ? problem(400, 'This repair has F-Gas records, which must be kept, so it can no longer be deleted.')
+        : this.remove(this.repairs, +m[1], 'Repair'),
+    );
 
     // Installations
     this.on('GET', '/installations', (_, r) =>
@@ -326,6 +392,8 @@ export class DemoApi {
     }
     this.on('DELETE', '/quotes/{id}/attachments/{a}', () => notInDemo());
     this.on('PUT', '/admin/products/{id}/photo', () => notInDemo());
+    this.on('GET', '/admin/products/{id}/prices', (m) =>
+      this.withRow(this.reference['products'], +m[1], (row) => ok(this.pricesOf(row))));
 
     // F-Gas records
     this.on('GET', '/fgas-records', (_, r) => {
@@ -333,13 +401,39 @@ export class DemoApi {
       const repairId = r.params.get('repairId');
       return ok(this.fgas.filter((f) => (quoteId ? String(f.quoteId) === quoteId : String(f.repairId) === repairId)));
     });
+    this.on('GET', '/fgas-records/register', (_, r) => this.fgasRegister(r.params));
+    this.on('GET', '/fgas-records/register/totals', (_, r) => ok(this.fgasTotals(r.params)));
     this.on('POST', '/fgas-records', (_, r) => {
-      const record = { ...(r.body as object), id: this.id(), recordedAt: this.now().toISOString() } as FGasRecord;
+      const body = r.body as UpsertFGasRecordRequest;
+      const gas = this.get<Refrigerant[]>('/lookups/refrigerants')?.find((g) => g.active && g.code === body.gasType);
+      if (!gas) return problem(400, `'${body.gasType}' is not a refrigerant of the list. A platform administrator can add it.`);
+      const technician = this.reference['installers'].find((i) => i.id === body.technicianId) as unknown as Installer | undefined;
+      const company = this.get<CompanyDetail>('/admin/company');
+      const record: FGasRecord = {
+        id: this.id(), quoteId: body.quoteId ?? null, repairId: body.repairId ?? null, gasType: gas.code, type: body.type,
+        kilogramsOfGas: body.kilogramsOfGas, co2EquivalentTonnes: (body.kilogramsOfGas * gas.gwp) / 1000,
+        leakFound: body.leakFound ?? null, hasExtraCharge: body.hasExtraCharge, recordedAt: this.now().toISOString(),
+        signature: {
+          technicianId: technician?.id ?? null, technicianName: technician?.name ?? null,
+          technicianCertificate: this.validCertificate(technician), companyCertificate: this.validCertificate(company),
+        },
+        void: null,
+      };
       this.fgas.push(record);
       this.log('FGasRecord', record.id, 'Created');
       return ok(record);
     });
-    this.on('DELETE', '/fgas-records/{id}', (m) => this.remove(this.fgas, +m[1], 'FGasRecord'));
+    this.on('POST', '/fgas-records/{id}/void', (m, r) => {
+      const record = this.fgas.find((f) => f.id === +m[1]);
+      if (!record) return notFound();
+      if (record.void) return problem(409, 'This F-Gas record is already voided.');
+      record.void = {
+        voidedAt: this.now().toISOString(),
+        voidedBy: DEMO_NAME,
+        reason: (r.body as { reason: string }).reason,
+      };
+      return ok(record);
+    });
 
     // Lookups: recorded, except the catalogue picker, which searches.
     this.on('GET', '/lookups/products', (_, r) => ok(this.productLookup(r.params)));
@@ -482,6 +576,7 @@ export class DemoApi {
       if (!rows) return notInDemo();
       return this.withRow(rows, +m[2], (row) => {
         const before = { ...row };
+        if (m[1] === 'products') this.datePrices(before, r.body as Row);
         Object.assign(row, r.body);
         if (m[1] === 'products') this.offerProduct(row);
         this.log(REFERENCE_ENTITY[m[1]] ?? m[1], row.id, 'Updated', diff(before, row));
@@ -552,7 +647,22 @@ export class DemoApi {
       if (!row) return notFound();
       Object.assign(row, r.body);
       const used = this.get<LookupItem[]>(`/lookups/${m[1]}`)?.find((x) => x.code === row.code);
-      if (used) Object.assign(used, { label: row.label, description: row.description, color: row.color, sortOrder: row.sortOrder, active: row.active });
+      if (used) {
+        Object.assign(used, { label: row.label, description: row.description, color: row.color, sortOrder: row.sortOrder, active: row.active });
+        if (row.gwp !== null) Object.assign(used, { gwp: row.gwp });
+      }
+      return ok(row);
+    });
+    this.on('POST', '/platform/lookups/refrigerants', (_, r) => {
+      const body = r.body as CreateRefrigerantRequest;
+      const code = body.code.replace(/[\s-]/g, '').toUpperCase();
+      const rows = this.get<StructuralLookup[]>('/platform/lookups/refrigerants')!;
+      if (rows.some((x) => x.code.toUpperCase() === code)) return problem(409, `There is already a refrigerant '${code}'.`);
+      const sortOrder = Math.max(...rows.map((x) => x.sortOrder)) + 10;
+      const shared = { code, label: body.label, gwp: body.gwp, sortOrder, active: true };
+      const row: StructuralLookup = { ...shared, description: null, color: null, required: false };
+      rows.push(row);
+      this.get<Refrigerant[]>('/lookups/refrigerants')!.push({ ...shared, safetyClass: body.safetyClass ?? null });
       return ok(row);
     });
   }
@@ -627,6 +737,75 @@ export class DemoApi {
     };
   }
 
+  private fgasRegister(params: URLSearchParams): DemoResponse {
+    const rows = this.fgas.map((f): FGasRegisterItem & Row => {
+      const quote = f.quoteId ? this.quotes.find((q) => q.id === f.quoteId) : undefined;
+      const parent = quote ?? this.repairs.find((r) => r.id === f.repairId);
+      return {
+        ...f,
+        ...this.storeOf((parent as { storeId?: number } | undefined)?.storeId),
+        clientId: parent?.clientId ?? 0,
+        clientName: parent?.clientName ?? '',
+        reference: quote ? displayNumber(quote) : `#${f.repairId}`,
+      };
+    });
+    return this.page(rows, params, {
+      sorts: {
+        recordedAt: (f) => f.recordedAt, client: (f) => f.clientName, gas: (f) => f.gasType.toUpperCase(),
+        kilograms: (f) => f.kilogramsOfGas, co2: (f) => f.co2EquivalentTonnes, store: (f) => f.storeName,
+      },
+      defaultSort: 'recordedAt:desc',
+      search: (f, t) => [f.gasType, f.clientName, f.reference].some((value) => lower(value).includes(t)),
+      filters: {
+        from: (f, v) => Date.parse(f.recordedAt) >= Date.parse(v),
+        to: (f, v) => Date.parse(f.recordedAt) < Date.parse(v),
+        gasType: (f, v) => lower(f.gasType) === lower(v),
+        type: (f, v) => f.type === v,
+        technicianId: (f, v) => String(f.signature?.technicianId) === v,
+        voided: (f, v) => String(!!f.void) === v,
+        storeId: (f, v) => String(f.storeId) === v,
+      },
+    });
+  }
+
+  /** The register's kilograms per gas, over its filters except the gas, without the voided records. */
+  private fgasTotals(params: URLSearchParams): FGasTotal[] {
+    const recoveries = new Set(this.get<FGasRecordType[]>('/lookups/fgas-record-types')?.filter((t) => t.movement === 'Recovery').map((t) => t.code));
+    const filters = new URLSearchParams(params);
+    for (const key of ['gasType', 'sort']) filters.delete(key);
+    filters.set('voided', 'false');
+    filters.set('size', '100');
+    const totals = new Map<string, FGasTotal>();
+    for (let page = 1, seen = 0, total = 1; seen < total; page++) {
+      filters.set('page', String(page));
+      const { items, total: all } = this.fgasRegister(filters).body as PagedResult<FGasRegisterItem>;
+      for (const f of items) {
+        const gas = f.gasType.toUpperCase();
+        const sum = totals.get(gas) ?? {
+          gasType: gas, records: 0, kilograms: 0, refillKilograms: 0, recoveredKilograms: 0, co2EquivalentTonnes: null,
+        };
+        const recovered = recoveries.has(f.type);
+        sum.records++;
+        sum.kilograms += recovered ? 0 : f.kilogramsOfGas;
+        sum.refillKilograms += f.type === 'TopUp' ? f.kilogramsOfGas : 0;
+        sum.recoveredKilograms += recovered ? f.kilogramsOfGas : 0;
+        if (f.co2EquivalentTonnes !== null) {
+          sum.co2EquivalentTonnes = (sum.co2EquivalentTonnes ?? 0) + (recovered ? 0 : f.co2EquivalentTonnes);
+        }
+        totals.set(gas, sum);
+      }
+      seen += items.length;
+      total = items.length ? all : 0;
+    }
+    return [...totals.values()].sort((a, b) => b.kilograms - a.kilograms);
+  }
+
+  /** The certificate an F-Gas record keeps: none once it has expired. */
+  private validCertificate(holder?: { fGasCertificateNumber: string | null; fGasCertificateExpiresOn: string | null }): string | null {
+    const state = certificateState(holder?.fGasCertificateNumber, holder?.fGasCertificateExpiresOn, this.now());
+    return state === 'missing' || state === 'expired' ? null : holder!.fGasCertificateNumber;
+  }
+
   // ---- Screens that add up the data ---------------------------------------------------------------
 
   private me(): CurrentUser {
@@ -644,8 +823,13 @@ export class DemoApi {
   }
 
   /** Mirrors `DashboardService`. */
-  private dashboard(weekStart: string | null): Dashboard {
+  private dashboard(weekStart: string | null, today: string | null): Dashboard {
     const now = this.now();
+    const dueBy = day(today) || toLocalDateIso(now);
+    const due = this.quotes
+      .flatMap((q) => q.followUps.filter((f) => isDue(f, dueBy, true)).map((f) => ({ q, f })))
+      .sort((a, b) => a.f.dueDate.localeCompare(b.f.dueDate));
+    const overdue = due.filter(({ f }) => day(f.dueDate) < dueBy).length;
     const from = day(weekStart) || mondayOf(now);
     const to = addDays(from, 7);
     const count = (status: QuoteStatus) => this.quotes.filter((q) => q.currentStatus === status).length;
@@ -695,6 +879,17 @@ export class DemoApi {
         .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
         .slice(0, 10),
       erpExportsFailed: 0,
+      followUps: {
+        overdue,
+        today: due.length - overdue,
+        items: due.slice(0, 8).map(({ q, f }) => {
+          const client = this.clients.find((c) => c.id === q.clientId);
+          return {
+            id: f.id, quoteId: q.id, quoteNumber: displayNumber(q), clientName: q.clientName,
+            clientPhone: client?.mobile || client?.phone || null, dueDate: f.dueDate, note: f.note,
+          };
+        }),
+      },
     };
   }
 
@@ -725,6 +920,57 @@ export class DemoApi {
     };
   }
 
+  /** Mirrors `ClientOverviewService`. */
+  private clientOverview(id: number): ClientOverview | undefined {
+    const client = this.clients.find((c) => c.id === id);
+    if (!client) return undefined;
+    const quotes = this.quotes.filter((q) => q.clientId === id);
+    const repairs = this.repairs.filter((r) => r.clientId === id);
+    const installations = this.installations.filter((i) => quotes.some((q) => q.id === i.quoteId));
+    const numberOf = (quoteId: number) => displayNumber(quotes.find((q) => q.id === quoteId)!);
+    const newest = <T>(rows: T[], date: (row: T) => string) => ({
+      items: [...rows].sort((a, b) => date(b).localeCompare(date(a))).slice(0, 50),
+      total: rows.length,
+    });
+
+    const appointments: ClientAppointment[] = [
+      ...installations.map((i) => ({
+        kind: 'Installation' as const, recordId: i.id, reference: i.quoteNumber, date: i.date, slot: i.slot,
+        installers: i.installers.map((x) => x.name).sort(), notes: i.notes ?? null,
+      })),
+      ...repairs.flatMap((r) => r.scheduleEntries.map((e) => ({
+        kind: 'RepairVisit' as const, recordId: r.id, reference: `#${r.id}`, date: e.date, slot: null,
+        installers: e.installerName ? [e.installerName] : [], notes: e.notes ?? null,
+      }))),
+    ];
+    const fgas: ClientFGasRecord[] = this.fgas
+      .filter((f) => quotes.some((q) => q.id === f.quoteId) || repairs.some((r) => r.id === f.repairId))
+      .map((f) => ({ ...f, reference: f.quoteId ? numberOf(f.quoteId) : `#${f.repairId}` }));
+    const documents: ClientDocument[] = [
+      ...quotes.filter((q) => q.hasPdf).map((q) => ({
+        kind: 'QuotePdf' as const, recordId: q.id, attachmentId: null, reference: displayNumber(q), fileName: null, date: q.createdAt,
+      })),
+      ...quotes.flatMap((q) => q.attachments.map((a) => ({
+        kind: 'QuoteAttachment' as const, recordId: q.id, attachmentId: a.id, reference: displayNumber(q), fileName: a.fileName, date: a.uploadedAt,
+      }))),
+      ...installations.filter((i) => i.hasReportPdf).map((i) => ({
+        kind: 'InstallationPdf' as const, recordId: i.id, attachmentId: null, reference: i.quoteNumber, fileName: null, date: i.date,
+      })),
+      ...repairs.filter((r) => r.hasPdf).map((r) => ({
+        kind: 'RepairPdf' as const, recordId: r.id, attachmentId: null, reference: `#${r.id}`, fileName: null, date: r.insertedAt,
+      })),
+    ];
+    return {
+      client,
+      referredByClientName: this.clients.find((c) => c.id === client.referredByClientId)?.fullName ?? null,
+      quotes: newest(quotes.map((q) => this.quoteListItem(q)), (q) => q.createdAt),
+      appointments: newest(appointments, (a) => a.date),
+      repairs: newest(repairs.map((r) => this.repairListItem(r)), (r) => r.insertedAt),
+      fGasRecords: newest(fgas, (f) => f.recordedAt),
+      documents: newest(documents, (d) => d.date),
+    };
+  }
+
   private clientExport(id: number): DemoResponse {
     const client = this.clients.find((c) => c.id === id);
     if (!client) return notFound();
@@ -743,6 +989,33 @@ export class DemoApi {
     };
     this.log('Client', id, 'Exported');
     return ok(body);
+  }
+
+  /** A product's prices over time, newest first: until one is edited here, what the demo invents for last year. */
+  private pricesOf(product: Row): ProductPrice[] {
+    let prices = this.productPrices.get(product.id);
+    if (!prices) {
+      const now = pricesIn(product, DEMO_NAME, this.now().toISOString());
+      const setOn = addDays(day(now.validFrom), -80);
+      prices =
+        product.id >= FIRST_NEW_ID
+          ? [now]
+          : [
+              { ...now, validFrom: `${setOn}T08:30:00Z` },
+              { ...now, validFrom: `${addDays(setOn, -300)}T08:30:00Z`, price: Math.round(now.price * 0.95), changedBy: null },
+            ];
+      this.productPrices.set(product.id, prices);
+    }
+    return prices;
+  }
+
+  /** Dates a change of a product's prices, as the API does; other changes leave its history alone. */
+  private datePrices(before: Row, after: Row): void {
+    const history = this.pricesOf(before);
+    const now = pricesIn({ ...before, ...after }, DEMO_NAME, this.now().toISOString());
+    if (PRICE_FIELDS.some((field) => now[field] !== history[0][field])) {
+      this.productPrices.set(before.id, [now, ...history]);
+    }
   }
 
   /** Completes a saved product as the API answers it, and offers it to the quote wizard. */
@@ -853,6 +1126,7 @@ export class DemoApi {
         confirmed: false,
         hasPdf: false,
         attachments: [],
+        followUps: [],
         statusEvents: [{ id: this.id(), status: 'Draft', occurredAt: now, changedBy: DEMO_NAME }],
       }),
       number,
@@ -962,6 +1236,44 @@ export class DemoApi {
       }
       Object.assign(copy, { storeId: (source as { storeId?: number }).storeId });
       return ok(copy);
+    });
+  }
+
+  /** A few of the oldest open quotes to chase, around today: the recorded data has none. */
+  private addFollowUps(): void {
+    for (const quote of this.quotes) quote.followUps ??= [];
+    const open = this.quotes.filter((q) => !q.confirmed).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    [
+      { days: -2, note: 'Asked to think about the indoor unit: call again' },
+      { days: 0, note: 'Send the brochure of the quieter model' },
+      { days: 0, note: 'Wants to know when the work could start' },
+      { days: 4, note: 'Back from holiday' },
+    ].forEach(({ days, note }, i) => {
+      if (open[i]) this.putFollowUp(open[i], { dueDate: addDays(toLocalDateIso(this.now()), days), note });
+    });
+  }
+
+  private putFollowUp(quote: QuoteDetail, body: SaveFollowUpRequest, before?: QuoteFollowUp): QuoteFollowUp {
+    const ownerId = body.ownerId ?? before?.ownerId ?? DEMO_USER_ID;
+    const saved: QuoteFollowUp = {
+      id: before?.id ?? this.id(),
+      createdAt: before?.createdAt ?? this.now().toISOString(),
+      createdBy: DEMO_NAME,
+      dueDate: `${day(body.dueDate)}T00:00:00Z`,
+      note: body.note ?? null,
+      ownerId,
+      ownerName: this.members?.find((x) => x.userId === ownerId)?.displayName ?? DEMO_NAME,
+      doneAt: null,
+      doneBy: null,
+    };
+    quote.followUps = [...quote.followUps.filter((f) => f !== before), saved].sort(byFollowUp);
+    return saved;
+  }
+
+  private withFollowUp(m: RegExpMatchArray, change: (q: QuoteDetail, f: QuoteFollowUp) => DemoResponse): DemoResponse {
+    return this.withRow(this.quotes, +m[1], (q) => {
+      const followUp = q.followUps.find((f) => f.id === +m[2]);
+      return followUp ? change(q, followUp) : notFound();
     });
   }
 
@@ -1125,8 +1437,37 @@ const REFERENCE_ENTITY: Record<string, string> = {
   'service-items': 'ServiceItem', 'extra-types': 'ExtraType', 'incentive-schemes': 'IncentiveScheme', 'price-lists': 'ProductPriceList',
 };
 
+function memberUserId(id: number): string {
+  return `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`;
+}
+
 function member(id: number, email: string, displayName: string, role: Member['role'], isYou: boolean): Member {
-  return { id, userId: `demo-${id}`, email, displayName, role, allStores: true, storeIds: [], installerId: null, isActive: true, isYou };
+  return { id, userId: memberUserId(id), email, displayName, role, allStores: true, storeIds: [], installerId: null, isActive: true, isYou };
+}
+
+/** Still to do by `today`, by anyone or by the demo's own user. */
+function isDue(f: QuoteFollowUp, today: string, mine: boolean): boolean {
+  return !f.doneAt && day(f.dueDate) <= today && (!mine || f.ownerId === DEMO_USER_ID);
+}
+
+/** Still to do first, by day; then done, the latest first. */
+function byFollowUp(a: QuoteFollowUp, b: QuoteFollowUp): number {
+  return a.doneAt || b.doneAt
+    ? Number(!!a.doneAt) - Number(!!b.doneAt) || (b.doneAt ?? '').localeCompare(a.doneAt ?? '')
+    : a.dueDate.localeCompare(b.dueDate) || a.id - b.id;
+}
+
+function pricesIn(product: Row, changedBy: string, validFrom: string): ProductPrice {
+  const p = product as unknown as ProductPrice;
+  return {
+    validFrom,
+    price: p.price,
+    pricePrepared: p.pricePrepared ?? null,
+    priceNotPrepared: p.priceNotPrepared ?? null,
+    hydronicPrice: p.hydronicPrice ?? null,
+    extraPrice: p.extraPrice ?? 0,
+    changedBy,
+  };
 }
 
 function displayNumber(q: { number: number; version: number; revision: number }): string {

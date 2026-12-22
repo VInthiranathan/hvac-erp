@@ -54,15 +54,15 @@ pull request).
 | Multi-tenant and multi-store | 🟡 | §6 — model, isolation, switcher, admin screens (company, stores, members, companies, set password) as a deployment → company → store settings tree, per-tenant look and ERP connection done; store column and filter in lists done; per-store overrides, installers per store, a second tenant open |
 | Statistics | ❌ | §7 |
 | Proper data tables (server paging, sort, filters, export), global search | 🟡 | §8 — API paging contract, `hvac-data-table`, clients, quotes, repairs and installations, toolbar search, column chooser, saved views, CSV / Excel export and bulk actions done; search over unit serials waits for §16 |
-| Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG, link check, README front page, screenshots, badges and community files done; docker quick start, concepts, FAQ open |
+| Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG, link check, README front page, screenshots, badges, community files, concepts and troubleshooting done; docker quick start open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
-| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types, incentive schemes, price lists, products and the structural lookups done; price history and crews board open |
-| Quote lifecycle: state machine, follow-ups, acceptance, payments | 🟡 | §13 — revisions, versions, duplicates and comparison done; the rest open |
+| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types, incentive schemes, price lists, products with their price history and the structural lookups done; price-list import and crews board open |
+| Quote lifecycle: state machine, follow-ups, acceptance, payments | 🟡 | §13 — revisions, versions, duplicates, comparison and follow-ups done; the rest open |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
-| Installed equipment, warranty, maintenance contracts | ❌ | §16 |
-| F-Gas compliance register | ❌ | §17 — records exist, the register does not; Italian Banca Dati F-gas integration planned |
+| Installed equipment, warranty, maintenance contracts | 🟡 | §16 — client page done; sites, units, warranty and contracts open |
+| F-Gas compliance register | 🟡 | §17 — records with refrigerant, operation, technician and certificates, register page with totals and exports, void entries done; installed units, leak-check schedule and cylinders open; Italian Banca Dati F-gas integration planned |
 | Notifications and document archive | ❌ | §18 |
 | Warehouse and purchasing | ❌ | §19 |
 | Platform and quality | 🟡 | §20 — telemetry, migrations on deploy and generated API types and end-to-end suite done |
@@ -73,7 +73,7 @@ pull request).
 
 1. **§11 Security and access hardening** — closes exposures that exist on a live deployment today.
    *Access model, private storage, audit trail and client export done; what is left needs
-   deployment input, a §22 decision (erasing a client) or §17's void entry.*
+   deployment input or a §22 decision (erasing a client).*
 2. ~~**§5** end-to-end check~~ — done: the outbox works on a real deployment.
 3. **§6 multi-tenancy** — decided yes; the model, the switcher, the administration screens and the
    per-tenant look and ERP connection are done, so §13–§19 create their tables with `tenant_id` and
@@ -573,10 +573,11 @@ in CI.
   [deploy-your-own.md](deploy-your-own.md), from the Supabase project to a first quote, with a checklist
   and what to look at when a step fails. `migrate` now gives a new deployment's first company the service
   items and extra types its quotes need; before, only `seed`, with its sample data, did.*
-- [ ] README rewrite with features and concepts. *Front page done: a short README
+- [x] README rewrite with features and concepts. *Done: a short front page
   (pitch, badges, hero screenshot, feature table, quick start, three-step deploy your own, links),
-  with the reference split into topic pages indexed by [docs/README.md](README.md). Still to do: concepts (roles, quote lifecycle, incentives worked example,
-  glossary), troubleshooting / FAQ.* ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30))
+  with the reference split into topic pages indexed by [docs/README.md](README.md). [concepts.md](concepts.md)
+  has the roles, the quote lifecycle, a worked price with incentives and a glossary;
+  [troubleshooting.md](troubleshooting.md) goes from the symptom to the fix.* ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30))
 - [x] Screenshot script and images; badges. *`frontend/scripts/screenshots.mjs` takes the docs'
   seven screenshots (`docs/screenshots/`) against `npm start` with the API stubbed by invented data
   (no database or real client needed, nothing identifiable); CI, Security, licence and stack badges.*
@@ -665,8 +666,8 @@ Found by reading the code against a live-deployment threat model. Each item name
 - ✅ *Fixed.* **A quote could be deleted from under its order.** `QuoteService.DeleteAsync` had no
   guard; the ERP export row cascaded away with the quote, so an order the ERP held lost its trace
   here, and a scheduled installation blocked the delete only as a generic foreign-key 400.
-- **F-Gas records can be deleted** (`DELETE /api/fgas-records/{id}`) although they are compliance
-  evidence; §2 describes the API as append-only.
+- ✅ *Fixed.* **F-Gas records could be deleted** although they are compliance evidence. Now a wrong
+  one is voided with a reason and stays, and a quote or repair that has records is not deleted.
 - ~~No rate limiting, HSTS or forwarded-header handling~~ — done, see *Edge* below; anonymous
   requests are limited only once a deployment sets `Edge__ForwardedHops` (§21).
 - ✅ *Fixed.* **No audit trail beyond status events**: who changed a price, a client's data or a
@@ -732,7 +733,10 @@ Found by reading the code against a live-deployment threat model. Each item name
   ERP. A draft, or a confirmed quote nothing depends on, can still be deleted until §13 brings
   *Cancelled*.
 - [x] Deleting a quote, repair or installation deletes its PDF and attachment files.
-- [ ] Still open: F-Gas delete (goes with the void entry of §17). ([#73](https://github.com/tironiluca/hvac-erp/issues/73))
+- [x] F-Gas records are voided, not deleted. ([#73](https://github.com/tironiluca/hvac-erp/issues/73)) *Done:
+  `f_gas_record_voids` (migration `FGasVoids`: who, when, why; one per record), `POST
+  /api/fgas-records/{id}/void` in place of the delete, totals without the voided records, row-level
+  security without update and delete, and no delete of a quote or repair that has records.*
 - [x] Rate limiter, HSTS, forwarded headers, mock-ERP production guard (`Edge` section,
   `HvacErp.Api/Edge`). The proxy topology is a setting, `Edge:ForwardedHops`: unset, forwarded
   headers are ignored and anonymous requests are not limited, so a limiter keyed on the proxy's
@@ -845,8 +849,12 @@ adds no new policy shape.
   Settings → Company → Catalogue → Products, on `/api/admin/products` (`AdminOnly`, no migration),
   filtered by type of unit, price list and status. A product on a quote is retired, not deleted, and
   a quote cannot be newly given a retired one (400). The photo is a private file behind a signed link.*
-- [ ] Price history of the products: a table of its own (migration), with an index for the products
-  list's default order. ([#75](https://github.com/tironiluca/hvac-erp/issues/75))
+- [x] Price history of the products. ([#75](https://github.com/tironiluca/hvac-erp/issues/75)) *Done:
+  `product_prices` (migration `ProductPriceHistory`) gets a row whenever a product is added or one of
+  its prices changes, whoever does it (screen, import, seed), and starts with the prices of the day the
+  migration runs; shown at the end of the product's form. The API alone writes it. The same migration
+  indexes the products list's default order. Loading a price list ahead of its start date is left to
+  the price-list import (#77).*
 - [x] Incentive schemes editor. ([#76](https://github.com/tironiluca/hvac-erp/issues/76)) *Done:
   Settings → Company → Catalogue → Incentive schemes, on `/api/admin/incentive-schemes` (`AdminOnly`,
   no migration): a form per calculation with a worked example from the wizard preview's own functions.
@@ -861,8 +869,8 @@ chasing it, getting a yes, collecting the deposit) happen in the product.
 
 **Today** — four statuses (`Draft`, `SurveyDone`, `Recalled`, `Confirmed`) and any transition is
 accepted; a quote that will never close stays open forever, so the dashboard's pipeline and "oldest
-open" only grow. A recall stores a note but no date to call back. *New revision*, *New version* and
-*Duplicate* are actions on a quote; one made from scratch is still numbered by "same client, same
+open" only grow. A recall stores a note and, if wanted, a follow-up with the day to call again.
+*New revision*, *New version* and *Duplicate* are actions on a quote; one made from scratch is still numbered by "same client, same
 outdoor unit" (`QuoteNumberingService`). `ManualDiscount` is unbounded and no cost is stored, so margin is unknown.
 Nothing records a payment.
 
@@ -899,7 +907,11 @@ Nothing records a payment.
 **Steps**
 - [ ] Transition table + enforcement + `Sent` / `Lost` / `Expired` / `Cancelled`, lost reasons,
   `valid_until` and the expiry job; delete guard from §11. ([#78](https://github.com/tironiluca/hvac-erp/issues/78))
-- [ ] Follow-ups + dashboard tile. ([#79](https://github.com/tironiluca/hvac-erp/issues/79))
+- [x] Follow-ups + dashboard tile. ([#79](https://github.com/tironiluca/hvac-erp/issues/79)) *Done:
+  `quote_follow_ups` (day due, note, owner, done at and by), added by a recall with a day to call
+  again or by hand, for oneself or a colleague of the quote's store; *My follow-ups* on the dashboard
+  and a *Follow-ups due* filter on the quotes ([features.md](features.md#follow-ups)). The daily
+  digest by e-mail comes with the outbox (§18, #111).*
 - [x] Duplicate / new revision / new version actions, comparison view. ([#80](https://github.com/tironiluca/hvac-erp/issues/80)) *Done:
   `POST /api/quotes/{id}/revisions`, `/versions` and `/duplicates` make a draft at today's prices in
   the original's store, `GET …/series` lists a number's versions and revisions, and
@@ -1010,7 +1022,10 @@ as a repair type but each is created by hand.
 **Steps**
 - [ ] Sites; address migration from clients and quotes. ([#95](https://github.com/tironiluca/hvac-erp/issues/95))
 - [ ] Installed units, created at job completion; QR label PDF; unit page. ([#96](https://github.com/tironiluca/hvac-erp/issues/96))
-- [ ] Client page. ([#97](https://github.com/tironiluca/hvac-erp/issues/97))
+- [x] Client page. ([#97](https://github.com/tironiluca/hvac-erp/issues/97)) *Done: `/clients/{id}`
+  ([features.md](features.md#client-page)) with contact details, appointments, quotes, repairs, F-Gas
+  records and documents, reached from the list, the global search, quotes and repairs. The steps that
+  add sites, units, payments (§13) and messages (§18) each add their panel to it.*
 - [ ] Repairs linked to units; warranty state and claim tracking. ([#98](https://github.com/tironiluca/hvac-erp/issues/98))
 - [ ] Plans, contracts, the generator job, renewal reminders. ([#99](https://github.com/tironiluca/hvac-erp/issues/99))
 - [ ] Campaign filters. ([#100](https://github.com/tironiluca/hvac-erp/issues/100))
@@ -1020,19 +1035,21 @@ as a repair type but each is created by hand.
 Goal: the refrigerant records satisfy an inspection and the product tells the company when a check
 is due.
 
-**Today** — `FGasRecord` holds a gas name as free text, kilograms, a refill flag and a surcharge
-flag, attached to a quote or a repair. There is no technician, certificate, unit, or CO₂
-equivalent; the nav entry "F-Gas Records" has no page behind it; records can be deleted (§11).
+**Today** — `FGasRecord` holds a refrigerant of the shared list, an operation, kilograms, tonnes of
+CO₂ equivalent, a leak check's result, the technician and the certificates valid that day, attached
+to a quote or a repair. There is no unit. A wrong record is voided with a reason. A register page
+lists them all, with kilograms and CO₂ equivalent per gas.
 
 **Design**
-- **`refrigerants`** lookup (code, label, GWP, flammability class, active) replacing the free
+- **`refrigerants`** lookup (done; code, label, GWP, flammability class, active) replacing the free
   text; CO₂-equivalent = kilograms × GWP, stored with the record so a later GWP revision does not
   rewrite history.
 - **Record types**: initial charge, top-up, recovery, leak check (with result), repair of a leak,
   decommissioning; each against an **installed unit** (§16), with the technician, their personal
   certificate and the company certificate (number + expiry on installers and on the company;
   expiry reminders).
-- **Append-only**: a wrong record is voided by a correcting entry; RLS drops update and delete.
+- **Append-only** (done, §11): a wrong record is voided by a correcting entry; RLS drops update and
+  delete.
 - **Leak-check schedule**: the bands by tonnes of CO₂-equivalent and their intervals are lookup
   rows (the EU regulation sets them, with longer intervals where a leak-detection system is
   fitted); a job computes each unit's next due date and creates the visit like a maintenance
@@ -1107,16 +1124,25 @@ product tracks what is communicated, what is due and what is late.
   access. Roles: Sales / Admin generate files and import receipts.
 
 **Steps**
-- [ ] Refrigerants lookup, record types, technician and certificates; migration of existing rows. ([#101](https://github.com/tironiluca/hvac-erp/issues/101))
-- [ ] Register page and exports; the nav entry gets its route. ([#102](https://github.com/tironiluca/hvac-erp/issues/102))
+- [x] Refrigerants lookup, record types, technician and certificates; migration of existing rows. ([#101](https://github.com/tironiluca/hvac-erp/issues/101))
+  *Done: migration `FGasRefrigerants` with the lookups `refrigerants` (14 gases, editable by the platform
+  administrator, who can add more) and `f_gas_record_types`, both shared by every company; the
+  certificates on installers and on the company; operation and technician filters, CO₂ equivalent and
+  recovered kilograms in the register ([features.md](features.md#f-gas-register)). `gas_type` keeps the
+  gas as typed and `is_refill` is still written, for the previous release: drop `is_refill` in a later
+  one. Reminders before a certificate expires wait for the notifications (§18); the lists already mark
+  an expired one.*
+- [x] Register page and exports; the nav entry gets its route. ([#102](https://github.com/tironiluca/hvac-erp/issues/102))
+  *Done over the fields that exist: `/fgas` with period, gas, movement and store filters, kilograms per
+  gas, CSV and Excel ([features.md](features.md#f-gas-register)). Technician and
+  CO₂e came with #101, the unit comes with #103, the PDF with the F-Gas report.*
 - [ ] Unit link (after §16), leak-check schedule and due job. ([#103](https://github.com/tironiluca/hvac-erp/issues/103))
 - [ ] Cylinder ledger and reconciliation. ([#104](https://github.com/tironiluca/hvac-erp/issues/104))
 - [ ] **Italy — prerequisites** (needs a company with portal access): download the current XSD
   and the user manual from the portal's bulk-import section, plus one real summary XML, and add
   the XSD to the repository; confirm the legal basis and the field rules (§22). ([#105](https://github.com/tironiluca/hvac-erp/issues/105))
-- [ ] **Italy — data**: company certificate number per tenant, technician certificate per
-  installer, maximum circuit charge and serial on installed units, Banca Dati equipment code on
-  installed units, communication state and due date on F-Gas records; migration + RLS + tests. ([#106](https://github.com/tironiluca/hvac-erp/issues/106))
+- [ ] **Italy — data** (the company's and the technicians' certificates came with #101): maximum
+  circuit charge and serial on installed units, Banca Dati equipment code on installed units, communication state and due date on F-Gas records; migration + RLS + tests. ([#106](https://github.com/tironiluca/hvac-erp/issues/106))
 - [ ] **Italy — submission file**: `INationalFGasRegister` and the Italian adapter generating the
   XML for a selection or a period, validated against the XSD in the product, with a per-record
   "what is missing" report; Application tests on sample data validated against the schema. ([#107](https://github.com/tironiluca/hvac-erp/issues/107))
@@ -1267,8 +1293,12 @@ Not features; they keep the features above cheap to build and safe to run.
   EF model; either decimal separator. Not audited (a CLI run has no user): its report is the record.
   `LegacyImporter`, `LegacyImporterTests`, `LegacyImportPostgresTests`; README *Importing from a
   previous system*.
-- [ ] **Legacy import tool — open quotes and repairs**: same command and rules; needs the client
-  and catalogue keys above, plus a mapping of the old system's statuses onto the lookup codes. ([#127](https://github.com/tironiluca/hvac-erp/issues/127))
+- [x] **Legacy import tool — open quotes and repairs**: same command and rules; a `statuses` file maps
+  the old system's wording onto the lookup codes. ([#127](https://github.com/tironiluca/hvac-erp/issues/127))
+  *Quotes by number, version and revision in one store (`--store`), repairs by client, day and
+  description, each with its lines, at the imported price. A quote confirmed here or a repair closed
+  here is never changed by a rerun. Not covered: ducted systems, incentives and operators of a quote,
+  visits of a repair. `LegacyImporter.OpenWork.cs`, `LegacyOpenWorkImportTests`; [import.md](import.md#open-quotes-and-repairs).*
 - [x] **More languages**: a third language is data. UI: `public/i18n/<code>.json` plus its code in
   `UI_LANGUAGES` (`core/i18n/languages.ts`, which Transloco, the language menu and `write-env.mjs`'s
   check of `HVAC_DEFAULT_LANGUAGE` read). PDF: a label set registered in `PdfLabels.ByLanguage`,

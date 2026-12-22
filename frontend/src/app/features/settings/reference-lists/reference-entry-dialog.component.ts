@@ -11,6 +11,8 @@ import {
 } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
+import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -23,8 +25,10 @@ import { LookupsService } from '../../../core/services/lookups.service';
 import { ListEntry, ReferenceListsService } from '../../../core/services/reference-lists.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { apiErrorMessage } from '../../../core/utils/api-error';
+import { fromLocalDateIso } from '../../../core/utils/date.util';
 import { IncentiveSchemeExampleComponent } from './incentive-scheme-example.component';
 import { ProductPhotoComponent } from './product-photo.component';
+import { ProductPricesComponent } from './product-prices.component';
 import {
   loadOptions,
   MAX_DISCOUNT_TIERS,
@@ -60,6 +64,7 @@ export type ReferenceEntryDialogResult = 'saved' | 'deleted';
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -69,7 +74,9 @@ export type ReferenceEntryDialogResult = 'saved' | 'deleted';
     TranslocoModule,
     IncentiveSchemeExampleComponent,
     ProductPhotoComponent,
+    ProductPricesComponent,
   ],
+  providers: [provideNativeDateAdapter()],
   templateUrl: './reference-entry-dialog.component.html',
   styleUrl: './reference-entry-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -226,6 +233,11 @@ export class ReferenceEntryDialogComponent {
     if (field.type === 'tiers') {
       const steps = (saved as number[] | undefined) ?? [];
       return new FormArray(steps.map((value) => this.step(field, value)));
+    }
+    if (field.type === 'date') {
+      return new FormControl<Date | null>(
+        fromLocalDateIso((saved as string | null | undefined)?.slice(0, 10)),
+      );
     }
     const value = this.isEdit ? saved : field.initial;
     if (field.type === 'bool') {

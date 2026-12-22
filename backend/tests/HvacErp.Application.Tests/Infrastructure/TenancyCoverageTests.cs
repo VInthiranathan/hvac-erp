@@ -37,13 +37,16 @@ public class TenancyCoverageTests
         var classified = MultiTenancy.TenantOwnedTables.Concat(MultiTenancy.SecuredTables.Except(["tenants"]))
             .Concat(TenantSettings.SecuredTables)
             .Concat(AuditTrail.SecuredTables)
+            .Concat(QuoteFollowUps.SecuredTables)
+            .Concat(ProductPriceHistory.SecuredTables)
+            .Concat(FGasVoids.SecuredTables)
             .ToHashSet();
         Assert.Empty(tenantOwned.Except(classified));
         Assert.Empty(classified.Except(tenantOwned));
         Assert.Equal(storeOwned.Order(), MultiTenancy.StoreTables.Order());
 
         // Whatever is not tenant-owned is shared on purpose: say so in the migration, or own it.
-        string[] sharedOnPurpose = [.. MultiTenancy.PlatformTables, "tenants", "users", "mock_erp_orders"];
+        string[] sharedOnPurpose = [.. MultiTenancy.PlatformTables, .. FGasRefrigerants.PlatformTables, "tenants", "users", "mock_erp_orders"];
         Assert.Empty(global.Except(sharedOnPurpose));
     }
 
@@ -69,7 +72,8 @@ public class TenancyCoverageTests
             .OrderBy(k => k.Table).ThenBy(k => k.Column)
             .ToList();
 
-        Assert.Equal(expected, MultiTenancy.ForeignKeys.OrderBy(k => k.Table).ThenBy(k => k.Column));
+        Assert.Equal(expected, MultiTenancy.ForeignKeys.Concat(QuoteFollowUps.ForeignKeys).Concat(ProductPriceHistory.ForeignKeys)
+            .Concat(FGasVoids.ForeignKeys).Concat(FGasRefrigerants.ForeignKeys).OrderBy(k => k.Table).ThenBy(k => k.Column));
     }
 
     [Fact]
@@ -82,8 +86,12 @@ public class TenancyCoverageTests
             .. MultiTenancy.ChildTables.Select(c => c.Table), .. MultiTenancy.AppendOnlyChildTables.Select(c => c.Table),
             .. TenantSettings.CatalogueTables, .. TenantSettings.ServerOnlyTables,
             .. AuditTrail.SecuredTables,
+            .. QuoteFollowUps.ChildTables.Select(c => c.Table),
+            .. ProductPriceHistory.SecuredTables,
+            .. FGasVoids.AppendOnlyChildTables.Select(c => c.Table),
         ];
-        string[] laterTenantOwned = [.. MultiTenancy.TenantOwnedTables, .. TenantSettings.SecuredTables, .. AuditTrail.SecuredTables];
+        string[] laterTenantOwned = [.. MultiTenancy.TenantOwnedTables, .. TenantSettings.SecuredTables, .. AuditTrail.SecuredTables, .. QuoteFollowUps.SecuredTables,
+            .. ProductPriceHistory.SecuredTables, .. FGasVoids.SecuredTables];
 
         Assert.Equal(laterTenantOwned.Order(), withPolicies.Order());
         Assert.Equal(withPolicies.Length, withPolicies.Distinct().Count());

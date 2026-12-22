@@ -27,9 +27,9 @@ const baseIndex = args.indexOf('--base');
 const base = baseIndex >= 0 ? args[baseIndex + 1] : 'http://localhost:4200';
 const routes = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--base');
 const ROUTES = [
-  '/', '/#search', '/clients', '/clients#new', '/clients#views', ...(flag('phone') ? [] : ['/clients#columns']),
+  '/', '/#search', '/clients', '/clients#new', '/clients#views', ...(flag('phone') ? [] : ['/clients#columns']), '/clients/1',
   '/quotes', '/quotes/new', '/repairs', '/repairs#select', '/repairs/new',
-  '/installations', '/installations#month', '/installations/new', '/settings', '/settings/company',
+  '/installations', '/installations#month', '/installations/new', '/fgas', '/settings', '/settings/company',
   '/settings/company/members', '/settings/company/pdf-templates', '/settings/company/erp-exports',
   '/settings/company/audit-log', '/settings/company/installers', '/settings/deployment/look',
   '/settings/deployment/lookups', '/settings/deployment/lookups#row', '/account/security',
@@ -46,9 +46,20 @@ const page1 = (items) => ({ items, total: items.length, page: 1, size: 25 });
 const api = {
   '/api/me': { email: user.email, role: 'Admin', isPlatformAdmin: true, tenantId: 1, storeId: 1, modules: ['Erp', 'FGas'], tenants: [{ id: 1, name: 'Demo', role: 'Admin', stores: [{ id: 1, name: 'Main', city: null }] }] },
   '/api/clients': page1([{ id: 1, code: 'C0001', fullName: 'Sample Client', city: 'Springfield', phone: '555 0100', mobile: null, sourceName: 'Web' }]),
+  '/api/clients/1/overview': {
+    client: { id: 1, code: 'C0001', fullName: 'Sample Client', city: 'Springfield', address: '1 Main St', phone: '555 0100', mobile: null, email: 'client@example.com' },
+    referredByClientName: null,
+    quotes: { total: 1, items: [{ id: 5, number: 12, version: 1, revision: 0, department: 'Store', currentStatus: 'Draft', finalPrice: 2400, createdAt: '2026-12-01T10:00:00Z' }] },
+    appointments: { total: 1, items: [{ kind: 'Installation', recordId: 3, reference: '12/1', date: '2099-01-05T00:00:00Z', slot: 'Morning', installers: ['Alex'], notes: null }] },
+    repairs: { total: 1, items: [{ id: 9, type: 'Repair', description: 'No cooling', brand: 'Acme', status: 'New', total: 120, insertedAt: '2026-12-01T10:00:00Z' }] },
+    fGasRecords: { total: 0, items: [] },
+    documents: { total: 1, items: [{ kind: 'QuotePdf', recordId: 5, attachmentId: null, reference: '12/1', fileName: null, date: '2026-12-01T10:00:00Z' }] },
+  },
   '/api/quotes': page1([{ id: 5, displayNumber: '12/1', clientName: 'Sample Client', department: 'Store', currentStatus: 'Draft', finalPrice: 2400, createdAt: '2026-12-01T10:00:00Z' }]),
   '/api/repairs': page1([{ id: 9, type: 'Repair', clientName: 'Sample Client', brand: 'Acme', status: 'New', urgent: true, total: 120, insertedAt: '2026-12-01T10:00:00Z' }]),
   '/api/installations': page1([]),
+  '/api/fgas-records/register': page1([{ id: 1, clientName: 'Sample Client', reference: '12/1', quoteId: 5, repairId: null, gasType: 'R32', kilogramsOfGas: 1.2, isRefill: false, hasExtraCharge: true, recordedAt: '2026-12-01T10:00:00Z' }]),
+  '/api/fgas-records/register/totals': [{ gasType: 'R32', records: 1, kilograms: 1.2, refillKilograms: 0.2 }],
   '/api/platform/lookups/repair-statuses': [
     { code: 'New', label: 'New', description: null, color: '#1E88E5', sortOrder: 1, active: true, required: true },
     { code: 'Urgent', label: 'Urgent', description: 'Call back today', color: null, sortOrder: 2, active: false, required: false },
@@ -56,7 +67,7 @@ const api = {
   '/api/audit-entries': page1([]),
   '/api/admin/installers': page1([]),
   '/api/erp-exports': { enabled: true, failed: 0, pending: 0, sent: 0, truncated: false, items: [] },
-  '/api/dashboard': { weekStart: '2026-12-14T00:00:00Z', quotes: { awaitingSurvey: 3, awaitingRecall: 2, awaitingConfirmation: 1, confirmedLast30Days: 4, oldestOpen: [] }, openRepairsByStatus: [{ code: 'New', count: 2 }], urgentOpenRepairs: 1, weekInstallations: [], recentActivity: [], erpExportsFailed: 1 },
+  '/api/dashboard': { weekStart: '2026-12-14T00:00:00Z', quotes: { awaitingSurvey: 3, awaitingRecall: 2, awaitingConfirmation: 1, confirmedLast30Days: 4, oldestOpen: [] }, openRepairsByStatus: [{ code: 'New', count: 2 }], urgentOpenRepairs: 1, weekInstallations: [], recentActivity: [], erpExportsFailed: 1, followUps: { overdue: 1, today: 0, items: [{ id: 1, quoteId: 5, quoteNumber: '12/1', clientName: 'Sample Client', clientPhone: '555 0100', dueDate: '2026-12-10T00:00:00Z', note: 'Call again' }] } },
 };
 
 const browser = await chromium.launch();

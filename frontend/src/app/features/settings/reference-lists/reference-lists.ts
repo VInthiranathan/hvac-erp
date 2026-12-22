@@ -1,4 +1,4 @@
-import { formatNumber } from '@angular/common';
+import { formatDate, formatNumber } from '@angular/common';
 import { map, Observable } from 'rxjs';
 import {
   ClientSource,
@@ -18,6 +18,7 @@ import {
 import { LookupsService } from '../../../core/services/lookups.service';
 import { ListEntry, ReferenceListKind } from '../../../core/services/reference-lists.service';
 import { joinDetails } from '../../../core/layout/compact-layout';
+import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { DataTableColumn, DataTableSummary } from '../../../shared/data-table/data-table.model';
 
 /** An amount as the `number: '1.2-2'` pipe of the tables writes it (the app's default locale), in euro. */
@@ -52,12 +53,12 @@ export type ReferenceValues = Record<string, unknown>;
 
 /**
  * One field of an entry's form; its label is `referenceLists.fields.<key>`. `tiers` is a list of
- * percentages (a discount ladder); `choice` picks one of `choices`, a fixed set of codes labelled
+ * percentages (a discount ladder); `date` a calendar day; `choice` picks one of `choices`, a fixed set of codes labelled
  * `referenceLists.choices.<key>.<code>`.
  */
 export interface ReferenceField {
   key: string;
-  type: 'text' | 'email' | 'int' | 'decimal' | 'bool' | 'select' | 'choice' | 'tiers';
+  type: 'text' | 'email' | 'int' | 'decimal' | 'bool' | 'date' | 'select' | 'choice' | 'tiers';
   /** The entry's property, when it is not `key`: two fields can read one that means two things. */
   property?: string;
   /** Whether the field applies to the values entered so far; one that does not is hidden and sent empty. */
@@ -114,6 +115,8 @@ export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
   filters?: readonly ReferenceFilter[];
   /** Whether an entry has a photo (products). */
   photo?: boolean;
+  /** Whether an entry's past prices are kept (products). */
+  priceHistory?: boolean;
   /** The key of the field a worked example goes before, recomputed as the form changes (incentive schemes). */
   exampleBefore?: string;
   /** Whether entries are retired (`active`) rather than only deleted: a status filter, column and toggle. */
@@ -128,6 +131,7 @@ export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
 
 /** Limits the API enforces (`ReferenceListService`). */
 export const MAX_CREW = 99;
+export const MAX_CERTIFICATE = 50;
 
 const STATUS: DataTableColumn<ListEntry> = {
   key: 'active',
@@ -161,6 +165,16 @@ const INSTALLERS: ReferenceListConfig<Installer> = {
     },
     { key: 'mobile', header: 'referenceLists.fields.mobile', value: (i) => i.mobile },
     { key: 'email', header: 'referenceLists.fields.email', value: (i) => i.email },
+    {
+      key: 'fGasCertificate',
+      header: 'referenceLists.fields.fGasCertificateNumber',
+      exportValue: (i) =>
+        joinDetails(
+          i.fGasCertificateNumber,
+          i.fGasCertificateExpiresOn &&
+            formatDate(i.fGasCertificateExpiresOn.slice(0, 10), 'dd/MM/yyyy', 'en'),
+        ),
+    },
     STATUS,
     STATUS_COMPACT,
   ],
@@ -176,6 +190,18 @@ const INSTALLERS: ReferenceListConfig<Installer> = {
     { key: 'department', type: 'text', maxLength: 100 },
     { key: 'mobile', type: 'text', maxLength: 30 },
     { key: 'email', type: 'email', maxLength: 150 },
+    {
+      key: 'fGasCertificateNumber',
+      type: 'text',
+      maxLength: MAX_CERTIFICATE,
+      part: 'fGasCertificate',
+      hint: 'certificateHint',
+    },
+    {
+      key: 'fGasCertificateExpiresOn',
+      type: 'date',
+      visible: (v) => String(v['fGasCertificateNumber'] ?? '').trim() !== '',
+    },
   ],
   retire: true,
   name: (i) => i.name,
@@ -349,6 +375,7 @@ const PRODUCTS: ReferenceListConfig<ProductAdmin> = {
     { key: 'refWarranty', type: 'text', maxLength: 500 },
   ],
   photo: true,
+  priceHistory: true,
   retire: true,
   name: (p) => `${p.brand} ${p.model}`,
 };
@@ -761,6 +788,9 @@ export function referenceBody(
         break;
       case 'tiers':
         body[property] = ((raw as unknown[] | null) ?? []).filter((v) => !isBlank(v)).map(Number);
+        break;
+      case 'date':
+        body[property] = raw instanceof Date ? toLocalDateTimeIso(raw) : null;
         break;
       default: {
         const text = typeof raw === 'string' ? raw.trim() : '';

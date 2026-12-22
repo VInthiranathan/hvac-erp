@@ -1068,6 +1068,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clients/{id}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client page in one call: the registry entry and the newest quotes, appointments (installations
+         *     and repair visits), repairs, F-Gas records and documents that name the client, each with how many
+         *     there are in all. Only records of the stores the caller is working in. Documents carry no link:
+         *     each opens through its record's own endpoint. 404 when the client is missing.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClientOverviewDto"];
+                        "application/json": components["schemas"]["ClientOverviewDto"];
+                        "text/json": components["schemas"]["ClientOverviewDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clients/{id}/export": {
         parameters: {
             query?: never;
@@ -1320,12 +1365,15 @@ export interface paths {
         };
         /**
          * Quote pipeline, open repairs by status, the week's installations from weekStart
-         *     (a local date-only value; defaults to the current week's Monday) and recent activity.
+         *     (a local date-only value; defaults to the current week's Monday), recent activity, and the
+         *     caller's own follow-ups due by today (a local date-only value; defaults to
+         *     today in UTC).
          */
         get: {
             parameters: {
                 query?: {
                     weekStart?: string;
+                    today?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1644,24 +1692,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/fgas-records/{id}": {
+    "/api/fgas-records/register": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Deletes an F-Gas record entered in error. */
-        delete: {
+        /**
+         * One page of the F-Gas register, the records of every quote and repair the caller sees: `page`
+         *     (from 1), `size` (1–100, default 25), `sort` (`recordedAt`, `client`, `gas`,
+         *     `kilograms`, `co2` or `store`, optionally `:asc` / `:desc`; default newest first),
+         *     `search` (client name or code, gas, quote or repair number), and the filters `from`
+         *     (inclusive) / `to` (exclusive), `gasType`, `type`, `technicianId`, `voided` and `storeId`
+         *     (within the caller's stores). Returns the rows with the total matching across every page; 400 for a page or size
+         *     out of range or a sort the list does not offer.
+         */
+        get: {
             parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: number;
+                query?: {
+                    /** @description Only records made at or after this moment. */
+                    from?: string;
+                    /** @description Only records made before this moment. */
+                    to?: string;
+                    /** @description Only this gas, whatever its case. The totals ignore it: they are per gas already. */
+                    gasType?: string;
+                    /** @description Only this type of record, by its code. */
+                    type?: string;
+                    /** @description Only what this installer did. */
+                    technicianId?: number;
+                    /** @description Only voided records (true) or only those that count (false). The totals never count a voided one. */
+                    voided?: boolean;
+                    /**
+                     * @description Only this store's records. It narrows what the caller already sees and never widens it: a store
+                     *     outside the caller's stores matches nothing.
+                     */
+                    storeId?: number;
+                    /** @description 1-based page number; a page past the last one is empty, not an error. */
+                    page?: number;
+                    /** @description Rows per page, 1 to HvacErp.Application.Common.PageRequest.MaxSize. */
+                    size?: number;
+                    /** @description `field`, `field:asc` or `field:desc`, the field one the list allows; empty: the list's default order. */
+                    sort?: string;
+                    /** @description Free text the list matches against its searchable columns; blank: no search. */
+                    search?: string;
                 };
+                header?: never;
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -1671,10 +1748,134 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FGasRegisterItemDtoPagedResult"];
+                        "application/json": components["schemas"]["FGasRegisterItemDtoPagedResult"];
+                        "text/json": components["schemas"]["FGasRegisterItemDtoPagedResult"];
+                    };
                 };
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fgas-records/register/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The register's kilograms per gas, most first, over the same `search` and filters as the list
+         *     except `gasType` and `voided`, without the voided records; paging and sort are ignored.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only records made at or after this moment. */
+                    from?: string;
+                    /** @description Only records made before this moment. */
+                    to?: string;
+                    /** @description Only this gas, whatever its case. The totals ignore it: they are per gas already. */
+                    gasType?: string;
+                    /** @description Only this type of record, by its code. */
+                    type?: string;
+                    /** @description Only what this installer did. */
+                    technicianId?: number;
+                    /** @description Only voided records (true) or only those that count (false). The totals never count a voided one. */
+                    voided?: boolean;
+                    /**
+                     * @description Only this store's records. It narrows what the caller already sees and never widens it: a store
+                     *     outside the caller's stores matches nothing.
+                     */
+                    storeId?: number;
+                    /** @description 1-based page number; a page past the last one is empty, not an error. */
+                    page?: number;
+                    /** @description Rows per page, 1 to HvacErp.Application.Common.PageRequest.MaxSize. */
+                    size?: number;
+                    /** @description `field`, `field:asc` or `field:desc`, the field one the list allows; empty: the list's default order. */
+                    sort?: string;
+                    /** @description Free text the list matches against its searchable columns; blank: no search. */
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FGasTotalDto"][];
+                        "application/json": components["schemas"]["FGasTotalDto"][];
+                        "text/json": components["schemas"]["FGasTotalDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fgas-records/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voids an F-Gas record made in error, with the reason. Records are never changed or deleted: a voided
+         *     one stays in every list, marked with who voided it, when and why, and no longer counts towards the
+         *     kilograms. 409 when it is already voided.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["VoidFGasRecordRequest"];
+                    "text/json": components["schemas"]["VoidFGasRecordRequest"];
+                    "application/*+json": components["schemas"]["VoidFGasRecordRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FGasRecordDto"];
+                        "application/json": components["schemas"]["FGasRecordDto"];
+                        "text/json": components["schemas"]["FGasRecordDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2566,6 +2767,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lookups/refrigerants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Refrigerants with their global warming potential and safety class; retired ones too (`active` false). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RefrigerantDto"][];
+                        "application/json": components["schemas"]["RefrigerantDto"][];
+                        "text/json": components["schemas"]["RefrigerantDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lookups/fgas-record-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kinds of F-Gas record and which way the gas goes in each; retired ones too (`active` false). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FGasRecordTypeDto"][];
+                        "application/json": components["schemas"]["FGasRecordTypeDto"][];
+                        "text/json": components["schemas"]["FGasRecordTypeDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/lookups/products": {
         parameters: {
             query?: never;
@@ -3154,6 +3431,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/lookups/refrigerants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adds a refrigerant with its global warming potential, offered at once to every company. 400 for a
+         *     designation that is not letters and digits or a potential out of range; 409 when it is already there.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRefrigerantRequest"];
+                    "text/json": components["schemas"]["CreateRefrigerantRequest"];
+                    "application/*+json": components["schemas"]["CreateRefrigerantRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StructuralLookupDto"];
+                        "application/json": components["schemas"]["StructuralLookupDto"];
+                        "text/json": components["schemas"]["StructuralLookupDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants": {
         parameters: {
             query?: never;
@@ -3416,6 +3740,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/products/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the product cost over time, newest first: the prices now, then each earlier set, with when they were set and by whom. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProductPriceDto"][];
+                        "application/json": components["schemas"]["ProductPriceDto"][];
+                        "text/json": components["schemas"]["ProductPriceDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products/{id}/photo/url": {
         parameters: {
             query?: never;
@@ -3527,6 +3891,232 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quotes/{quoteId}/follow-ups/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a follow-up of this quote can be given to: active members in Sales or Admin who work in the
+         *     quote's store, by name.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quoteId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FollowUpOwnerDto"][];
+                        "application/json": components["schemas"]["FollowUpOwnerDto"][];
+                        "text/json": components["schemas"]["FollowUpOwnerDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quotes/{quoteId}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adds a follow-up, for the caller unless `ownerId` names someone else. 400 without a due day,
+         *     for a note over 2000 characters, or for an owner the quote's follow-ups cannot be given to.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quoteId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveFollowUpRequest"];
+                    "text/json": components["schemas"]["SaveFollowUpRequest"];
+                    "application/*+json": components["schemas"]["SaveFollowUpRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["QuoteFollowUpDto"];
+                        "application/json": components["schemas"]["QuoteFollowUpDto"];
+                        "text/json": components["schemas"]["QuoteFollowUpDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quotes/{quoteId}/follow-ups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a follow-up's day, note or owner (kept when `ownerId` is omitted). The same 400s as adding one. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quoteId: number;
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveFollowUpRequest"];
+                    "text/json": components["schemas"]["SaveFollowUpRequest"];
+                    "application/*+json": components["schemas"]["SaveFollowUpRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["QuoteFollowUpDto"];
+                        "application/json": components["schemas"]["QuoteFollowUpDto"];
+                        "text/json": components["schemas"]["QuoteFollowUpDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Removes a follow-up added by mistake. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quoteId: number;
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quotes/{quoteId}/follow-ups/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks a follow-up done. One already done stays as it was. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quoteId: number;
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["QuoteFollowUpDto"];
+                        "application/json": components["schemas"]["QuoteFollowUpDto"];
+                        "text/json": components["schemas"]["QuoteFollowUpDto"];
+                    };
+                };
+            };
+        };
+        /** Puts a follow-up back among those to do. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quoteId: number;
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["QuoteFollowUpDto"];
+                        "application/json": components["schemas"]["QuoteFollowUpDto"];
+                        "text/json": components["schemas"]["QuoteFollowUpDto"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quotes": {
         parameters: {
             query?: never;
@@ -3539,7 +4129,8 @@ export interface paths {
          *     (`createdAt`, `number`, `client`, `department`, `status`,
          *     `finalPrice` or `store`, optionally `:asc` / `:desc`; default newest first),
          *     `search` (client name or code, case-insensitive, or the quote number), and the filters
-         *     `clientId`, `status`, `department` and `storeId` (within the caller's stores).
+         *     `clientId`, `status`, `department`, `storeId` (within the caller's stores) and
+         *     `followUpBy` (a follow-up still to do by that day; the caller's own with `followUpMine`).
          *     Returns the rows with the total matching across every page; 400 for a page or size out of range
          *     or a sort the list does not offer.
          */
@@ -3557,6 +4148,10 @@ export interface paths {
                      *     outside the caller's stores matches nothing.
                      */
                     storeId?: number;
+                    /** @description Only quotes with a follow-up still to do, due on this day or before it (a date-only value). */
+                    followUpBy?: string;
+                    /** @description With HvacErp.Application.Dtos.QuoteListQuery.FollowUpBy: true counts only the caller's own follow-ups. */
+                    followUpMine?: boolean;
                     /** @description 1-based page number; a page past the last one is empty, not an error. */
                     page?: number;
                     /** @description Rows per page, 1 to HvacErp.Application.Common.PageRequest.MaxSize. */
@@ -3685,7 +4280,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Deletes a quote and its child rows. 400 while it has a scheduled installation or its order is already in the ERP. */
+        /** Deletes a quote and its child rows. 400 while it has a scheduled installation, once it has F-Gas records or its order is already in the ERP. */
         delete: {
             parameters: {
                 query?: never;
@@ -3936,7 +4531,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Records a customer recall, with optional notes. */
+        /**
+         * Records a customer recall, with optional notes and, in `followUpDate`, the day to call again:
+         *     it becomes a follow-up of the caller's.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4954,7 +5552,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Deletes a repair and its child rows (lines, appointments, history, F-Gas records). */
+        /** Deletes a repair and its child rows (lines, appointments, history). 400 once it has F-Gas records, which are kept. */
         delete: {
             parameters: {
                 query?: never;
@@ -5680,6 +6278,44 @@ export interface components {
             /** @description The status code they move to. */
             status: string;
         };
+        /** @description A day somebody goes, or went, to the client. */
+        ClientAppointmentDto: {
+            /** @description Which record it is on. */
+            kind: components["schemas"]["ClientAppointmentKind"];
+            /**
+             * Format: int32
+             * @description The installation's id, or the repair's.
+             */
+            recordId: number;
+            /** @description The quote's number (`12/1`) or the repair's (`#45`). */
+            reference: string;
+            /**
+             * Format: date-time
+             * @description The calendar day.
+             */
+            date: string;
+            /** @description The part of the day, for an installation. */
+            slot: string | null;
+            /** @description Who goes. */
+            installers: string[];
+            /** @description The appointment's own notes. */
+            notes: string | null;
+        };
+        /** @description One kind of record on the client page. */
+        ClientAppointmentDtoClientRecordsDto: {
+            /** @description The newest ones, up to a fixed number. */
+            items: components["schemas"]["ClientAppointmentDto"][];
+            /**
+             * Format: int32
+             * @description How many there are in all.
+             */
+            total: number;
+        };
+        /**
+         * @description What an appointment on the client page is.
+         * @enum {string}
+         */
+        ClientAppointmentKind: "Installation" | "RepairVisit";
         /**
          * @description Everything held about one client, for a data-access request: their registry entry and every quote,
          *     order sent to the ERP, repair, installation and F-Gas record that names them. Documents are listed
@@ -5708,6 +6344,45 @@ export interface components {
             /** @description Every F-Gas record of those quotes and repairs. */
             fGasRecords: components["schemas"]["FGasRecordDto"][];
         };
+        /** @description A document of the client; its short-lived link comes from its record's own endpoint. */
+        ClientDocumentDto: {
+            /** @description What it is. */
+            kind: components["schemas"]["ClientDocumentKind"];
+            /**
+             * Format: int32
+             * @description The quote's, installation's or repair's id.
+             */
+            recordId: number;
+            /**
+             * Format: int32
+             * @description The attachment's id, for an uploaded file.
+             */
+            attachmentId: number | null;
+            /** @description The quote's number (`12/1`) or the repair's (`#45`). */
+            reference: string;
+            /** @description The name it was uploaded with, for an uploaded file. */
+            fileName: string | null;
+            /**
+             * Format: date-time
+             * @description When the file was uploaded, or the date of the record a PDF was made from.
+             */
+            date: string;
+        };
+        /** @description One kind of record on the client page. */
+        ClientDocumentDtoClientRecordsDto: {
+            /** @description The newest ones, up to a fixed number. */
+            items: components["schemas"]["ClientDocumentDto"][];
+            /**
+             * Format: int32
+             * @description How many there are in all.
+             */
+            total: number;
+        };
+        /**
+         * @description What a document on the client page is, which says the endpoint its link comes from.
+         * @enum {string}
+         */
+        ClientDocumentKind: "QuotePdf" | "QuoteAttachment" | "InstallationPdf" | "RepairPdf";
         /** @description A client as returned by the API. */
         ClientDto: {
             /** Format: int32 */
@@ -5773,6 +6448,68 @@ export interface components {
             sentAt: string | null;
             /** @description The order exactly as sent (frozen at confirmation). */
             payload: unknown;
+        };
+        /** @description An F-Gas record with the quote or repair it is on. */
+        ClientFGasRecordDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            quoteId: number | null;
+            /** Format: int32 */
+            repairId: number | null;
+            /** @description The quote's number (`12/1`) or the repair's (`#45`). */
+            reference: string;
+            /** @description The refrigerant's code; the text as typed on records older than the refrigerants' list. */
+            gasType: string;
+            /** @description What was done, a code of `/api/lookups/fgas-record-types`. */
+            type: string;
+            /**
+             * Format: double
+             * @description Kilograms put in or taken out; zero when none moved.
+             */
+            kilogramsOfGas: number;
+            /**
+             * Format: double
+             * @description Their tonnes of CO₂ equivalent on the day of the record; null when the gas is unknown.
+             */
+            co2EquivalentTonnes: number | null;
+            /** @description What a leak check found; null for the other types. */
+            leakFound: boolean | null;
+            hasExtraCharge: boolean;
+            /** Format: date-time */
+            recordedAt: string;
+            /** @description The entry that voids it; null while it counts. */
+            void: components["schemas"]["FGasVoidDto"] | null;
+        };
+        /** @description One kind of record on the client page. */
+        ClientFGasRecordDtoClientRecordsDto: {
+            /** @description The newest ones, up to a fixed number. */
+            items: components["schemas"]["ClientFGasRecordDto"][];
+            /**
+             * Format: int32
+             * @description How many there are in all.
+             */
+            total: number;
+        };
+        /**
+         * @description The client page: the registry entry and, of every kind of record that names the client, the newest
+         *     ones. Only the records of the stores the caller is working in, as in the lists.
+         */
+        ClientOverviewDto: {
+            /** @description The registry entry. */
+            client: components["schemas"]["ClientDto"];
+            /** @description The name of the client who referred them, if any. */
+            referredByClientName: string | null;
+            /** @description Their quotes, newest first. */
+            quotes: components["schemas"]["QuoteListItemDtoClientRecordsDto"];
+            /** @description Installations and repair visits together, latest date first (so the coming ones lead). */
+            appointments: components["schemas"]["ClientAppointmentDtoClientRecordsDto"];
+            /** @description Their repairs and revisions, newest first. */
+            repairs: components["schemas"]["RepairListItemDtoClientRecordsDto"];
+            /** @description The F-Gas records of those quotes and repairs, newest first; null while the F-Gas module is off. */
+            fGasRecords: components["schemas"]["ClientFGasRecordDtoClientRecordsDto"] | null;
+            /** @description Generated PDFs and uploaded photos, by name and without links: each opens through its record's own endpoint. */
+            documents: components["schemas"]["ClientDocumentDtoClientRecordsDto"];
         };
         /** @description A client marketing source; `Active` false once retired. */
         ClientSourceDto: {
@@ -5841,6 +6578,27 @@ export interface components {
             legalName: string | null;
             /** @description VAT number, when recorded. */
             vatNumber: string | null;
+            /** @description Its F-Gas certificate, when recorded. */
+            fGasCertificateNumber: string | null;
+            /**
+             * Format: date-time
+             * @description The last day that certificate is valid.
+             */
+            fGasCertificateExpiresOn: string | null;
+        };
+        /** @description Adds a refrigerant. */
+        CreateRefrigerantRequest: {
+            /** @description Its designation, letters and digits (`R32`); fixed afterwards. */
+            code: string;
+            /** @description Its name. */
+            label: string;
+            /**
+             * Format: double
+             * @description Global warming potential over 100 years.
+             */
+            gwp: number;
+            /** @description Optional ISO 817 class. */
+            safetyClass?: string | null;
         };
         /**
          * @description Creates a company: the tenant, its first store, the defaults its quotes need, and its first
@@ -5905,6 +6663,40 @@ export interface components {
              * @description Confirmed orders that did not reach the main ERP and need attention.
              */
             erpExportsFailed: number;
+            /** @description The caller's own quote follow-ups due today or overdue. */
+            followUps: components["schemas"]["DashboardFollowUpsDto"];
+        };
+        /** @description One quote to chase. */
+        DashboardFollowUpDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            quoteId: number;
+            quoteNumber: string;
+            clientName: string;
+            /** @description The client's mobile number, else their phone. */
+            clientPhone: string | null;
+            /**
+             * Format: date-time
+             * @description The day it is due (date-only).
+             */
+            dueDate: string;
+            note: string | null;
+        };
+        /** @description What the caller has to chase today. */
+        DashboardFollowUpsDto: {
+            /**
+             * Format: int32
+             * @description Due before today and not done.
+             */
+            overdue: number;
+            /**
+             * Format: int32
+             * @description Due today and not done.
+             */
+            today: number;
+            /** @description The first of them, oldest due day first (up to 8). */
+            items: components["schemas"]["DashboardFollowUpDto"][];
         };
         /** @description A scheduled installation row on the dashboard (no sketch / PDF payload). */
         DashboardInstallationDto: {
@@ -6193,13 +6985,188 @@ export interface components {
             quoteId: number | null;
             /** Format: int32 */
             repairId: number | null;
+            /** @description The refrigerant's code; the text as typed on records older than the refrigerants' list. */
             gasType: string;
-            /** Format: double */
+            /** @description What was done, a code of `/api/lookups/fgas-record-types`. */
+            type: string;
+            /**
+             * Format: double
+             * @description Kilograms put in or taken out; zero when none moved.
+             */
             kilogramsOfGas: number;
-            isRefill: boolean;
+            /**
+             * Format: double
+             * @description Their tonnes of CO₂ equivalent on the day of the record; null when the gas is unknown.
+             */
+            co2EquivalentTonnes: number | null;
+            /** @description What a leak check found; null for the other types. */
+            leakFound: boolean | null;
             hasExtraCharge: boolean;
             /** Format: date-time */
             recordedAt: string;
+            /** @description Who did it and under which certificates. */
+            signature: components["schemas"]["FGasSignatureDto"];
+            /** @description The entry that voids it; null while it counts. */
+            void: components["schemas"]["FGasVoidDto"] | null;
+        };
+        /** @description A kind of F-Gas record. */
+        FGasRecordTypeDto: {
+            /** @description Its code (`TopUp`). */
+            code: string;
+            /** @description Its name. */
+            label: string;
+            /** @description `Charge` (gas in: kilograms needed), `Recovery` (gas out) or `None` (no kilograms). */
+            movement: string;
+            /**
+             * Format: int32
+             * @description Its place in the list.
+             */
+            sortOrder: number;
+            /** @description False: no longer offered. */
+            active: boolean;
+        };
+        /** @description An F-Gas record as a row of the register: whose it is and which quote or repair it documents. */
+        FGasRegisterItemDto: {
+            /**
+             * Format: int32
+             * @description The record's id.
+             */
+            id: number;
+            /**
+             * Format: int32
+             * @description The store of its quote or repair.
+             */
+            storeId: number;
+            /** @description That store's name. */
+            storeName: string;
+            /**
+             * Format: date-time
+             * @description When it was recorded (UTC).
+             */
+            recordedAt: string;
+            /**
+             * Format: int32
+             * @description The client of its quote or repair.
+             */
+            clientId: number;
+            /** @description That client's name. */
+            clientName: string;
+            /**
+             * Format: int32
+             * @description The quote it documents, or null.
+             */
+            quoteId: number | null;
+            /**
+             * Format: int32
+             * @description The repair it documents, or null.
+             */
+            repairId: number | null;
+            /** @description The quote's number (`12/1`) or the repair's (`#34`). */
+            reference: string;
+            /** @description The refrigerant's code; the text as typed on records older than the refrigerants' list. */
+            gasType: string;
+            /** @description What was done, a code of `/api/lookups/fgas-record-types`. */
+            type: string;
+            /**
+             * Format: double
+             * @description Kilograms put in or taken out; zero when none moved.
+             */
+            kilogramsOfGas: number;
+            /**
+             * Format: double
+             * @description Their tonnes of CO₂ equivalent on the day of the record; null when the gas is unknown.
+             */
+            co2EquivalentTonnes: number | null;
+            /** @description What a leak check found; null for the other types. */
+            leakFound: boolean | null;
+            /** @description Whether an additional charge was needed. */
+            hasExtraCharge: boolean;
+            /** @description Who did it and under which certificates. */
+            signature: components["schemas"]["FGasSignatureDto"];
+            /** @description The entry that voids it; null while it counts. */
+            void: components["schemas"]["FGasVoidDto"] | null;
+        };
+        /** @description One page of a list, with the number of rows matching the request across every page. */
+        FGasRegisterItemDtoPagedResult: {
+            /** @description The rows of this page, in the requested order. */
+            items: components["schemas"]["FGasRegisterItemDto"][];
+            /**
+             * Format: int32
+             * @description Rows matching the search and filters, across every page.
+             */
+            total: number;
+            /**
+             * Format: int32
+             * @description The page returned (1-based).
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size used.
+             */
+            size: number;
+        };
+        /** @description Who signed an F-Gas record, with the certificates that were valid on its day. */
+        FGasSignatureDto: {
+            /**
+             * Format: int32
+             * @description The installer who did the work.
+             */
+            technicianId: number | null;
+            /** @description Their name. */
+            technicianName: string | null;
+            /** @description Their certificate on that day; null when they had no valid one. */
+            technicianCertificate: string | null;
+            /** @description The company's on that day; null when it had no valid one. */
+            companyCertificate: string | null;
+        };
+        /** @description What the register's records of one gas add up to, without the voided ones. */
+        FGasTotalDto: {
+            /** @description The refrigerant's code, or an unknown gas in capitals. */
+            gasType: string;
+            /**
+             * Format: int32
+             * @description How many records, of every type.
+             */
+            records: number;
+            /**
+             * Format: double
+             * @description Kilograms put into circuits.
+             */
+            kilograms: number;
+            /**
+             * Format: double
+             * @description The part of them that was top-ups.
+             */
+            refillKilograms: number;
+            /**
+             * Format: double
+             * @description Kilograms taken out of circuits.
+             */
+            recoveredKilograms: number;
+            /**
+             * Format: double
+             * @description The tonnes of CO₂ equivalent of the kilograms put in; null when the gas is unknown.
+             */
+            co2EquivalentTonnes: number | null;
+        };
+        /** @description Why an F-Gas record does not count: it was made in error. */
+        FGasVoidDto: {
+            /**
+             * Format: date-time
+             * @description When it was voided (UTC).
+             */
+            voidedAt: string;
+            /** @description Who voided it. */
+            voidedBy: string | null;
+            /** @description What was wrong with it. */
+            reason: string;
+        };
+        /** @description Someone a quote's follow-up can be given to. */
+        FollowUpOwnerDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @description What the toolbar search found, by kind; each group is empty when the term cannot match it. */
         GlobalSearchDto: {
@@ -6360,6 +7327,9 @@ export interface components {
             /** Format: int32 */
             crew: number | null;
             active: boolean;
+            fGasCertificateNumber: string | null;
+            /** Format: date-time */
+            fGasCertificateExpiresOn: string | null;
         };
         /** @description One page of a list, with the number of rows matching the request across every page. */
         InstallerDtoPagedResult: {
@@ -6826,6 +7796,26 @@ export interface components {
             stock: number;
             discountTiers: components["schemas"]["DiscountTierDto"][];
         };
+        /** @description What a product cost from a moment on, until the next change of its prices. */
+        ProductPriceDto: {
+            /**
+             * Format: date-time
+             * @description When these prices were set (UTC).
+             */
+            validFrom: string;
+            /** Format: double */
+            price: number;
+            /** Format: double */
+            pricePrepared: number | null;
+            /** Format: double */
+            priceNotPrepared: number | null;
+            /** Format: double */
+            hydronicPrice: number | null;
+            /** Format: double */
+            extraPrice: number;
+            /** @description Who set them; null for an import, and for the prices a product had when the history began. */
+            changedBy: string | null;
+        };
         /** @description A product price list. */
         ProductPriceListDto: {
             /** Format: int32 */
@@ -6945,6 +7935,7 @@ export interface components {
             statusEvents: components["schemas"]["QuoteStatusEventDto"][];
             attachments: components["schemas"]["QuoteAttachmentDto"][];
             floorPlanSketch: unknown;
+            followUps: components["schemas"]["QuoteFollowUpDto"][];
         };
         /** @description An extra-work line on a quote. */
         QuoteExtraDto: {
@@ -6966,6 +7957,39 @@ export interface components {
             extraTypeId: number;
             /** Format: double */
             quantity: number;
+        };
+        /** @description Something to do about a quote by a day, or that was done. */
+        QuoteFollowUpDto: {
+            /** Format: int32 */
+            id: number;
+            /**
+             * Format: date-time
+             * @description The day it is due (date-only).
+             */
+            dueDate: string;
+            /** @description What to do or say. */
+            note: string | null;
+            /**
+             * Format: uuid
+             * @description Who does it; null once that person's profile is gone.
+             */
+            ownerId: string | null;
+            /** @description Their name, or e-mail address. */
+            ownerName: string | null;
+            /**
+             * Format: date-time
+             * @description When it was done; null while it is still to do.
+             */
+            doneAt: string | null;
+            /** @description Who marked it done. */
+            doneBy: string | null;
+            /**
+             * Format: date-time
+             * @description When it was added.
+             */
+            createdAt: string;
+            /** @description Who added it. */
+            createdBy: string | null;
         };
         /**
          * @description An incentive on a quote. For a `QuoteAmount` scheme, HvacErp.Application.Dtos.QuoteIncentiveDto.Mode / HvacErp.Application.Dtos.QuoteIncentiveDto.Value
@@ -7024,6 +8048,16 @@ export interface components {
             /** Format: int32 */
             storeId: number;
             storeName: string;
+        };
+        /** @description One kind of record on the client page. */
+        QuoteListItemDtoClientRecordsDto: {
+            /** @description The newest ones, up to a fixed number. */
+            items: components["schemas"]["QuoteListItemDto"][];
+            /**
+             * Format: int32
+             * @description How many there are in all.
+             */
+            total: number;
         };
         /** @description One page of a list, with the number of rows matching the request across every page. */
         QuoteListItemDtoPagedResult: {
@@ -7129,9 +8163,36 @@ export interface components {
             notes: string | null;
             changedBy: string | null;
         };
-        /** @description Notes for a quote recall. */
+        /** @description A quote recall. */
         RecallQuoteRequest: {
+            /** @description What was said. */
             notes?: string | null;
+            /**
+             * Format: date-time
+             * @description The day to call again (date-only): adds a follow-up for the caller, with the same notes.
+             */
+            followUpDate?: string | null;
+        };
+        /** @description A refrigerant. */
+        RefrigerantDto: {
+            /** @description Its designation (`R32`). */
+            code: string;
+            /** @description Its name, with what it is made of for a blend. */
+            label: string;
+            /**
+             * Format: double
+             * @description Global warming potential over 100 years.
+             */
+            gwp: number;
+            /** @description ISO 817 class (`A1`, `A2L`, `A3`). */
+            safetyClass: string | null;
+            /**
+             * Format: int32
+             * @description Its place in the list.
+             */
+            sortOrder: number;
+            /** @description False: no longer offered. */
+            active: boolean;
         };
         /** @description The full repair with lines, appointments and status history. */
         RepairDetailDto: {
@@ -7189,6 +8250,16 @@ export interface components {
             /** Format: int32 */
             storeId: number;
             storeName: string;
+        };
+        /** @description One kind of record on the client page. */
+        RepairListItemDtoClientRecordsDto: {
+            /** @description The newest ones, up to a fixed number. */
+            items: components["schemas"]["RepairListItemDto"][];
+            /**
+             * Format: int32
+             * @description How many there are in all.
+             */
+            total: number;
         };
         /** @description One page of a list, with the number of rows matching the request across every page. */
         RepairListItemDtoPagedResult: {
@@ -7297,6 +8368,21 @@ export interface components {
              * @description Exports the worker will send again from the first attempt.
              */
             requeued: number;
+        };
+        /** @description A follow-up to add or change. */
+        SaveFollowUpRequest: {
+            /**
+             * Format: date-time
+             * @description The day it is due (date-only).
+             */
+            dueDate: string;
+            /** @description What to do or say, up to 2000 characters. */
+            note?: string | null;
+            /**
+             * Format: uuid
+             * @description Who does it. Omitted: the caller for a new one, whoever it was for a change.
+             */
+            ownerId?: string | null;
         };
         /** @description A scheduled installation as shown on the calendar; `RowVersion` is the optimistic-concurrency token. */
         ScheduledInstallationDto: {
@@ -7463,6 +8549,8 @@ export interface components {
             active: boolean;
             /** @description The application relies on this code (a workflow step, a default, a pricing rule), so it cannot be retired. */
             required: boolean;
+            /** Format: double */
+            gwp: number | null;
         };
         /** @description A tenant the caller belongs to. */
         TenantAccessDto: {
@@ -7520,6 +8608,13 @@ export interface components {
             legalName?: string | null;
             /** @description VAT number; blank clears it. */
             vatNumber?: string | null;
+            /** @description Its F-Gas certificate, copied on each F-Gas record; blank clears it. */
+            fGasCertificateNumber?: string | null;
+            /**
+             * Format: date-time
+             * @description The last day it is valid; needs the number.
+             */
+            fGasCertificateExpiresOn?: string | null;
         };
         /** @description Sets the company's ERP connection. */
         UpdateErpConnectionRequest: {
@@ -7552,12 +8647,24 @@ export interface components {
         };
         /** @description What the editor may change on a structural lookup row; the code never changes. */
         UpdateStructuralLookupRequest: {
+            /** @description Its name. */
             label: string;
+            /** @description Optional explanation. */
             description?: string | null;
+            /** @description `#RRGGBB`, or empty for none. */
             color?: string | null;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Its place in the list.
+             */
             sortOrder: number;
+            /** @description False retires it. */
             active: boolean;
+            /**
+             * Format: double
+             * @description A refrigerant's global warming potential, for the records made from now on; absent leaves it. Ignored by the other lookups.
+             */
+            gwp?: number | null;
         };
         /** @description Edits a tenant's identity, or suspends / resumes it. */
         UpdateTenantRequest: {
@@ -7621,11 +8728,23 @@ export interface components {
             quoteId?: number | null;
             /** Format: int32 */
             repairId?: number | null;
+            /** @description An offered refrigerant; spaces, dashes and case do not matter (`r-410a`). */
             gasType: string;
-            /** Format: double */
+            /** @description What was done, a code of `/api/lookups/fgas-record-types`. */
+            type: string;
+            /**
+             * Format: double
+             * @description Above zero when gas goes in, zero or more when it comes out, zero when none moves.
+             */
             kilogramsOfGas: number;
-            isRefill: boolean;
             hasExtraCharge: boolean;
+            /**
+             * Format: int32
+             * @description The installer who did it; their valid certificate is copied on the record.
+             */
+            technicianId?: number | null;
+            /** @description Required for a leak check, absent for the other types. */
+            leakFound?: boolean | null;
         };
         /**
          * @description Adds or edits an incentive scheme. The kind decides which parameters count: those of the other kind
@@ -7711,6 +8830,13 @@ export interface components {
             crew?: number | null;
             /** @description False retires them: they stay on the records that name them and are no longer offered. */
             active?: boolean;
+            /** @description Their personal F-Gas certificate, copied on each F-Gas record they sign; optional. */
+            fGasCertificateNumber?: string | null;
+            /**
+             * Format: date-time
+             * @description The last day it is valid; needs the number.
+             */
+            fGasCertificateExpiresOn?: string | null;
         };
         /** @description Adds or edits a sales operator. */
         UpsertOperatorRequest: {
@@ -7972,6 +9098,11 @@ export interface components {
             installationMultiplier: number;
             pdfLabel: string;
             active: boolean;
+        };
+        /** @description Voids an F-Gas record made in error. */
+        VoidFGasRecordRequest: {
+            /** @description What was wrong with it (required, 500 characters at most). */
+            reason: string;
         };
     };
     responses: never;
