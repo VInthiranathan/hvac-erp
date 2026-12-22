@@ -18,11 +18,15 @@ public static class QuoteMappingExtensions
     public static string DisplayNumber(int number, int version, int revision) =>
         revision > 0 ? $"{number}/{version}.{revision}" : $"{number}/{version}";
 
-    /// <summary>Maps a quote (with Client loaded) to its list-row DTO.</summary>
-    public static QuoteListItemDto ToListItemDto(this Quote q) => new(
+    /// <summary>
+    /// Maps a quote (with Client loaded) to its list-row DTO. The store's name is not on the quote: pass it
+    /// where the row shows it (the list projects it in SQL instead).
+    /// </summary>
+    public static QuoteListItemDto ToListItemDto(this Quote q, string storeName = "") => new(
         q.Id, q.Number, q.Version, q.Revision,
         q.ClientId, q.Client.FullName, q.Client.Code,
-        q.Department, q.CreatedAt, q.CurrentStatus, q.FinalPrice);
+        q.Department, q.CreatedAt, q.CurrentStatus, q.FinalPrice,
+        q.StoreId, storeName);
 
     /// <summary>Maps a fully loaded quote to its detail DTO, deriving the survey / recall / confirm flags from the status history.</summary>
     public static QuoteDetailDto ToDetailDto(this Quote q)
@@ -52,8 +56,18 @@ public static class QuoteMappingExtensions
             q.StatusEvents.OrderBy(e => e.OccurredAt)
                 .Select(e => new QuoteStatusEventDto(e.Id, e.Status, e.OccurredAt, e.Notes, e.ChangedBy)).ToList(),
             q.Attachments.Select(a => new QuoteAttachmentDto(a.Id, a.FileName, a.UploadedAt)).ToList(),
-            FloorPlanSketchJson.Parse(q.FloorPlanSketchJson));
+            FloorPlanSketchJson.Parse(q.FloorPlanSketchJson),
+            q.FollowUps.OrderBy(f => f.DoneAt is not null).ThenBy(f => f.DoneAt is null ? f.DueDate : default)
+                .ThenByDescending(f => f.DoneAt).ThenBy(f => f.Id).Select(f => f.ToDto()).ToList());
     }
+
+    /// <summary>Maps a follow-up (with its owner loaded) to its DTO.</summary>
+    public static QuoteFollowUpDto ToDto(this QuoteFollowUp f) => new(
+        f.Id, f.DueDate, f.Note, f.OwnerId, f.Owner?.NameOrEmail(), f.DoneAt, f.DoneBy, f.CreatedAt, f.CreatedBy);
+
+    /// <summary>What to call a person: their name, else their e-mail address.</summary>
+    public static string NameOrEmail(this AppUser user) =>
+        string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email : user.DisplayName;
 
     private static QuoteStatusEvent? LatestEvent(Quote q, string status) =>
         q.StatusEvents.Where(e => e.Status == status).OrderByDescending(e => e.OccurredAt).FirstOrDefault();

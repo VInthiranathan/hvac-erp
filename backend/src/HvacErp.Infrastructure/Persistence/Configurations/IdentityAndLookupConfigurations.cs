@@ -25,6 +25,7 @@ public class InstallerConfiguration : IEntityTypeConfiguration<Installer>
         builder.Property(i => i.Mobile).HasMaxLength(30);
         builder.Property(i => i.Email).HasMaxLength(150);
         builder.Property(i => i.Department).HasMaxLength(100);
+        builder.Property(i => i.FGasCertificateNumber).HasMaxLength(Tenant.FGasCertificateMaxLength);
         // The admin list's default order.
         builder.HasIndex(i => new { i.TenantId, i.Name, i.Id });
     }
@@ -138,6 +139,25 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .WithMany(pl => pl.Products)
             .HasForeignKey(p => p.PriceListId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Backs the admin list's default order.
+        builder.HasIndex(p => new { p.TenantId, p.Brand, p.Model, p.Id });
+    }
+}
+
+/// <summary>EF Core mapping for <see cref="ProductPrice"/>.</summary>
+public class ProductPriceConfiguration : IEntityTypeConfiguration<ProductPrice>
+{
+    public void Configure(EntityTypeBuilder<ProductPrice> builder)
+    {
+        builder.Property(p => p.ChangedBy).HasMaxLength(200);
+
+        builder.HasOne(p => p.Product)
+            .WithMany(p => p.Prices)
+            .HasForeignKey(p => p.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(p => new { p.ProductId, p.ValidFrom });
     }
 }
 

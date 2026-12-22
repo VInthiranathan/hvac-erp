@@ -5,7 +5,7 @@ Run the API and the SPA locally, seed data, run the tests. The rules every chang
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/) 20+ and npm
+- [Node.js](https://nodejs.org/) 22.22+ or 24.15+, and npm
 - A Supabase project (Postgres + Auth + Storage) — see [configuration.md](configuration.md)
 
 ## Backend
@@ -14,12 +14,12 @@ Run the API and the SPA locally, seed data, run the tests. The rules every chang
 cd backend/src/HvacErp.Api
 dotnet user-secrets set "ConnectionStrings:Postgres" "Host=...;Database=...;Username=...;Password=..."
 dotnet user-secrets set "Supabase:Url" "https://<project-ref>.supabase.co"
-dotnet user-secrets set "Supabase:ServiceRoleKey" "<service-role-key>"
+dotnet user-secrets set "Supabase:ServiceRoleKey" "<secret key, sb_secret_…>"
 dotnet user-secrets set "Secrets:EncryptionKey" "<32+ random characters>"   # optional: to save ERP API keys
 dotnet run
 ```
 
-The API listens on `http://localhost:5299` (Swagger UI at `/swagger` in Development). To seed lookup data needed to exercise the UI (installers — eight crews — operators, product types, price lists, sample products), run:
+The API listens on `http://localhost:5299` (Swagger UI at `/swagger` in Development). In Development `Supabase:Url` may be an `http` address, such as a local Supabase's. To seed lookup data needed to exercise the UI (installers — eight crews — operators, product types, price lists, sample products), run:
 
 ## Seed data
 
@@ -67,6 +67,12 @@ cd frontend && npx ng test --watch=false
 # Translations: every key, placeholder and language name in every language file
 cd frontend && npm run check:i18n
 
+# The SPA's API types are those of backend/openapi.json (see "API types" below)
+cd frontend && npm run check:api
+
+# End-to-end smoke suite: real API and Postgres, Chromium (see "End-to-end suite" below)
+cd frontend && npm run e2e
+
 # Accessible names in templates (icon buttons, toggles, spinners, images)
 cd frontend && npm run check:a11y
 
@@ -78,9 +84,59 @@ cd frontend && node scripts/a11y-audit.mjs [--dark] [--phone]
 cd frontend && node scripts/screenshots.mjs [--out ../docs/screenshots]
 ```
 
+## API types
+
+The SPA does not write the API's types a second time. `backend/openapi.json` is the API's OpenAPI
+document, committed; `frontend/src/app/core/api/schema.ts` is generated from it with
+[openapi-typescript](https://openapi-ts.dev), and the names the SPA uses (`Client`, `QuoteDetail`…,
+in `core/models/`) are aliases of those types. After a change to a DTO, a request, a route or their
+XML docs, write both files again and commit them:
+
+```bash
+cd backend/src/HvacErp.Api && dotnet run -- openapi ../../openapi.json   # needs no database or secrets
+cd frontend && npm run generate:api
+```
+
+The compiler then points at every place in the SPA, demo and specs that the change breaks.
+
+- **`null` and optional** follow the C# type. A response carries every property, so a nullable one is
+  `string | null`, never absent. In a request, what is nullable or has a default may be left out.
+- **Lookup codes** are plain text in the document. Where the SPA knows the values, `Narrow` replaces
+  that property with a union of literals (`Narrow<ApiSchemas['RepairListItemDto'], { status: RepairStatus }>`)
+  and refuses a property or a type the API does not have.
+- **List filters** come from the endpoint: `ApiQuery<'/api/clients'>`.
+- **Specs** build rows with `src/app/testing/api-fixtures.ts`, so a new field is added in one place.
+
+CI fails when either file is stale: `ApiDocumentTests` compares the first with the running API, and
+`npm run check:api` the second with the first. The API reference on the project site is made from the
+same document.
+
+## End-to-end suite
+
+`frontend/e2e/smoke.spec.ts` follows one sale through every layer in Chromium: sign in, add a client,
+create a quote in the wizard, generate its PDF, confirm it, schedule the installation and drag it to
+another day, then make the work order on a phone. CI runs it on every pull request.
+
+```bash
+cd frontend
+npx playwright install chromium   # once
+npm run e2e                       # starts everything itself; -- --ui to watch and step through
+```
+
+It runs the real API on a real Postgres, in a database of its own (`hvac_e2e`, created and seeded on
+the first run; another server: `E2E_POSTGRES_CONNECTION`), and the SPA's `e2e` build, on ports 5399
+and 4300. Only Supabase is replaced: `e2e/supabase-stub.mjs` signs one user in and keeps the generated
+files in memory. Servers already listening on those ports are used as they are, which makes writing a
+test quicker; stop them after changing the API.
+
+Keep it short: it proves that the layers fit together. A rule or a corner case belongs in the
+Application, API or component tests.
+
 ## Guard-rail tests
 
 - `AuthorizationMatrixTests` fails when a mutating endpoint ships without a role policy.
+- `ApiDocumentTests` fails when `backend/openapi.json` is not the API's current document, and
+  `npm run check:api` (CI) when the SPA's types are not generated from it (see [API types](#api-types)).
 - `XmlDocumentationCoverageTests` fails when a public type or method has no `<summary>`.
 - `RowLevelSecurityCoverageTests` fails when a table exists without RLS.
 - `npm run check:i18n` (CI) fails when a language file lacks a key `en.json` has, carries one it
@@ -102,7 +158,7 @@ backend/                         .NET 10 solution (HvacErp.sln)
   tests/HvacErp.Application.Tests   xUnit: pricing, numbering, workflows, validators, tenant isolation, Postgres integration
   tests/HvacErp.Api.Tests           xUnit + WebApplicationFactory: role matrix, tenancy over HTTP, health, presence, doc coverage
   dotnet-tools.json              pins dotnet-ef (run `dotnet tool restore`)
-frontend/                        Angular 21 app (see frontend/README.md)
+frontend/                        Angular 22 app (see frontend/README.md)
 .github/workflows/ci.yml         CI: build, tests, migration drift, Docker image, Angular build + tests, docs checks
 .github/workflows/security.yml   NuGet / npm advisories and a gitleaks secret scan (also weekly)
 .github/workflows/release.yml    after CI on main: the newest dated CHANGELOG section becomes a GitHub release

@@ -23,11 +23,13 @@ public class QuotesController(
 {
     /// <summary>
     /// One page of quotes: <c>page</c> (from 1), <c>size</c> (1–100, default 25), <c>sort</c>
-    /// (<c>createdAt</c>, <c>number</c>, <c>client</c>, <c>department</c>, <c>status</c> or
-    /// <c>finalPrice</c>, optionally <c>:asc</c> / <c>:desc</c>; default newest first), <c>search</c>
-    /// (client name or code, case-insensitive, or the quote number), and the filters <c>clientId</c>,
-    /// <c>status</c> and <c>department</c>. Returns the rows with the total matching across every page;
-    /// 400 for a page or size out of range or a sort the list does not offer.
+    /// (<c>createdAt</c>, <c>number</c>, <c>client</c>, <c>department</c>, <c>status</c>,
+    /// <c>finalPrice</c> or <c>store</c>, optionally <c>:asc</c> / <c>:desc</c>; default newest first),
+    /// <c>search</c> (client name or code, case-insensitive, or the quote number), and the filters
+    /// <c>clientId</c>, <c>status</c>, <c>department</c>, <c>storeId</c> (within the caller's stores) and
+    /// <c>followUpBy</c> (a follow-up still to do by that day; the caller's own with <c>followUpMine</c>).
+    /// Returns the rows with the total matching across every page; 400 for a page or size out of range
+    /// or a sort the list does not offer.
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<QuoteListItemDto>>> List([FromQuery] QuoteListQuery query, CancellationToken cancellationToken) =>
@@ -43,9 +45,47 @@ public class QuotesController(
     [Authorize(Policy = Policies.SalesOrAdmin)]
     public async Task<ActionResult<QuoteDetailDto>> Create(UpsertQuoteRequest request, CancellationToken cancellationToken)
     {
-        var created = await quotes.CreateAsync(request, cancellationToken);
-        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        return Created(await quotes.CreateAsync(request, cancellationToken));
     }
+
+    /// <summary>
+    /// Every version and revision under the quote's number (the quote included), ordered by version then
+    /// revision, as list rows.
+    /// </summary>
+    [HttpGet("{id:int}/series")]
+    public async Task<ActionResult<IReadOnlyList<QuoteListItemDto>>> GetSeries(int id, CancellationToken cancellationToken) =>
+        Ok(await quotes.GetSeriesAsync(id, cancellationToken));
+
+    /// <summary>
+    /// Copies the quote, whatever its status, as its next revision: a new draft with the same number and
+    /// version, in the same store, at current prices. The status history, customer acceptances, PDF and
+    /// attachments stay with the original.
+    /// </summary>
+    [HttpPost("{id:int}/revisions")]
+    [Authorize(Policy = Policies.SalesOrAdmin)]
+    public async Task<ActionResult<QuoteDetailDto>> CreateRevision(int id, CancellationToken cancellationToken) =>
+        Created(await quotes.CreateRevisionAsync(id, cancellationToken));
+
+    /// <summary>
+    /// Copies the quote as the next version under its number: a new draft that offers the same client an
+    /// alternative. The same content is copied as for a revision.
+    /// </summary>
+    [HttpPost("{id:int}/versions")]
+    [Authorize(Policy = Policies.SalesOrAdmin)]
+    public async Task<ActionResult<QuoteDetailDto>> CreateVersion(int id, CancellationToken cancellationToken) =>
+        Created(await quotes.CreateVersionAsync(id, cancellationToken));
+
+    /// <summary>
+    /// Copies the quote as a new draft with a number of its own, for the same client or the one in
+    /// <c>clientId</c>. The installation site (address, position notes, floor plan) is copied only for
+    /// the same client. 404 for an unknown client.
+    /// </summary>
+    [HttpPost("{id:int}/duplicates")]
+    [Authorize(Policy = Policies.SalesOrAdmin)]
+    public async Task<ActionResult<QuoteDetailDto>> Duplicate(int id, DuplicateQuoteRequest request, CancellationToken cancellationToken) =>
+        Created(await quotes.DuplicateAsync(id, request, cancellationToken));
+
+    private CreatedAtActionResult Created(QuoteDetailDto quote) => CreatedAtAction(nameof(GetById), new { id = quote.Id }, quote);
 
     /// <summary>Replaces the quote's content and re-prices it. 400 once the quote is confirmed.</summary>
     [HttpPut("{id:int}")]
@@ -62,7 +102,10 @@ public class QuotesController(
         return NoContent();
     }
 
-    /// <summary>Records a customer recall, with optional notes.</summary>
+    /// <summary>
+    /// Records a customer recall, with optional notes and, in <c>followUpDate</c>, the day to call again:
+    /// it becomes a follow-up of the caller's.
+    /// </summary>
     [HttpPost("{id:int}/recall")]
     [Authorize(Policy = Policies.SalesOrAdmin)]
     public async Task<IActionResult> Recall(int id, RecallQuoteRequest request, CancellationToken cancellationToken)
@@ -123,7 +166,7 @@ public class QuotesController(
         return NoContent();
     }
 
-    /// <summary>Deletes a quote and its child rows. 400 while it has a scheduled installation or its order is already in the ERP.</summary>
+    /// <summary>Deletes a quote and its child rows. 400 while it has a scheduled installation, once it has F-Gas records or its order is already in the ERP.</summary>
     [HttpDelete("{id:int}")]
     [Authorize(Policy = Policies.SalesOrAdmin)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)

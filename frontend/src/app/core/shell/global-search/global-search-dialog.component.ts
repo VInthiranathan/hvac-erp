@@ -8,10 +8,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
 import { GlobalSearchResult } from '../../models/search.model';
 import { SearchService } from '../../services/search.service';
-import {
-  quoteLabel,
-  quoteStatusKey,
-} from '../../../features/quotes/quotes-list/quotes-list.component';
+import { quoteLabel, quoteStatusKey } from '../../../features/quotes/quote-display';
 
 /** Text shorter than this finds only numbers, as on the server (`SearchService.MinimumLength`). */
 export const MIN_TEXT_LENGTH = 2;
@@ -65,9 +62,7 @@ export function searchEntries(result: GlobalSearchResult, term: string): SearchE
         ...(c.city ? [{ text: c.city }] : []),
         ...(c.phone ? [{ text: c.phone }] : []),
       ],
-      // There is no client page: the list opened on the client's code shows its row.
-      commands: ['/clients'],
-      queryParams: { search: c.code },
+      commands: ['/clients', c.id],
     })),
     ...more('clients', result.clients.hasMore),
     ...result.quotes.items.map<SearchEntry>((q) => ({

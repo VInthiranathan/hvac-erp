@@ -7,16 +7,17 @@ import {
   provideZoneChangeDetection,
   isDevMode,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouteReuseStrategy } from '@angular/router';
 
 import { routes } from './app.routes';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { TranslocoHttpLoader } from './transloco-loader';
 import { provideTransloco } from '@jsverse/transloco';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { forbiddenInterceptor } from './core/interceptors/forbidden.interceptor';
 import { correlationInterceptor } from './core/interceptors/correlation.interceptor';
 import { tenantInterceptor } from './core/interceptors/tenant.interceptor';
+import { RecordRouteReuseStrategy } from './core/routing/record-route-reuse';
 import { ReportingErrorHandler } from './core/services/error-reporting';
 import { BrandingService } from './core/services/branding.service';
 import { environment } from '../environments/environment';
@@ -29,7 +30,17 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useClass: ReportingErrorHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([...DEMO_INTERCEPTORS, correlationInterceptor, authInterceptor, tenantInterceptor, forbiddenInterceptor])),
+    { provide: RouteReuseStrategy, useClass: RecordRouteReuseStrategy },
+    provideHttpClient(
+      withXhr(),
+      withInterceptors([
+        ...DEMO_INTERCEPTORS,
+        correlationInterceptor,
+        authInterceptor,
+        tenantInterceptor,
+        forbiddenInterceptor,
+      ]),
+    ),
     // Theme the app from the stored white-label branding before the first route renders
     // (login page included). Tolerant of a slow/unreachable API — falls back to the SCSS theme.
     provideAppInitializer(() => inject(BrandingService).loadForBootstrap()),

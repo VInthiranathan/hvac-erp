@@ -9,8 +9,18 @@ import { SnackbarService } from '../../../core/services/snackbar.service';
 import { CrewsComponent } from './crews.component';
 
 describe('CrewsComponent', () => {
-  const installer: Installer = { id: 7, name: 'Lee', active: true };
-  const other: Installer = { id: 9, name: 'Sam', active: true, crew: 2 };
+  const installer: Installer = {
+    id: 7,
+    name: 'Lee',
+    active: true,
+    mobile: null,
+    email: null,
+    department: null,
+    crew: null,
+    fGasCertificateNumber: null,
+    fGasCertificateExpiresOn: null,
+  };
+  const other: Installer = { ...installer, id: 9, name: 'Sam', crew: 2 };
 
   function setup() {
     const response = new Subject<Installer>();
@@ -26,7 +36,13 @@ describe('CrewsComponent', () => {
         }),
       ],
       providers: [
-        { provide: LookupsService, useValue: { getInstallers: () => of([installer, other]) } },
+        {
+          provide: LookupsService,
+          useValue: {
+            getInstallers: () =>
+              of([installer, other, { ...installer, id: 10, crew: 3, active: false }]),
+          },
+        },
         { provide: ReferenceListsService, useValue: { setInstallerCrew } },
         { provide: SnackbarService, useValue: snackbar },
       ],
@@ -39,6 +55,34 @@ describe('CrewsComponent', () => {
       );
     return { fixture, columns, response, setInstallerCrew, snackbar };
   }
+
+  it.each([true, false])(
+    'restores focus to the installer after a menu move (success: %s)',
+    async (success) => {
+      const { fixture, response, columns } = setup();
+      const button = () =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+          '[data-move-id="7"]',
+        )!;
+      const original = button();
+      original.focus();
+      fixture.componentInstance.move(installer, 2, true);
+      fixture.detectChanges();
+      expect(original.disabled).toBe(true);
+      original.blur();
+      if (success) {
+        response.next({ ...installer, crew: 2 });
+        response.complete();
+      } else {
+        response.error(new Error('offline'));
+      }
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(columns()).toEqual(success ? [[], ['Lee', 'Sam']] : [['Lee'], ['Sam']]);
+      expect(document.activeElement).toBe(button());
+      if (!success) expect(button()).toBe(original);
+    },
+  );
 
   it('moves a card only after the server saves it and ignores duplicate moves', () => {
     const { fixture, columns, response, setInstallerCrew } = setup();

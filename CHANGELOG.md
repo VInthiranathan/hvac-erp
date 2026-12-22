@@ -14,6 +14,82 @@ same pull request as the change; cutting a release moves those lines under the d
 
 ### Added
 - Company Admins can assign installers to crews on a board using drag-and-drop or a keyboard-accessible move menu (#33).
+- **Refrigerants, operations, technicians and certificates on F-Gas records**: a record names a
+  refrigerant of a shared list (Settings → Deployment → Lookups, with its global warming potential)
+  instead of free text, and an operation (initial charge, top-up, recovery, leak check with its result,
+  leak repair, decommissioning) instead of the refill flag; it keeps its CO₂ equivalent, the technician and
+  the F-Gas certificates valid that day. Installers and the company get a certificate with its last day.
+  The register filters by operation and technician and adds up CO₂ equivalent and recovered gas; the extra
+  charge is now shown, and exported, with the operation. A saved view that filtered by movement shows every
+  operation until it is saved again ([#101](https://github.com/tironiluca/hvac-erp/issues/101),
+  [features.md](docs/features.md#f-gas-register)). **API**: in F-Gas records `isRefill` is replaced by
+  `type`, and `POST /api/fgas-records` refuses a gas that is not on the list. **Deployment**: apply the
+  migration `FGasRefrigerants` **before** the new version starts; without its columns, F-Gas records,
+  installers, company details and sign-in do not work. It fills in the existing records.
+- **F-Gas records are voided instead of deleted** (`POST /api/fgas-records/{id}/void`): a wrong record
+  stays in the register with who voided it, when and why, and no longer counts towards the kilograms; the
+  register filters on it. `DELETE /api/fgas-records/{id}` is gone, and a quote or repair that has records
+  can no longer be deleted ([#73](https://github.com/tironiluca/hvac-erp/issues/73),
+  [features.md](docs/features.md#f-gas-register)). **Deployment**: apply the migration `FGasVoids`
+  **before** the new version starts; without its table, F-Gas records, the register and a client's page do
+  not open.
+- **Price history of a product** (`GET /api/admin/products/{id}/prices`): what it cost and since when,
+  with who changed it, at the end of its form in Settings; edits and imports are both recorded
+  ([#75](https://github.com/tironiluca/hvac-erp/issues/75), [features.md](docs/features.md#catalogue)).
+  **Deployment**: apply the migration `ProductPriceHistory` **before** the new version starts; without
+  its table, no product can be added and no price changed. The history starts with the prices of that day.
+- **Quote follow-ups** (`/api/quotes/{id}/follow-ups`): something to do about a quote by a day, for
+  oneself or a colleague, added by hand or by a recall that sets the day to call again; *My follow-ups*
+  on the dashboard and a *Follow-ups due* filter in the quotes list
+  ([#79](https://github.com/tironiluca/hvac-erp/issues/79), [features.md](docs/features.md#follow-ups)).
+  **Deployment**: apply the migration `QuoteFollowUps` **before** the new version starts; without its
+  table, quotes and the dashboard do not open.
+- **Client page** (`/clients/{id}`, `GET /api/clients/{id}/overview`): contact details and every
+  appointment, quote, repair, F-Gas record and document of a customer, in place of the edit dialog the
+  clients list used to open; a quote or a repair starts from it with the client filled in
+  ([#97](https://github.com/tironiluca/hvac-erp/issues/97),
+  [features.md](docs/features.md#client-page)). No migration or new setting.
+- **Import of open quotes and repairs** (`import statuses … quotes … quote-lines … repairs …
+  repair-lines …`, `--store <id>`): the work still open in a previous system, with its lines, at the price
+  the customer was told and with the old statuses mapped
+  ([#127](https://github.com/tironiluca/hvac-erp/issues/127),
+  [import.md](docs/import.md#open-quotes-and-repairs)). No migration or new setting.
+- **F-Gas register** (`/fgas`, `GET /api/fgas-records/register` and `…/totals`): the refrigerant records of
+  every quote and repair in one list, by period, gas and movement, with kilograms per gas and CSV or
+  Excel export; the *F-Gas Records* menu entry opens it
+  ([#102](https://github.com/tironiluca/hvac-erp/issues/102),
+  [features.md](docs/features.md#f-gas-register)). No migration or new setting.
+- **[Concepts](docs/concepts.md)** (roles, the life of a quote, a worked price, a glossary) and
+  **[troubleshooting](docs/troubleshooting.md)** pages
+  ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30)).
+- **[Deploy your own](docs/deploy-your-own.md)**: a walkthrough from the Supabase project to a first
+  quote, with a checklist ([#72](https://github.com/tironiluca/hvac-erp/issues/72)). `render.yaml` also
+  asks for the first administrator's e-mail and generates the encryption key; existing services are not
+  affected.
+- **Products screen** (Settings → Company → Catalogue; `/api/admin/products`): every field of a product,
+  its photo and its active flag, with filters by type of unit and price list
+  ([#75](https://github.com/tironiluca/hvac-erp/issues/75),
+  [features.md](docs/features.md#catalogue)). A quote can no longer be newly given a retired product
+  (400); quotes that have one keep it. No migration or new setting.
+- **New revision, new version and duplicate** of a quote, whatever its status, at today's prices, and a
+  **comparison** of two quotes side by side; a quote lists the other versions and revisions of its
+  number ([#80](https://github.com/tironiluca/hvac-erp/issues/80),
+  [features.md](docs/features.md#versions-revisions-and-duplicates)). A saved quote's client field is
+  now read-only: a change there was never stored. Deleting a quote that others were made from is
+  refused with the reason. No migration or new setting.
+- **End-to-end smoke suite** (`npm run e2e`, CI job *End-to-end smoke*): one sale through the real SPA,
+  API and Postgres in a browser ([#123](https://github.com/tironiluca/hvac-erp/issues/123),
+  [development.md](docs/development.md#end-to-end-suite)). In Development the API now accepts an `http`
+  Supabase address, such as a local one. Nothing to do for a deployment.
+- **Incentive schemes editor** (Settings → Company → Catalogue; `/api/admin/incentive-schemes`): add,
+  edit, retire and delete schemes with only the parameters of their calculation and a live worked
+  example, instead of SQL ([#76](https://github.com/tironiluca/hvac-erp/issues/76)).
+  `GET /api/lookups/incentive-schemes` now lists retired schemes too, with `active` false. No
+  migration or new setting.
+- **Store column and filter in the lists**: quotes, repairs and installations show each row's store,
+  sortable, with a store filter, for someone who works in several stores with *All stores* selected.
+  The list APIs gained `sort=store`, `storeId` (within the caller's stores only) and `storeId` /
+  `storeName` on each row. Nothing to do for a deployment: no migration, no setting.
 - **Documentation split**: the README is a short front page (pitch, feature table, quick start,
   deploy your own) and the reference moved to topic pages indexed by [docs/README.md](docs/README.md):
   features, tenancy and access, ERP integration, configuration, development, import, deployment and
@@ -40,6 +116,15 @@ same pull request as the change; cutting a release moves those lines under the d
   The demo seed's client e-mails now use reserved example domains instead of real providers'.
 
 ### Changed
+- **Angular 22** and TypeScript 6.0 ([#44](https://github.com/tironiluca/hvac-erp/issues/44)). No
+  dependency advisory is waived any more. **Deployment**: the host that builds the SPA needs Node.js
+  22.22.3 or later, 24.15 or later, or 26 (on Vercel, 22.x and 24.x both do).
+- **The SPA's API types are generated** from the API's OpenAPI document, now committed as
+  `backend/openapi.json`; CI fails when either is stale ([#35](https://github.com/tironiluca/hvac-erp/issues/35),
+  [development.md](docs/development.md#api-types)). The document (Swagger, API reference) now says which
+  fields are nullable and required, names query parameters in camelCase and no longer lists
+  `searchTerm`, which never did anything. Requests and responses are unchanged. No migration or new
+  setting.
 - The docs describe the SPA on any static host rather than on Vercel. `write-env.mjs` now fails a
   build on a missing `HVAC_*` setting only with `HVAC_REQUIRE_ENV=1` (it no longer reacts to
   `VERCEL=1`): a deployment that relied on that sets `HVAC_REQUIRE_ENV=1` in its build settings.
@@ -51,6 +136,28 @@ same pull request as the change; cutting a release moves those lines under the d
   ([#42](https://github.com/tironiluca/hvac-erp/issues/42)). No migration or new setting.
 
 ### Fixed
+- Cancelling *Recall client* no longer marks the quote as recalled.
+- The calendar's month view can be scrolled sideways from the keyboard on a narrow screen.
+- A new deployment refused every quote with an installation: the first company had no service items
+  unless `seed`, with its sample data, was run. `migrate` now adds what the pricing needs while nobody has
+  signed in yet. No change for a deployment in use.
+- **Supabase secret keys** (`sb_secret_…`) are sent in the `apikey` header only, as Supabase requires; they
+  also went in the `Authorization` header, which refuses them. **Deployment:** Supabase retires the legacy
+  `service_role` and `anon` keys at the end of 2026. A deployment that still uses them creates the new
+  keys (Supabase *Settings → API Keys*), puts the secret one in `Supabase__ServiceRoleKey` and the
+  publishable one in `HVAC_SUPABASE_PUBLISHABLE_KEY` (rebuild the SPA), then deactivates the old ones.
+- A refused sign-in or sign-out was explained in Italian whatever the interface language. An
+  unexpected answer from the sign-in service now has a translated message too.
+- Going from one quote straight to another (global search) changed the address but left the first quote
+  on screen; the same for repairs.
+- Saving a later version or revision of a quote dropped its link to the first quote of its number.
+- The quote wizard's preview could show an invoice discount one rounding step below the saved quote when
+  the amount was an exact multiple of the step (floating point, e.g. 100 € × 1.15 raised to the next
+  5 €). Saved prices were right.
+- Saving a draft that carried a retired incentive scheme dropped the scheme, and its amount, from the
+  quote: the form was never told about it.
+- **npm advisories**: `parse5` 8.1.1 and `http-cache-semantics` 4.3.0 (both indirect) clear two high
+  advisories published on 2026-12-22. Nothing to do for a deployment.
 - PDF templates now offer bundled Carlito, Liberation Sans/Serif/Mono and Lato, with legacy
   font names resolved automatically. QuestPDF 2026.9.2 renders without system fonts; Dependabot
   may update it again ([#42](https://github.com/tironiluca/hvac-erp/issues/42)).

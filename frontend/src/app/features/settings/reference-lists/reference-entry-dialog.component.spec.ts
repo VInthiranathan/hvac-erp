@@ -4,8 +4,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { ExtraType, Operator, ServiceItem } from '../../../core/models/lookup.model';
-import { PriceListAdmin } from '../../../core/models/catalogue.model';
+import { Installer, Operator } from '../../../core/models/lookup.model';
+import { IncentiveSchemeAdmin, PriceListAdmin } from '../../../core/models/catalogue.model';
 import { LookupsService } from '../../../core/services/lookups.service';
 import { ReferenceListsService } from '../../../core/services/reference-lists.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
@@ -14,25 +14,18 @@ import {
   ReferenceEntryDialogData,
 } from './reference-entry-dialog.component';
 import { REFERENCE_LISTS } from './reference-lists';
+import { anExtraType, anIncentiveScheme, aServiceItem } from '../../../testing/api-fixtures';
 
-const operator: Operator = { id: 5, code: 'OP1', name: 'Anna', extension: 12, active: true };
-const engineRow: ServiceItem = {
-  id: 7,
-  code: 'BASE_SYSTEM_1',
-  name: 'Single split',
-  price: 400,
+const operator: Operator = {
+  id: 5,
+  code: 'OP1',
+  name: 'Anna',
+  extension: 12,
+  email: null,
   active: true,
 };
-const wiring: ExtraType = {
-  id: 3,
-  code: 'WIRING',
-  label: 'Wiring',
-  defaultPrice: 20,
-  quantityBased: true,
-  excludedFromVat: false,
-  sortOrder: 1,
-  active: true,
-};
+const engineRow = aServiceItem({ id: 7, code: 'BASE_SYSTEM_1', name: 'Single split', price: 400 });
+const wiring = anExtraType({ id: 3 });
 const retail: PriceListAdmin = {
   id: 4,
   description: 'Retail',
@@ -45,6 +38,26 @@ const retail: PriceListAdmin = {
   coversExternalCode: false,
   discountTiers: [10, 5],
   products: 2,
+};
+
+const discount: IncentiveSchemeAdmin = {
+  ...anIncentiveScheme({
+    id: 9,
+    code: 'DISCOUNT',
+    label: 'Invoice discount',
+    kind: 'InvoiceDiscount',
+    percent: 50,
+    requiresVat: true,
+    requiresConfirmation: true,
+    threshold: 2000,
+    rateBelowThreshold: 1.3,
+    rateAboveThreshold: 1.2,
+    roundingStep: 50,
+    sortOrder: 1,
+  }),
+  pdfLabel: null,
+  pdfInvoiceDiscountNote: null,
+  quotes: 0,
 };
 
 describe('ReferenceEntryDialogComponent', () => {
@@ -125,6 +138,31 @@ describe('ReferenceEntryDialogComponent', () => {
       5,
       expect.objectContaining({ code: 'OP1', extension: 12, active: false }),
     );
+  });
+
+  it('edits the last day of an installer certificate as a calendar day', () => {
+    const entry: Installer = {
+      id: 3,
+      name: 'Marco',
+      mobile: null,
+      email: null,
+      department: null,
+      crew: null,
+      active: true,
+      fGasCertificateNumber: 'P-1',
+      fGasCertificateExpiresOn: '2030-06-30T00:00:00Z',
+    };
+    const dialog = setup({ config: REFERENCE_LISTS.installers, entry });
+    const last = dialog.form.controls['fGasCertificateExpiresOn'];
+    expect(last.value).toEqual(new Date(2030, 5, 30));
+    last.setValue(new Date(2035, 5, 30));
+
+    dialog.submit();
+
+    expect(lists.update.mock.calls[0][2]).toMatchObject({
+      fGasCertificateNumber: 'P-1',
+      fGasCertificateExpiresOn: '2035-06-30T00:00:00',
+    });
   });
 
   it('refuses a crew outside 1–99', () => {
@@ -209,6 +247,61 @@ describe('ReferenceEntryDialogComponent', () => {
       'extraTypes',
       3,
       expect.objectContaining({ code: 'WIRING', quantityBased: true, excludedFromVat: false }),
+    );
+  });
+
+  it('asks an incentive scheme only for the parameters of the calculation picked', () => {
+    const dialog = setup({ config: REFERENCE_LISTS.incentiveSchemes });
+    dialog.form.patchValue({ code: 'fee', label: 'Fee', percent: 8 });
+    expect(dialog.form.valid).toBe(true);
+
+    dialog.form.controls['kind'].setValue('InvoiceDiscount');
+    expect(dialog.form.controls['percent'].disabled).toBe(true);
+    expect(dialog.form.valid).toBe(false);
+    dialog.form.patchValue({
+      threshold: 2000,
+      rateBelowThreshold: 1.225,
+      rateAboveThreshold: 1.2,
+      roundingStep: 50,
+      customerShare: 50,
+    });
+    // The API keeps two decimals and refuses more.
+    expect(dialog.form.controls['rateBelowThreshold'].invalid).toBe(true);
+    dialog.form.controls['rateBelowThreshold'].setValue(1.3);
+
+    dialog.submit();
+
+    expect(lists.create).toHaveBeenCalledWith(
+      'incentiveSchemes',
+      expect.objectContaining({
+        code: 'FEE',
+        kind: 'InvoiceDiscount',
+        percent: 50,
+        threshold: 2000,
+      }),
+    );
+  });
+
+  it('keeps the calculation of an incentive scheme, and the customer’s share once quotes show it', () => {
+    const unused = setup({ config: REFERENCE_LISTS.incentiveSchemes, entry: discount });
+    expect(unused.form.controls['kind'].disabled).toBe(true);
+    expect(unused.form.controls['customerShare'].enabled).toBe(true);
+
+    TestBed.resetTestingModule();
+    const used = setup({
+      config: REFERENCE_LISTS.incentiveSchemes,
+      entry: { ...discount, quotes: 3 } as IncentiveSchemeAdmin,
+    });
+    expect(used.form.controls['customerShare'].disabled).toBe(true);
+    used.form.controls['rateAboveThreshold'].setValue(1.25);
+    expect(used.form.controls['customerShare'].disabled).toBe(true);
+
+    used.submit();
+
+    expect(lists.update).toHaveBeenCalledWith(
+      'incentiveSchemes',
+      9,
+      expect.objectContaining({ percent: 50, rateAboveThreshold: 1.25, kind: 'InvoiceDiscount' }),
     );
   });
 

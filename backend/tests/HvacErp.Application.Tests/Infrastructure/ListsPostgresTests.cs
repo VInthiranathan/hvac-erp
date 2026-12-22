@@ -12,14 +12,16 @@ namespace HvacErp.Application.Tests.Infrastructure;
 /// <summary>
 /// The quote, repair and installation lists on a real Postgres: every sort (the status order read from
 /// the lookup table, a repair's total summed from its lines), the search, the filters and the projections
-/// translate to SQL, and the totals count the caller's company only. Runs only when
-/// <c>POSTGRES_TEST_CONNECTION</c> is set.
+/// translate to SQL, and the totals count the caller's company only; the store column and filter for a
+/// member of two stores, which never reach a store outside theirs; an incentive scheme's quote count,
+/// over every store of its company; the product list; the F-Gas register and its totals. Runs only when <c>POSTGRES_TEST_CONNECTION</c> is set.
 /// </summary>
 public class ListsPostgresTests
 {
     private const int Rows = 60;
     private const int OtherTenantId = 2;
     private const int OtherStoreId = 2;
+    private const int BranchId = 3;
     private static readonly DateTime Start = new(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly string? Server = Environment.GetEnvironmentVariable("POSTGRES_TEST_CONNECTION");
     private static readonly string[] QuoteStatuses =
@@ -65,6 +67,10 @@ public class ListsPostgresTests
             }
             db.Add(repair);
 
+            // Quotes hold the odd ones, repairs the even ones: 30 of each.
+            var gas = new FGasRecord { GasType = n % 3 == 0 ? "r32" : "R32", KilogramsOfGas = 1.5m, IsRefill = n % 2 == 0, RecordedAt = Start.AddHours(n) };
+            (n % 2 == 0 ? repair.FGasRecords : quote.FGasRecords).Add(gas);
+
             if (quote.CurrentStatus == QuoteStatusCodes.Confirmed)
             {
                 var installation = new ScheduledInstallation
@@ -105,11 +111,164 @@ public class ListsPostgresTests
             await QuotesAsync(new QuoteService(db, new QuoteNumberingService(db), new QuotePricingService(db), new FakeCurrentUser()));
             await RepairsAsync(new RepairService(db, new FakeCurrentUser()));
             await InstallationsAsync(new InstallationService(db, new FakeCurrentUser(), new RecordingCalendarNotifier()));
+            await FGasRegisterAsync(new FGasRecordService(db, new FakeCurrentUser(), TimeProvider.System));
         }
         finally
         {
             await db.Database.EnsureDeletedAsync();
         }
+    }
+
+    [Fact]
+    public async Task A_member_of_two_stores_sees_and_sorts_by_each_row_s_store_and_filters_within_theirs()
+    {
+        if (Server is null) return;
+
+        var database = $"hvac_erp_list_stores_{Guid.NewGuid():N}";
+        await using var db = Open(database);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await db.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO stores (id, tenant_id, name, is_active, created_at) VALUES ({BranchId}, {Tenant.DefaultId}, 'Branch', true, now());
+                INSERT INTO tenants (id, name, is_active, created_at) VALUES ({OtherTenantId}, 'Other company', true, now());
+                INSERT INTO stores (id, tenant_id, name, is_active, created_at) VALUES ({OtherStoreId}, {OtherTenantId}, 'Elsewhere', true, now());
+                """);
+            await SeedCompanyAsync(db); // the main store
+            await using (var other = Open(database, FixedTenantContext.For(OtherTenantId, OtherStoreId)))
+            {
+                await SeedCompanyAsync(other);
+            }
+            await using (var branch = Open(database, FixedTenantContext.For(Tenant.DefaultId, BranchId)))
+            {
+                var client = await branch.Clients.FirstAsync(c => c.Code == "CL1");
+                var quote = new Quote
+                {
+                    Client = client, Number = 1, Version = 1, CreatedAt = Start, CurrentStatus = QuoteStatusCodes.Confirmed, FinalPrice = 1m,
+                };
+                branch.AddRange(
+                    quote,
+                    new ScheduledInstallation { Quote = quote, Date = Start },
+                    new Repair { Client = client, InsertedAt = Start, Description = "Branch repair", Type = RepairType.Repair });
+                await branch.SaveChangesAsync();
+            }
+
+            // Both stores, neither selected: what the lists show as "All stores".
+            await using var both = Open(database, FixedTenantContext.For(Tenant.DefaultId, [Store.DefaultId, BranchId]));
+            var quotes = new QuoteService(both, new QuoteNumberingService(both), new QuotePricingService(both), new FakeCurrentUser());
+            var repairs = new RepairService(both, new FakeCurrentUser());
+            var installations = new InstallationService(both, new FakeCurrentUser(), new RecordingCalendarNotifier());
+
+            var byStore = await quotes.ListAsync(new QuoteListQuery { Sort = "store", Size = 100 });
+            Assert.Equal(Rows + 1, byStore.Total);
+            Assert.Equal((BranchId, "Branch"), (byStore.Items[0].StoreId, byStore.Items[0].StoreName));
+            Assert.All(byStore.Items.Skip(1), q => Assert.Equal((Store.DefaultId, "Main store"), (q.StoreId, q.StoreName)));
+            Assert.Equal("Branch", (await quotes.ListAsync(new QuoteListQuery { Sort = "store:desc", Size = 100 })).Items[^1].StoreName);
+            Assert.Equal(Rows, (await quotes.ListAsync(new QuoteListQuery { StoreId = Store.DefaultId })).Total);
+            Assert.Equal([1], (await quotes.ListAsync(new QuoteListQuery { StoreId = BranchId })).Items.Select(q => q.Number));
+
+            Assert.Equal("Branch", (await repairs.ListAsync(new RepairListQuery { Sort = "store" })).Items[0].StoreName);
+            Assert.Equal(["Branch repair"], (await repairs.ListAsync(new RepairListQuery { StoreId = BranchId })).Items.Select(r => r.Description));
+
+            Assert.Equal("Branch", (await installations.ListAsync(new InstallationListQuery { Sort = "store" })).Items[0].StoreName);
+            Assert.Equal(Rows / 4, (await installations.ListAsync(new InstallationListQuery { StoreId = Store.DefaultId })).Total);
+
+            var gas = new FGasRecordService(both, new FakeCurrentUser(), TimeProvider.System);
+            Assert.Equal(Store.DefaultId, (await gas.ListRegisterAsync(new FGasRegisterQuery { Sort = "store:desc" })).Items[0].StoreId);
+            Assert.Equal(0, (await gas.ListRegisterAsync(new FGasRegisterQuery { StoreId = BranchId })).Total);
+            Assert.Empty(await gas.GetRegisterTotalsAsync(new FGasRegisterQuery { StoreId = OtherStoreId }));
+
+            // Another company's store: the filter narrows, it never widens.
+            Assert.Equal(0, (await quotes.ListAsync(new QuoteListQuery { StoreId = OtherStoreId })).Total);
+            Assert.Equal(0, (await repairs.ListAsync(new RepairListQuery { StoreId = OtherStoreId })).Total);
+            Assert.Equal(0, (await installations.ListAsync(new InstallationListQuery { StoreId = OtherStoreId })).Total);
+
+            // A member of the main store only does not see the branch even when asking for it.
+            Assert.Equal(0, (await new RepairService(db, new FakeCurrentUser()).ListAsync(new RepairListQuery { StoreId = BranchId })).Total);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [Fact]
+    public async Task An_incentive_scheme_counts_its_quotes_in_every_store_of_its_company_only()
+    {
+        if (Server is null) return;
+
+        var database = $"hvac_erp_list_schemes_{Guid.NewGuid():N}";
+        await using var db = Open(database);
+        try
+        {
+            await db.Database.MigrateAsync();
+            await db.Database.ExecuteSqlRawAsync($"""
+                INSERT INTO stores (id, tenant_id, name, is_active, created_at) VALUES ({BranchId}, {Tenant.DefaultId}, 'Branch', true, now());
+                INSERT INTO tenants (id, name, is_active, created_at) VALUES ({OtherTenantId}, 'Other company', true, now());
+                INSERT INTO stores (id, tenant_id, name, is_active, created_at) VALUES ({OtherStoreId}, {OtherTenantId}, 'Elsewhere', true, now());
+                """);
+            var discount = new UpsertIncentiveSchemeRequest("DISCOUNT", "Invoice discount", IncentiveKinds.InvoiceDiscount, 1, Percent: 50m,
+                Threshold: 0m, RateBelowThreshold: 1.3m, RateAboveThreshold: 1.25m, RoundingStep: 0.01m);
+
+            static async Task CarryAsync(AppDbContext store, string client, int schemeId)
+            {
+                var quote = new Quote { Client = new Client { Code = client, FullName = client }, Number = 1, Version = 1 };
+                quote.Incentives.Add(new QuoteIncentive { IncentiveSchemeId = schemeId, Amount = 100m });
+                store.Add(quote);
+                await store.SaveChangesAsync();
+            }
+
+            // Working in the main store, the Admin still sees the branch's quote in the count.
+            var sut = new CatalogueService(db);
+            var scheme = await sut.CreateIncentiveSchemeAsync(discount);
+            await sut.CreateIncentiveSchemeAsync(new UpsertIncentiveSchemeRequest("FEE", "Fee", IncentiveKinds.QuoteAmount, 2));
+            await CarryAsync(db, "MAIN", scheme.Id);
+            await using (var branch = Open(database, FixedTenantContext.For(Tenant.DefaultId, BranchId)))
+            {
+                await CarryAsync(branch, "BRANCH", scheme.Id);
+            }
+            await using (var other = Open(database, FixedTenantContext.For(OtherTenantId, OtherStoreId)))
+            {
+                await CarryAsync(other, "OTHER", (await new CatalogueService(other).CreateIncentiveSchemeAsync(discount)).Id);
+            }
+
+            foreach (var sort in new[] { "sortOrder", "label:desc", "code", "kind" })
+            {
+                var page = await sut.ListIncentiveSchemesAsync(new ReferenceListQuery { Sort = sort });
+                // Next to the default schemes the migrations give the first company.
+                Assert.Equal([("DISCOUNT", 2), ("FEE", 0)],
+                    page.Items.Where(s => s.Code is "DISCOUNT" or "FEE").Select(s => (s.Code, s.Quotes)));
+            }
+            await Assert.ThrowsAsync<ConflictException>(() => sut.UpdateIncentiveSchemeAsync(scheme.Id, discount with { Percent = 40m }));
+            await Assert.ThrowsAsync<ConflictException>(() => sut.DeleteIncentiveSchemeAsync(scheme.Id));
+
+            await ProductsAsync(new CatalogueService(db), new ProductAdminService(db, new FakeStorage()));
+            await using (var other = Open(database, FixedTenantContext.For(OtherTenantId, OtherStoreId)))
+            {
+                Assert.Equal(0, (await new ProductAdminService(other, new FakeStorage()).ListAsync(new ProductListQuery())).Total);
+            }
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private static async Task ProductsAsync(CatalogueService catalogue, ProductAdminService sut)
+    {
+        var list = await catalogue.CreatePriceListAsync(new UpsertPriceListRequest("Lab", 22m, 0m, 0m, 0m, 0m, 0m, false, null));
+        await sut.CreateAsync(new UpsertProductRequest(list.Id, "Zephyr", "Z-35", ProductCategories.Outdoor, 900m, Power: 3.5m, Stock: 2));
+        await sut.CreateAsync(new UpsertProductRequest(list.Id, "Zephyr", "Z-25", ProductCategories.Indoor, 400m, Ean: "4548848000000", Stock: 9));
+
+        foreach (var sort in new[] { null, "brand", "model", "price", "stock:desc" })
+        {
+            var page = await sut.ListAsync(new ProductListQuery { Sort = sort, PriceListId = list.Id });
+            Assert.Equal(["Z-25", "Z-35"], page.Items.Select(p => p.Model));
+        }
+        Assert.Equal(3.5m, Assert.Single((await sut.ListAsync(new ProductListQuery { Search = "35 zephyr", Active = true })).Items).Power);
+        Assert.Equal("Z-25", Assert.Single((await sut.ListAsync(new ProductListQuery { Search = "4548848", Category = "Indoor" })).Items).Model);
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            sut.CreateAsync(new UpsertProductRequest(list.Id, "ZEPHYR", "z-25", ProductCategories.Indoor, 1m)));
     }
 
     private static async Task QuotesAsync(QuoteService sut)
@@ -183,5 +342,24 @@ public class ListsPostgresTests
 
         var calendar = await sut.GetCalendarAsync(Start.AddDays(7), Start.AddDays(15));
         Assert.Equal(["7/1", "11/1", "15/1"], calendar.Select(i => i.QuoteNumber));
+    }
+
+    private static async Task FGasRegisterAsync(FGasRecordService sut)
+    {
+        var newest = await sut.ListRegisterAsync(new FGasRegisterQuery());
+        Assert.Equal((Rows, "Client 1", "TopUp"), (newest.Total, newest.Items[0].ClientName, newest.Items[0].Type));
+        Assert.Equal(($"#{newest.Items[0].RepairId}", "59/1"), (newest.Items[0].Reference, newest.Items[1].Reference));
+
+        foreach (var sort in new[] { "recordedAt", "client", "client:desc", "gas", "kilograms:desc", "co2:desc", "store" })
+        {
+            Assert.Equal(25, (await sut.ListRegisterAsync(new FGasRegisterQuery { Sort = sort })).Items.Count);
+        }
+
+        Assert.Equal(Rows, (await sut.ListRegisterAsync(new FGasRegisterQuery { GasType = "r32" })).Total);
+        Assert.Equal(Rows / 3, (await sut.ListRegisterAsync(new FGasRegisterQuery { Search = "cl2" })).Total);
+        Assert.Equal(12, (await sut.ListRegisterAsync(new FGasRegisterQuery { From = Start.AddHours(13), To = Start.AddHours(25) })).Total);
+        Assert.Equal(Rows / 2, (await sut.ListRegisterAsync(new FGasRegisterQuery { Type = "InitialCharge" })).Total);
+        Assert.Equal(0, (await sut.ListRegisterAsync(new FGasRegisterQuery { TechnicianId = 1 })).Total);
+        Assert.Equal([new FGasTotalDto("R32", Rows, Rows * 1.5m, Rows / 2 * 1.5m, 0m, null)], await sut.GetRegisterTotalsAsync(new FGasRegisterQuery()));
     }
 }

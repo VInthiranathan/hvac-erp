@@ -1,5 +1,14 @@
 import { CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -28,6 +37,8 @@ import { apiErrorMessage } from '../../../core/utils/api-error';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CrewsComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly lookups = inject(LookupsService);
   private readonly lists = inject(ReferenceListsService);
   private readonly snackbar = inject(SnackbarService);
@@ -62,19 +73,33 @@ export class CrewsComponent {
     this.status.set('loading');
     this.lookups.getInstallers().subscribe({
       next: (installers) => {
-        this.installers.set(installers);
+        this.installers.set(installers.filter((installer) => installer.active));
         this.status.set('ready');
       },
       error: () => this.status.set('error'),
     });
   }
 
-  move(installer: Installer, crew: number | null): void {
+  move(installer: Installer, crew: number | null, restoreFocus = false): void {
     if (this.saving() || (installer.crew ?? null) === crew) return;
     this.saving.set(true);
     this.lists
       .setInstallerCrew(installer.id, crew)
-      .pipe(finalize(() => this.saving.set(false)))
+      .pipe(
+        finalize(() => {
+          this.saving.set(false);
+          if (restoreFocus) {
+            afterNextRender(
+              () => {
+                this.host.nativeElement
+                  .querySelector<HTMLButtonElement>(`[data-move-id="${installer.id}"]`)
+                  ?.focus();
+              },
+              { injector: this.injector },
+            );
+          }
+        }),
+      )
       .subscribe({
         next: (saved) => {
           this.installers.update((rows) => rows.map((row) => (row.id === saved.id ? saved : row)));

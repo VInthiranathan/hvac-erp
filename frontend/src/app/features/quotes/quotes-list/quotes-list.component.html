@@ -13,7 +13,7 @@
     label="quotes.title"
     searchLabel="quotes.search"
     emptyText="quotes.empty"
-    [columns]="columns"
+    [columns]="columns()"
     [summary]="summary"
     [query]="query"
     [list]="quotes"
@@ -49,6 +49,27 @@
         }
       </mat-select>
     </mat-form-field>
+
+    <mat-form-field hvacTableFilters appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'quotes.followUps.due' | transloco }}</mat-label>
+      <mat-select
+        [value]="query.state().filters.followUp ?? null"
+        (selectionChange)="query.setFilter('followUp', $event.value)"
+      >
+        <mat-option [value]="null">{{ 'table.any' | transloco }}</mat-option>
+        @for (whose of followUps; track whose) {
+          <mat-option [value]="whose">{{ 'quotes.followUps.' + whose | transloco }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (stores().length > 0) {
+      <hvac-store-filter
+        hvacTableFilters
+        [value]="query.state().filters.storeId ?? null"
+        (valueChange)="query.setFilter('storeId', $event)"
+      />
+    }
 
     <ng-template hvacCell="department" let-quote>
       {{ 'quotes.departments.' + quote.department | transloco }}

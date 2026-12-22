@@ -18,10 +18,13 @@ const repair = (id: number, extra: Partial<RepairListItem> = {}): RepairListItem
   status: 'New',
   clientId: 1,
   clientName: 'Bianchi',
+  brand: null,
   description: 'Leak',
   urgent: false,
   insertedAt: '2026-12-01T10:00:00Z',
   total: 80,
+  storeId: 1,
+  storeName: 'Main',
   ...extra,
 });
 
@@ -65,7 +68,7 @@ describe('RepairsListComponent', () => {
               ]),
           },
         },
-        { provide: CurrentUserService, useValue: { role: signal(role) } },
+        { provide: CurrentUserService, useValue: { role: signal(role), listStores: signal([]) } },
         { provide: SnackbarService, useValue: snackbar },
         {
           provide: ActivatedRoute,

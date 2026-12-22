@@ -41,7 +41,7 @@ public class LookupsController(ILookupService lookups) : ControllerBase
     public async Task<ActionResult<List<ExtraTypeDto>>> GetExtraTypes(CancellationToken cancellationToken) =>
         Ok(await lookups.GetExtraTypesAsync(cancellationToken));
 
-    /// <summary>Incentive schemes a quote (or a quote line) can carry, with their calculation parameters.</summary>
+    /// <summary>Incentive schemes a quote can carry, with their calculation parameters; retired ones with <c>active</c> false, for the quotes that have them.</summary>
     [HttpGet("incentive-schemes")]
     public async Task<ActionResult<List<IncentiveSchemeDto>>> GetIncentiveSchemes(CancellationToken cancellationToken) =>
         Ok(await lookups.GetIncentiveSchemesAsync(cancellationToken));
@@ -80,6 +80,16 @@ public class LookupsController(ILookupService lookups) : ControllerBase
     [HttpGet("day-slots")]
     public async Task<ActionResult<List<LookupItemDto>>> GetDaySlots(CancellationToken cancellationToken) =>
         Ok(await lookups.GetDaySlotsAsync(cancellationToken));
+
+    /// <summary>Refrigerants with their global warming potential and safety class; retired ones too (<c>active</c> false).</summary>
+    [HttpGet("refrigerants")]
+    public async Task<ActionResult<List<RefrigerantDto>>> GetRefrigerants(CancellationToken cancellationToken) =>
+        Ok(await lookups.GetRefrigerantsAsync(cancellationToken));
+
+    /// <summary>Kinds of F-Gas record and which way the gas goes in each; retired ones too (<c>active</c> false).</summary>
+    [HttpGet("fgas-record-types")]
+    public async Task<ActionResult<List<FGasRecordTypeDto>>> GetFGasRecordTypes(CancellationToken cancellationToken) =>
+        Ok(await lookups.GetFGasRecordTypesAsync(cancellationToken));
 
     /// <summary>
     /// HVAC units with their discount ladders, for the quote form's pickers: active units of

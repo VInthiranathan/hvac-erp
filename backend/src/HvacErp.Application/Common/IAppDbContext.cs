@@ -27,6 +27,7 @@ public interface IAppDbContext
     DbSet<ProductPriceList> ProductPriceLists { get; }
     DbSet<PriceListDiscountTier> PriceListDiscountTiers { get; }
     DbSet<Product> Products { get; }
+    DbSet<ProductPrice> ProductPrices { get; }
     DbSet<ServiceItem> ServiceItems { get; }
     DbSet<ExtraType> ExtraTypes { get; }
     DbSet<IncentiveScheme> IncentiveSchemes { get; }
@@ -38,6 +39,8 @@ public interface IAppDbContext
     DbSet<DuctSystemType> DuctSystemTypes { get; }
     DbSet<QuoteDepartment> QuoteDepartments { get; }
     DbSet<DaySlot> DaySlots { get; }
+    DbSet<Refrigerant> Refrigerants { get; }
+    DbSet<FGasRecordType> FGasRecordTypes { get; }
 
     DbSet<Quote> Quotes { get; }
     DbSet<QuoteProduct> QuoteProducts { get; }
@@ -49,6 +52,7 @@ public interface IAppDbContext
     DbSet<ErpOrderExport> ErpOrderExports { get; }
     DbSet<QuoteStatusEvent> QuoteStatusEvents { get; }
     DbSet<QuoteAttachment> QuoteAttachments { get; }
+    DbSet<QuoteFollowUp> QuoteFollowUps { get; }
 
     DbSet<Repair> Repairs { get; }
     DbSet<RepairServiceItem> RepairServiceItems { get; }
@@ -56,6 +60,7 @@ public interface IAppDbContext
     DbSet<RepairStatusEvent> RepairStatusEvents { get; }
 
     DbSet<FGasRecord> FGasRecords { get; }
+    DbSet<FGasRecordVoid> FGasRecordVoids { get; }
 
     DbSet<ScheduledInstallation> ScheduledInstallations { get; }
     DbSet<InstallationInstaller> InstallationInstallers { get; }

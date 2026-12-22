@@ -1,22 +1,23 @@
+import type { ApiSchemas, Narrow } from '../api/api-types';
+import { IncentiveKind, ProductCategory } from './lookup.model';
+
+/** A product for the Admin: every field of the catalogue entry (`ProductAdminDto`). */
+export type ProductAdmin = Narrow<
+  ApiSchemas['ProductAdminDto'],
+  { category: ProductCategory | null }
+>;
+
+/** What a product cost from `validFrom` on, until the next change (`ProductPriceDto`). */
+export type ProductPrice = ApiSchemas['ProductPriceDto'];
+
 /** A product type for the Admin, with how many service items it classifies (`ProductTypeAdminDto`). */
-export interface ProductTypeAdmin {
-  id: number;
-  name: string;
-  description?: string | null;
-  serviceItems: number;
-}
+export type ProductTypeAdmin = ApiSchemas['ProductTypeAdminDto'];
 
 /** A price list for the Admin: figures, the discount ladder in order, products using it (`PriceListAdminDto`). */
-export interface PriceListAdmin {
-  id: number;
-  description: string;
-  vat: number;
-  markup: number;
-  initialDiscount: number;
-  transportFee: number;
-  wasteDisposalFee: number;
-  depositFee: number;
-  coversExternalCode: boolean;
-  discountTiers: number[];
-  products: number;
-}
+export type PriceListAdmin = ApiSchemas['PriceListAdminDto'];
+
+/** An incentive scheme for the Admin: its calculation, its PDF texts, quotes carrying it (`IncentiveSchemeAdminDto`). */
+export type IncentiveSchemeAdmin = Narrow<
+  ApiSchemas['IncentiveSchemeAdminDto'],
+  { kind: IncentiveKind }
+>;

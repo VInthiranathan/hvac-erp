@@ -27,11 +27,14 @@ public class QuoteService(
         .Add("client", q => q.Client.FullName)
         .Add("department", q => q.Department)
         .Add("status", q => context.QuoteStatuses.Where(s => s.Code == q.CurrentStatus).Select(s => s.SortOrder).FirstOrDefault())
-        .Add("finalPrice", q => q.FinalPrice);
+        .Add("finalPrice", q => q.FinalPrice)
+        .Add("store", q => context.Stores.Where(s => s.Id == q.StoreId).Select(s => s.Name).FirstOrDefault());
 
-    private static readonly System.Linq.Expressions.Expression<Func<Quote, QuoteListItemDto>> ToListItem = q => new QuoteListItemDto(
+    // Per instance too: the store name is read through this request's context.
+    private System.Linq.Expressions.Expression<Func<Quote, QuoteListItemDto>> ToListItem => q => new QuoteListItemDto(
         q.Id, q.Number, q.Version, q.Revision, q.ClientId, q.Client.FullName, q.Client.Code,
-        q.Department, q.CreatedAt, q.CurrentStatus, q.FinalPrice);
+        q.Department, q.CreatedAt, q.CurrentStatus, q.FinalPrice,
+        q.StoreId, context.Stores.Where(s => s.Id == q.StoreId).Select(s => s.Name).FirstOrDefault() ?? "");
 
     public async Task<PagedResult<QuoteListItemDto>> ListAsync(QuoteListQuery request, CancellationToken cancellationToken = default)
     {
@@ -62,6 +65,20 @@ public class QuoteService(
             query = query.Where(q => q.Department == request.Department);
         }
 
+        // Narrows within the stores the tenancy filter already allows; it can never reach another store.
+        if (request.StoreId is { } storeId)
+        {
+            query = query.Where(q => q.StoreId == storeId);
+        }
+
+        if (request.FollowUpBy is { } followUpBy)
+        {
+            var day = QuoteFollowUpService.Day(followUpBy);
+            var mine = request.FollowUpMine == true;
+            var me = currentUser.ProfileId();
+            query = query.Where(q => q.FollowUps.Any(f => f.DoneAt == null && f.DueDate <= day && (!mine || f.OwnerId == me)));
+        }
+
         return await query.ToPageAsync(request, listSort, ToListItem, cancellationToken);
     }
 
@@ -81,19 +98,52 @@ public class QuoteService(
         await ApplyRequestAsync(quote, request, cancellationToken);
         await pricing.PriceAsync(quote, cancellationToken);
 
-        // Numbering reads the store's series (the next free number, the client's versions and
-        // revisions) and the insert claims it: hold the store's lock across both, so two people
-        // creating quotes at once never pick the same number.
-        await using (var series = await context.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, quote.StoreId, cancellationToken))
+        return await AddNumberedAsync(quote, () => numbering.AssignNumberingAsync(quote, cancellationToken), cancellationToken);
+    }
+
+    public async Task<QuoteDetailDto> CreateRevisionAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var source = await LoadDetailedAsync(id, cancellationToken);
+        var copy = await CopyAsync(source, source.ClientId, cancellationToken);
+        return await AddNumberedAsync(copy, () => numbering.AssignRevisionAsync(copy, source, cancellationToken), cancellationToken);
+    }
+
+    public async Task<QuoteDetailDto> CreateVersionAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var source = await LoadDetailedAsync(id, cancellationToken);
+        var copy = await CopyAsync(source, source.ClientId, cancellationToken);
+        return await AddNumberedAsync(copy, () => numbering.AssignVersionAsync(copy, source, cancellationToken), cancellationToken);
+    }
+
+    public async Task<QuoteDetailDto> DuplicateAsync(int id, DuplicateQuoteRequest request, CancellationToken cancellationToken = default)
+    {
+        var source = await LoadDetailedAsync(id, cancellationToken);
+        var clientId = request.ClientId ?? source.ClientId;
+        if (clientId != source.ClientId)
         {
-            await numbering.AssignNumberingAsync(quote, cancellationToken);
-            context.Quotes.Add(quote);
-            await context.SaveChangesAsync(cancellationToken);
-            await series.CommitAsync(cancellationToken);
+            _ = await context.Clients.FindAsync([clientId], cancellationToken)
+                ?? throw new NotFoundException(nameof(Client), clientId);
         }
 
-        var reloaded = await LoadDetailedAsync(quote.Id, cancellationToken);
-        return reloaded.ToDetailDto();
+        var copy = await CopyAsync(source, clientId, cancellationToken);
+        return await AddNumberedAsync(copy, () => numbering.AssignNewNumberAsync(copy, cancellationToken), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<QuoteListItemDto>> GetSeriesAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var quote = await context.Quotes
+            .Where(q => q.Id == id)
+            .Select(q => new { q.StoreId, q.Number })
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException(nameof(Quote), id);
+
+        // Not paged: a number holds one client's alternatives and their corrections, a handful of rows.
+        return await context.Quotes
+            .Where(q => q.StoreId == quote.StoreId && q.Number == quote.Number)
+            .OrderBy(q => q.Version)
+            .ThenBy(q => q.Revision)
+            .Select(ToListItem)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<QuoteDetailDto> UpdateAsync(int id, UpsertQuoteRequest request, CancellationToken cancellationToken = default)
@@ -112,6 +162,9 @@ public class QuoteService(
             throw new BusinessRuleException("A confirmed quote can no longer be edited — create a new revision instead.");
         }
 
+        // Where the quote sits in its series is settled when it is created, not by an edit.
+        request = request with { ParentQuoteId = quote.ParentQuoteId };
+
         context.QuoteProducts.RemoveRange(quote.Products);
         context.DuctedUnitOutlets.RemoveRange(quote.DuctedUnits.SelectMany(d => d.Outlets));
         context.DuctedUnits.RemoveRange(quote.DuctedUnits);
@@ -119,8 +172,9 @@ public class QuoteService(
         context.QuoteExtras.RemoveRange(quote.Extras);
         // Customer acceptances are not part of the edit form: they survive a save.
         var previousIncentives = quote.Incentives.ToDictionary(i => i.IncentiveSchemeId);
-        // A retired service item or extra the quote already has may stay on it.
+        // A retired product, service item or extra the quote already has may stay on it.
         var previous = new QuoteLines(
+            quote.Products.Select(p => p.ProductId).ToList(),
             quote.ServiceItems.Select(s => s.ServiceItemId).ToList(),
             quote.Extras.Select(e => e.ExtraTypeId).ToList());
         context.QuoteIncentives.RemoveRange(quote.Incentives);
@@ -150,6 +204,10 @@ public class QuoteService(
     {
         var quote = await GetTrackedAsync(id, cancellationToken);
         AppendStatusEvent(quote, QuoteStatusCodes.Recalled, request.Notes);
+        if (request.FollowUpDate is { } date)
+        {
+            quote.FollowUps.Add(QuoteFollowUpService.New(date, request.Notes, currentUser));
+        }
         await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -199,10 +257,22 @@ public class QuoteService(
             throw new BusinessRuleException("This quote has a scheduled installation — remove it from the calendar first.");
         }
 
+        // Later versions and revisions point at the first quote of their number.
+        if (await context.Quotes.AnyAsync(q => q.ParentQuoteId == id, cancellationToken))
+        {
+            throw new BusinessRuleException("Other versions or revisions were made from this quote — delete those first.");
+        }
+
         // Deleting would cascade to the export row and lose the only trace of an order the ERP holds.
         if (await context.ErpOrderExports.AnyAsync(e => e.QuoteId == id && e.Status == ErpExportStatuses.Sent, cancellationToken))
         {
             throw new BusinessRuleException("This quote's order is already in the ERP, so it can no longer be deleted.");
+        }
+
+        // The register keeps every record, voided or not, and deleting would cascade to them.
+        if (await context.FGasRecords.AnyAsync(f => f.QuoteId == id, cancellationToken))
+        {
+            throw new BusinessRuleException("This quote has F-Gas records, which must be kept, so it can no longer be deleted.");
         }
 
         // The quote's files go with it, after the rows: a leftover file is clutter, a leftover row
@@ -245,6 +315,78 @@ public class QuoteService(
         }
     }
 
+    /// <summary>
+    /// A new draft with the source's content, in the source's store, priced from today's catalogue. What
+    /// happened to the source stays with it: status history, customer acceptances, PDF, attachments,
+    /// appointments and ERP order. The installation site is left out for another client.
+    /// </summary>
+    private async Task<Quote> CopyAsync(Quote source, int clientId, CancellationToken cancellationToken)
+    {
+        var from = source.ToDetailDto();
+        var sameClient = clientId == source.ClientId;
+        var request = new UpsertQuoteRequest(
+            clientId,
+            from.OperatorId,
+            ParentQuoteId: null,
+            from.Department,
+            from.Predisposed,
+            from.Vat,
+            from.ManualDiscount,
+            sameClient ? from.InstallationAddress : null,
+            sameClient ? from.InstallationCity : null,
+            sameClient ? from.InstallationPositionNotes : null,
+            from.Products.Select(p => new QuoteProductInput(p.ProductId, p.Role, p.Quantity)).ToList(),
+            from.DuctedUnits.Select(d => new DuctedUnitInput(
+                d.CloudQuantity, d.PlenumQuantity, d.HasFlexibleHose, d.FlexibleHoseQuantity, d.HasRigidHose,
+                d.RigidHoseQuantity, d.RemoteQuantity,
+                d.Outlets.OrderBy(o => o.Position).Select(o => new DuctedUnitOutletInput(o.Position, o.SystemType, o.VentCount)).ToList())).ToList(),
+            from.ServiceItems.Select(s => new QuoteServiceItemInput(s.ServiceItemId, s.Quantity)).ToList(),
+            from.Extras.Select(e => new QuoteExtraInput(e.ExtraTypeId, e.Quantity)).ToList(),
+            sameClient ? from.FloorPlanSketch : null,
+            from.Incentives.Select(i => new QuoteIncentiveInput(i.IncentiveSchemeId, i.Mode, i.Value)).ToList());
+
+        // What has been retired since may stay, as it does when the source itself is edited.
+        var copy = new Quote
+        {
+            ClientId = clientId,
+            StoreId = source.StoreId,
+            OperatorId = source.OperatorId,
+            Vat = source.Vat,
+            Department = source.Department,
+        };
+        var carried = new QuoteLines(
+            source.Products.Select(p => p.ProductId).ToList(),
+            source.ServiceItems.Select(s => s.ServiceItemId).ToList(),
+            source.Extras.Select(e => e.ExtraTypeId).ToList());
+        await ApplyRequestAsync(copy, request, cancellationToken, source.Incentives.ToDictionary(i => i.IncentiveSchemeId), carried);
+        foreach (var incentive in copy.Incentives)
+        {
+            // The customer accepted the source's amounts, not these.
+            incentive.Confirmed = false;
+        }
+        await pricing.PriceAsync(copy, cancellationToken);
+        return copy;
+    }
+
+    /// <summary>
+    /// Numbers and saves a new quote. Numbering reads the store's series (the next free number, the
+    /// client's versions and revisions) and the insert claims it: the store's lock is held across both,
+    /// so two people creating quotes at once never pick the same number.
+    /// </summary>
+    private async Task<QuoteDetailDto> AddNumberedAsync(Quote quote, Func<Task> assignNumber, CancellationToken cancellationToken)
+    {
+        await using (var series = await context.BeginExclusiveAsync(ExclusiveScope.QuoteNumbers, quote.StoreId, cancellationToken))
+        {
+            await assignNumber();
+            context.Quotes.Add(quote);
+            await context.SaveChangesAsync(cancellationToken);
+            await series.CommitAsync(cancellationToken);
+        }
+
+        var reloaded = await LoadDetailedAsync(quote.Id, cancellationToken);
+        return reloaded.ToDetailDto();
+    }
+
     private async Task<Quote> GetTrackedAsync(int id, CancellationToken cancellationToken) =>
         await context.Quotes
             .Include(q => q.StatusEvents)
@@ -262,6 +404,7 @@ public class QuoteService(
             .Include(q => q.Incentives).ThenInclude(i => i.IncentiveScheme)
             .Include(q => q.StatusEvents)
             .Include(q => q.Attachments)
+            .Include(q => q.FollowUps).ThenInclude(f => f.Owner)
             .FirstOrDefaultAsync(q => q.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Quote), id);
 
@@ -276,6 +419,8 @@ public class QuoteService(
         var schemes = await LoadRequestedSchemesAsync(request, previousIncentives, cancellationToken);
 
         await context.EnsureOfferedOperatorAsync(request.OperatorId, quote.OperatorId, cancellationToken);
+        await context.EnsureOfferedProductsAsync(
+            request.Products.Select(p => p.ProductId), previousLines?.ProductIds ?? [], cancellationToken);
         await context.EnsureOfferedServiceItemsAsync(
             request.ServiceItems.Select(s => s.ServiceItemId), previousLines?.ServiceItemIds ?? [], cancellationToken);
         await context.EnsureOfferedExtraTypesAsync(
@@ -440,6 +585,7 @@ public class QuoteService(
         return schemes;
     }
 
-    /// <summary>The service items and extra types a quote held before an edit.</summary>
-    private sealed record QuoteLines(IReadOnlyCollection<int> ServiceItemIds, IReadOnlyCollection<int> ExtraTypeIds);
+    /// <summary>The products, service items and extra types a quote held before an edit.</summary>
+    private sealed record QuoteLines(
+        IReadOnlyCollection<int> ProductIds, IReadOnlyCollection<int> ServiceItemIds, IReadOnlyCollection<int> ExtraTypeIds);
 }

@@ -2,10 +2,18 @@
 
 <form [formGroup]="form" (ngSubmit)="submit()">
   <mat-dialog-content class="form-grid">
-    @for (field of config.fields; track field.key; let first = $first) {
+    @for (field of fields(); track field.key; let first = $first) {
+      @if (config.exampleBefore === field.key) {
+        <hvac-incentive-scheme-example class="span-2" [draft]="draft()" />
+      }
+      @if (field.part) {
+        <h3 class="span-2 reference-dialog__part">
+          {{ 'referenceLists.parts.' + field.part | transloco }}
+        </h3>
+      }
       @switch (field.type) {
         @case ('bool') {
-          <div class="reference-dialog__toggle">
+          <div class="reference-dialog__toggle" [class.span-2]="field.wide">
             <mat-slide-toggle [formControlName]="field.key">
               {{ 'referenceLists.fields.' + field.key | transloco }}
             </mat-slide-toggle>
@@ -50,6 +58,19 @@
             <p class="hvac-page__subtitle">{{ 'referenceLists.tiersHint' | transloco }}</p>
           </fieldset>
         }
+        @case ('date') {
+          <mat-form-field appearance="outline" [class.span-2]="field.wide">
+            <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
+            <input
+              matInput
+              [matDatepicker]="picker"
+              [formControlName]="field.key"
+              autocomplete="off"
+            />
+            <mat-datepicker-toggle matSuffix [for]="picker" />
+            <mat-datepicker #picker />
+          </mat-form-field>
+        }
         @default {
           <mat-form-field appearance="outline" [class.span-2]="field.wide">
             <mat-label>{{ 'referenceLists.fields.' + field.key | transloco }}</mat-label>
@@ -61,6 +82,18 @@
                   }
                   @for (option of options(field); track option.id) {
                     <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                  }
+                </mat-select>
+              }
+              @case ('choice') {
+                <mat-select
+                  [formControlName]="field.key"
+                  [attr.cdkFocusInitial]="first ? '' : null"
+                >
+                  @for (choice of field.choices; track choice) {
+                    <mat-option [value]="choice">{{
+                      'referenceLists.choices.' + field.key + '.' + choice | transloco
+                    }}</mat-option>
                   }
                 </mat-select>
               }
@@ -103,8 +136,12 @@
             @if (field.suffix) {
               <span matTextSuffix>{{ field.suffix }}</span>
             }
-            @if (isEdit && field.fixedOnEdit) {
-              <mat-hint>{{ 'referenceLists.fixedHint' | transloco }}</mat-hint>
+            @if (isFixed(field)) {
+              <mat-hint>{{
+                'referenceLists.' + (field.fixedHint ?? 'fixedHint') | transloco
+              }}</mat-hint>
+            } @else if (field.hint) {
+              <mat-hint>{{ 'referenceLists.' + field.hint | transloco }}</mat-hint>
             }
             @if (form.controls[field.key].invalid && form.controls[field.key].touched) {
               <mat-error>{{ 'referenceLists.invalid' | transloco }}</mat-error>
@@ -112,6 +149,29 @@
           </mat-form-field>
         }
       }
+    }
+
+    @if (config.photo) {
+      <h3 class="span-2 reference-dialog__part">
+        {{ 'referenceLists.parts.photo' | transloco }}
+      </h3>
+      @if (data.entry; as entry) {
+        <hvac-product-photo
+          class="span-2"
+          [productId]="entry.id"
+          [hasPhoto]="hasPhoto"
+          (changed)="data.changed?.()"
+        />
+      } @else {
+        <p class="span-2 hvac-page__subtitle">{{ 'referenceLists.photo.later' | transloco }}</p>
+      }
+    }
+
+    @if (config.priceHistory && data.entry; as entry) {
+      <h3 class="span-2 reference-dialog__part">
+        {{ 'referenceLists.parts.priceHistory' | transloco }}
+      </h3>
+      <hvac-product-prices class="span-2" [productId]="entry.id" />
     }
 
     @if (config.retire) {

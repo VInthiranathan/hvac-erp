@@ -1,8 +1,11 @@
 import recorded from '../../../demo/data.json';
 import { DemoApi, NOT_IN_DEMO } from './demo-api';
 import { DemoData, shiftDates, weeksSince } from './demo-data';
+import { ClientOverview } from '../core/models/client.model';
+import { FGasRegisterItem, FGasTotal } from '../core/models/fgas-record.model';
 import { QuoteDetail, UpsertQuoteRequest } from '../core/models/quote.model';
 import { PagedResult } from '../core/models/paging.model';
+import { toLocalDateIso } from '../core/utils/date.util';
 
 const data = recorded as unknown as DemoData;
 
@@ -63,6 +66,22 @@ describe('demo dates', () => {
 });
 
 describe('DemoApi lists', () => {
+  it('reassigns and unassigns a crew in both installer lists', () => {
+    const demo = api();
+    type InstallerRow = { id: number; crew: number | null };
+    const lookup = () => get<InstallerRow[]>(demo, '/lookups/installers');
+    const installer = lookup()[0];
+    const url = `/admin/installers/${installer.id}/crew`;
+    expect(call(demo, 'PUT', url, { crew: 100 }).status).toBe(400);
+    expect(call(demo, 'PUT', '/admin/installers/999999/crew', { crew: 2 }).status).toBe(404);
+    for (const crew of [installer.crew === 2 ? 3 : 2, null]) {
+      expect(call(demo, 'PUT', url, { crew }).body).toMatchObject({ id: installer.id, crew });
+      expect(lookup().find((row) => row.id === installer.id)?.crew).toBe(crew);
+      const reference = get<PagedResult<InstallerRow>>(demo, '/admin/installers?size=100');
+      expect(reference.items.find((row) => row.id === installer.id)?.crew).toBe(crew);
+    }
+  });
+
   it('pages, sorts and searches clients as the API does', () => {
     const demo = api();
     const first = get<PagedResult<{ fullName: string }>>(demo, '/clients?page=1&size=10');
@@ -93,6 +112,32 @@ describe('DemoApi lists', () => {
   it('serves the admin reference lists', () => {
     const page = get<PagedResult<{ name: string }>>(api(), '/admin/installers?size=100');
     expect(page.total).toBe(data.reference['installers'].length);
+    const schemes = get<PagedResult<{ code: string; quotes: number }>>(api(), '/admin/incentive-schemes');
+    expect(schemes.items[0]).toMatchObject({ code: 'ENERGY_TAX_DEDUCTION', quotes: 65 });
+  });
+
+  it('keeps the products and offers a new one to the quote wizard', () => {
+    const demo = api();
+    const outdoor = get<PagedResult<{ category: string; brand: string }>>(demo, '/admin/products?category=Outdoor&size=100');
+    expect(outdoor.total).toBe(data.products.filter((p) => p.category === 'Outdoor').length);
+
+    const priceListId = data.reference['price-lists'][0].id;
+    const { body } = call(demo, 'POST', '/admin/products', { priceListId, brand: 'Zephyr', model: 'Z-35', category: 'Outdoor', price: 900, active: true });
+    const added = body as { id: number; priceList: string; hasPhoto: boolean };
+    expect(added).toMatchObject({ priceList: data.reference['price-lists'][0]['description'], hasPhoto: false });
+    expect(get<unknown[]>(demo, '/lookups/products?category=Outdoor&search=z-35 zephyr')).toHaveLength(1);
+
+    call(demo, 'PUT', `/admin/products/${added.id}`, { ...added, price: 950 });
+    call(demo, 'PUT', `/admin/products/${added.id}`, { ...added, price: 950, active: false });
+    const prices = (id: number) => get<{ price: number }[]>(demo, `/admin/products/${id}/prices`).map((p) => p.price);
+    expect(prices(added.id)).toEqual([950, 900]);
+    expect(prices(data.products[0].id)[0]).toBe(data.products[0].price);
+    expect(get<unknown[]>(demo, '/lookups/products?search=zephyr')).toHaveLength(0);
+    expect(get<PagedResult<unknown>>(demo, '/admin/products?search=35 zephyr&active=false').total).toBe(1);
+
+    const onQuote = data.quotes.find((q) => q.products.length > 0)!.products[0].productId;
+    expect(call(demo, 'DELETE', `/admin/products/${onQuote}`).status).toBe(409);
+    expect(call(demo, 'DELETE', `/admin/products/${added.id}`).status).toBe(204);
   });
 });
 
@@ -120,6 +165,33 @@ describe('DemoApi screens', () => {
 });
 
 describe('DemoApi edits', () => {
+  it('follows quotes up: due on the dashboard and in the list until done', () => {
+    type FollowUps = { followUps: { overdue: number; today: number; items: { id: number; quoteId: number }[] } };
+    const demo = api();
+    const today = toLocalDateIso(new Date(data.recordedAt));
+    const dashboard = () => get<FollowUps>(demo, `/dashboard?today=${today}`).followUps;
+    const listed = (mine: boolean) =>
+      get<PagedResult<{ id: number }>>(demo, `/quotes?followUpBy=${today}&followUpMine=${mine}`).items.map((q) => q.id);
+    expect(dashboard()).toMatchObject({ overdue: 1, today: 2 });
+
+    // A recall with a day to call again adds one; given to somebody else, it is no longer mine.
+    const quote = data.quotes.find((q) => !q.confirmed && !listed(false).includes(q.id))!;
+    call(demo, 'POST', `/quotes/${quote.id}/recall`, { notes: 'No answer', followUpDate: today });
+    expect(listed(true)).toContain(quote.id);
+    const [added] = get<{ followUps: { id: number }[] }>(demo, `/quotes/${quote.id}`).followUps;
+    const path = `/quotes/${quote.id}/follow-ups/${added.id}`;
+    const owners = get<{ id: string; name: string }[]>(demo, `/quotes/${quote.id}/follow-ups/owners`);
+    call(demo, 'PUT', path, { dueDate: today, ownerId: owners.find((o) => o.name === 'Sales colleague')!.id });
+    expect(listed(true)).not.toContain(quote.id);
+    expect(listed(false)).toContain(quote.id);
+
+    call(demo, 'POST', `${path}/done`);
+    expect(listed(false)).not.toContain(quote.id);
+    const [first] = dashboard().items;
+    call(demo, 'POST', `/quotes/${first.quoteId}/follow-ups/${first.id}/done`);
+    expect(dashboard()).toMatchObject({ overdue: 0, today: 2 });
+  });
+
   it('prices a saved quote with the form\'s own estimate', () => {
     // The seed's prices are invented; a save re-prices, as the API's QuotePricingService does.
     const demo = api();
@@ -144,6 +216,25 @@ describe('DemoApi edits', () => {
     expect(created.currentStatus).toBe('Draft');
   });
 
+  it('numbers a revision, a version and a duplicate as the API does', () => {
+    const demo = api();
+    const first = data.quotes.find((q) => q.confirmed && data.quotes.some((x) => x.parentQuoteId === q.id))!;
+    const other = data.clients.find((c) => c.id !== first.clientId)!;
+    const copy = (path: string, body = {}) => call(demo, 'POST', `/quotes/${first.id}/${path}`, body).body as QuoteDetail;
+
+    const revision = copy('revisions');
+    const version = copy('versions');
+    const duplicate = copy('duplicates', { clientId: other.id });
+
+    expect(revision).toMatchObject({ number: first.number, version: 1, revision: 1, currentStatus: 'Draft', parentQuoteId: first.id });
+    expect(revision.products.map((p) => p.productId)).toEqual(first.products.map((p) => p.productId));
+    expect(version).toMatchObject({ number: first.number, version: 3, revision: 0 });
+    expect(duplicate.number).toBe(Math.max(...data.quotes.map((x) => x.number)) + 1);
+    expect(duplicate).toMatchObject({ clientId: other.id, clientName: other.fullName });
+    expect(get<QuoteDetail[]>(demo, `/quotes/${version.id}/series`).map((q) => [q.version, q.revision])).toEqual([[1, 0], [1, 1], [2, 0], [3, 0]]);
+    expect(call(demo, 'DELETE', `/quotes/${first.id}`).status).toBe(400);
+  });
+
   it('moves a quote through its workflow and logs it', () => {
     const demo = api();
     const draft = data.quotes.find((q) => q.currentStatus === 'Draft')!;
@@ -163,6 +254,20 @@ describe('DemoApi edits', () => {
     expect(call(demo, 'GET', `/clients/${created.id}`).status).toBe(404);
   });
 
+  it('answers a client\'s page with their records and nobody else\'s', () => {
+    const demo = api();
+    const id = data.installations.map((i) => data.quotes.find((q) => q.id === i.quoteId)!.clientId)[0];
+    const page = get<ClientOverview>(demo, `/clients/${id}/overview`);
+
+    expect(page.client.id).toBe(id);
+    expect(page.quotes.total).toBe(data.quotes.filter((q) => q.clientId === id).length);
+    expect(page.quotes.items.every((q) => q.clientId === id)).toBe(true);
+    expect(page.appointments.items.some((a) => a.kind === 'Installation')).toBe(true);
+    const dates = page.appointments.items.map((a) => a.date);
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect(call(demo, 'GET', '/clients/999999/overview').status).toBe(404);
+  });
+
   it('refuses to delete a client with quotes', () => {
     const demo = api();
     expect(call(demo, 'DELETE', `/clients/${data.quotes[0].clientId}`).status).toBe(409);
@@ -177,10 +282,61 @@ describe('DemoApi edits', () => {
     expect(again.status).toBe(409);
   });
 
+  it('lists the F-Gas register and adds it up by gas', () => {
+    const demo = api();
+    const url = '/fgas-records/register';
+    const all = get<PagedResult<FGasRegisterItem>>(demo, url);
+    const totals = get<FGasTotal[]>(demo, `${url}/totals?gasType=R290`);
+
+    expect(all.total).toBe(data.fgasRecords.length);
+    expect(all.items[0]).toMatchObject({ clientName: expect.stringMatching(/./), reference: expect.stringMatching(/^(#\d+|\d+\/\d.*)$/) });
+    expect(totals.length).toBeGreaterThan(1);
+    expect(totals.reduce((sum, t) => sum + t.records, 0)).toBe(all.total);
+    const gas = totals[0];
+    expect(get<PagedResult<FGasRegisterItem>>(demo, `${url}?gasType=${gas.gasType.toLowerCase()}`).total).toBe(gas.records);
+  });
+
+  it('voids an F-Gas record instead of deleting it', () => {
+    const demo = api();
+    const totals = () => get<FGasTotal[]>(demo, '/fgas-records/register/totals').reduce((sum, t) => sum + t.records, 0);
+    const before = totals();
+    const record = data.fgasRecords.find((f) => f.repairId)!;
+
+    const { body } = call(demo, 'POST', `/fgas-records/${record.id}/void`, { reason: 'Wrong gas' });
+
+    expect(body).toMatchObject({ id: record.id, void: { reason: 'Wrong gas' } });
+    expect(call(demo, 'POST', `/fgas-records/${record.id}/void`, { reason: 'Again' }).status).toBe(409);
+    expect(totals()).toBe(before - 1);
+    expect(get<PagedResult<FGasRegisterItem>>(demo, '/fgas-records/register').total).toBe(before);
+    expect(get<PagedResult<FGasRegisterItem>>(demo, '/fgas-records/register?voided=true').items.map((f) => f.id)).toEqual([record.id]);
+    expect(call(demo, 'DELETE', `/repairs/${record.repairId}`).status).toBe(400);
+  });
+
+  it('records what was done with the certificates valid that day, and counts gas taken out apart', () => {
+    const demo = api();
+    const quoteId = data.quotes[0].id;
+    const technicians = get<PagedResult<{ id: number; fGasCertificateNumber: string | null }>>(demo, '/admin/installers?size=100').items;
+    const certified = data.fgasRecords.find((f) => f.signature?.technicianCertificate)!.signature!;
+    const total = () => get<FGasTotal[]>(demo, '/fgas-records/register/totals').find((t) => t.gasType === 'R32')!;
+    const before = total();
+    const post = (extra: object) => call(demo, 'POST', '/fgas-records', {
+      quoteId, gasType: 'R32', type: 'Recovery', kilogramsOfGas: 2, hasExtraCharge: false, technicianId: certified.technicianId, ...extra,
+    });
+
+    expect(technicians.some((t) => t.fGasCertificateNumber === certified.technicianCertificate)).toBe(true);
+    expect(post({}).body).toMatchObject({ co2EquivalentTonnes: 1.35, signature: certified });
+    expect(total().kilograms).toBe(before.kilograms);
+    expect(total().recoveredKilograms).toBeCloseTo(before.recoveredKilograms + 2);
+    expect(post({ gasType: 'R999' }).status).toBe(400);
+
+    expect(call(demo, 'POST', '/platform/lookups/refrigerants', { code: 'r-999', label: 'R999', gwp: 1 }).status).toBe(200);
+    expect(post({ gasType: 'R999' }).status).toBe(200);
+  });
+
   it('keeps each visit to itself', () => {
-    const first = api();
-    call(first, 'DELETE', `/repairs/${data.repairs[0].id}`);
-    expect(call(api(), 'GET', `/repairs/${data.repairs[0].id}`).status).toBe(200);
+    const repair = data.repairs.find((r) => !data.fgasRecords.some((f) => f.repairId === r.id))!;
+    expect(call(api(), 'DELETE', `/repairs/${repair.id}`).status).toBe(204);
+    expect(call(api(), 'GET', `/repairs/${repair.id}`).status).toBe(200);
   });
 
   it('says what needs the real API', () => {

@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormArray,
@@ -11,6 +11,8 @@ import {
 } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
+import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -18,37 +20,43 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { Observable, of } from 'rxjs';
+import { combineLatest, map, Observable } from 'rxjs';
 import { LookupsService } from '../../../core/services/lookups.service';
 import { ListEntry, ReferenceListsService } from '../../../core/services/reference-lists.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
 import { apiErrorMessage } from '../../../core/utils/api-error';
+import { fromLocalDateIso } from '../../../core/utils/date.util';
+import { IncentiveSchemeExampleComponent } from './incentive-scheme-example.component';
+import { ProductPhotoComponent } from './product-photo.component';
+import { ProductPricesComponent } from './product-prices.component';
 import {
+  loadOptions,
   MAX_DISCOUNT_TIERS,
   ReferenceField,
   ReferenceListConfig,
+  ReferenceOption,
+  ReferenceOptions,
+  ReferenceValues,
   referenceBody,
+  visibleFields,
 } from './reference-lists';
 
 export interface ReferenceEntryDialogData {
   config: ReferenceListConfig;
   /** The entry to edit; absent to add one. */
   entry?: ListEntry;
+  /** Told when something is saved while the dialog stays open (a photo). */
+  changed?: () => void;
 }
 
 export type ReferenceEntryDialogResult = 'saved' | 'deleted';
-
-/** One choice of a select field. */
-interface Option {
-  id: number;
-  name: string;
-}
 
 /**
  * Adds or edits one entry of a list, retires it (Active off, where the list retires entries) or
  * deletes it. The API refuses to delete an entry a record names (409, with the reason, shown as is).
  * An entry the config marks `locked` (a service item the pricing reads) keeps its Active flag and
- * offers no Delete.
+ * offers no Delete. A field that does not apply to the values entered so far (the parameters of an
+ * incentive scheme's other calculation) is hidden, and disabled so it cannot hold the form back.
  */
 @Component({
   selector: 'hvac-reference-entry-dialog',
@@ -56,6 +64,7 @@ interface Option {
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -63,7 +72,11 @@ interface Option {
     MatSelectModule,
     MatSlideToggleModule,
     TranslocoModule,
+    IncentiveSchemeExampleComponent,
+    ProductPhotoComponent,
+    ProductPricesComponent,
   ],
+  providers: [provideNativeDateAdapter()],
   templateUrl: './reference-entry-dialog.component.html',
   styleUrl: './reference-entry-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,18 +94,18 @@ export class ReferenceEntryDialogComponent {
   protected readonly config = this.data.config;
   protected readonly texts = `referenceLists.${this.config.kind}`;
   protected readonly isEdit = !!this.data.entry;
-  protected readonly maxTiers = MAX_DISCOUNT_TIERS;
   /** Why the entry can be neither retired nor deleted (a key under `referenceLists`), if so. */
   protected readonly locked = this.data.entry
     ? (this.config.locked?.(this.data.entry) ?? null)
     : null;
   protected readonly busy = signal(false);
-  /** The product types, loaded only when a field picks one. */
-  protected readonly productTypes = toSignal<Option[], Option[]>(
-    this.config.fields.some((f) => f.options === 'productTypes')
-      ? this.lookups.getProductTypes()
-      : of([]),
-    { initialValue: [] },
+  /** The lists the select fields pick from, by source; only those this form needs are loaded. */
+  private readonly optionLists = toSignal(
+    combineLatest(
+      [...new Set(this.config.fields.flatMap((f) => f.options ?? []))].map((source) =>
+        loadOptions(source, this.lookups).pipe(map((options) => [source, options] as const)),
+      ),
+    ).pipe(map((lists) => new Map<ReferenceOptions, ReferenceOption[]>(lists))),
   );
   protected readonly form = new FormGroup<Record<string, AbstractControl>>(
     Object.fromEntries([
@@ -111,8 +124,41 @@ export class ReferenceEntryDialogComponent {
     ]),
   );
 
-  protected options(field: ReferenceField): Option[] {
-    return field.options === 'productTypes' ? this.productTypes() : [];
+  private readonly values = toSignal<ReferenceValues, ReferenceValues>(
+    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
+    { initialValue: this.form.getRawValue() },
+  );
+  /** The fields that apply to the values entered so far. */
+  protected readonly fields = computed(() => visibleFields(this.config, this.values()));
+  /** The entry the form describes, for its worked example. */
+  protected readonly draft = computed(() => referenceBody(this.config, this.values()));
+
+  constructor() {
+    this.applyVisibility();
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.applyVisibility());
+  }
+
+  /** Whether the entry being edited keeps this field as it is. */
+  protected isFixed(field: ReferenceField): boolean {
+    const { fixedOnEdit } = field;
+    return (
+      !!this.data.entry &&
+      (typeof fixedOnEdit === 'function' ? fixedOnEdit(this.data.entry) : !!fixedOnEdit)
+    );
+  }
+
+  // Not a field: the tests' build copies an imported constant into a field before it has its value.
+  protected get maxTiers(): number {
+    return MAX_DISCOUNT_TIERS;
+  }
+
+  protected options(field: ReferenceField): ReferenceOption[] {
+    return (field.options && this.optionLists()?.get(field.options)) ?? [];
+  }
+
+  /** Whether the entry being edited has a photo; one is added once the entry exists. */
+  protected get hasPhoto(): boolean {
+    return (this.data.entry as { hasPhoto?: boolean } | undefined)?.hasPhoto === true;
   }
 
   protected tiers(key: string): FormArray<FormControl<number | null>> {
@@ -181,10 +227,17 @@ export class ReferenceEntryDialogComponent {
   }
 
   private control(field: ReferenceField): AbstractControl {
-    const saved = (this.data.entry as unknown as Record<string, unknown> | undefined)?.[field.key];
+    const saved = (this.data.entry as unknown as ReferenceValues | undefined)?.[
+      field.property ?? field.key
+    ];
     if (field.type === 'tiers') {
       const steps = (saved as number[] | undefined) ?? [];
       return new FormArray(steps.map((value) => this.step(field, value)));
+    }
+    if (field.type === 'date') {
+      return new FormControl<Date | null>(
+        fromLocalDateIso((saved as string | null | undefined)?.slice(0, 10)),
+      );
     }
     const value = this.isEdit ? saved : field.initial;
     if (field.type === 'bool') {
@@ -198,11 +251,27 @@ export class ReferenceEntryDialogComponent {
     if (field.type === 'int') validators.push(Validators.pattern(/^\d+$/));
     if (field.min !== undefined) validators.push(Validators.min(field.min));
     if (field.max !== undefined) validators.push(Validators.max(field.max));
+    if (field.decimals !== undefined) {
+      validators.push(Validators.pattern(new RegExp(`^-?\\d+(\\.\\d{1,${field.decimals}})?$`)));
+    }
     const numeric = field.type === 'int' || field.type === 'decimal' || field.type === 'select';
     return new FormControl(
-      { value: value ?? (numeric ? null : ''), disabled: this.isEdit && !!field.fixedOnEdit },
+      { value: value ?? (numeric ? null : ''), disabled: this.isFixed(field) },
       validators,
     );
+  }
+
+  /** Disables the controls of the fields that do not apply, so they are neither checked nor required. */
+  private applyVisibility(): void {
+    const visible = new Set(visibleFields(this.config, this.form.getRawValue()));
+    for (const field of this.config.fields.filter((f) => f.visible)) {
+      const control = this.form.controls[field.key];
+      const enable = visible.has(field) && !this.isFixed(field);
+      if (enable !== control.enabled) {
+        if (enable) control.enable({ emitEvent: false });
+        else control.disable({ emitEvent: false });
+      }
+    }
   }
 
   /** One rung of a discount ladder. */

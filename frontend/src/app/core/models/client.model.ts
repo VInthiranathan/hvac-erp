@@ -1,56 +1,32 @@
-import { PageQuery } from './paging.model';
+import type { ApiQuery, ApiSchemas, Narrow } from '../api/api-types';
+import { QuoteListItem } from './quote.model';
+import { RepairListItem } from './repair.model';
 
-export interface Client {
-  id: number;
-  code: string;
-  fullName: string;
-  address?: string;
-  city?: string;
-  phone?: string;
-  mobile?: string;
-  email?: string;
-  taxCode?: string;
-  shippingAddress?: string;
-  shippingCity?: string;
-  sourceId?: number;
-  sourceDescription?: string;
-  referredByClientId?: number;
-}
+export type Client = ApiSchemas['ClientDto'];
 
-export interface UpsertClientRequest {
-  code: string;
-  fullName: string;
-  address?: string;
-  city?: string;
-  phone?: string;
-  mobile?: string;
-  email?: string;
-  taxCode?: string;
-  shippingAddress?: string;
-  shippingCity?: string;
-  sourceId?: number;
-  referredByClientId?: number;
-}
+export type UpsertClientRequest = ApiSchemas['UpsertClientRequest'];
 
 /** A page of the client registry: `search` matches name, code, phone or mobile; sortable by `fullName`, `code`, `city`, `source`. */
-export interface ClientListQuery extends PageQuery {
-  sourceId?: number;
-  city?: string;
-}
+export type ClientListQuery = ApiQuery<'/api/clients'>;
 
 /**
  * Everything held about one client, for a data-access request (`GET /api/clients/{id}/export`):
  * their registry entry and every quote, ERP order, repair, installation and F-Gas record naming
  * them. Saved as a file as it comes; the SPA reads only what names the file.
  */
-export interface ClientDataExport {
-  exportedAt: string;
-  exportedBy: string | null;
-  client: Client;
-  referredByClientCode: string | null;
-  quotes: unknown[];
-  erpOrders: unknown[];
-  repairs: unknown[];
-  installations: unknown[];
-  fGasRecords: unknown[];
-}
+export type ClientDataExport = ApiSchemas['ClientDataExportDto'];
+
+/** The client page (`GET /api/clients/{id}/overview`): the client and the newest records naming them. */
+export type ClientOverview = Narrow<
+  ApiSchemas['ClientOverviewDto'],
+  {
+    quotes: { items: QuoteListItem[]; total: number };
+    repairs: { items: RepairListItem[]; total: number };
+  }
+>;
+
+export type ClientAppointment = ApiSchemas['ClientAppointmentDto'];
+
+export type ClientFGasRecord = ApiSchemas['ClientFGasRecordDto'];
+
+export type ClientDocument = ApiSchemas['ClientDocumentDto'];

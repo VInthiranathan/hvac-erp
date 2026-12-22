@@ -106,7 +106,7 @@ public class DemoDataExport
             {
                 "client-sources", "installers", "operators", "product-types", "service-items", "extra-types",
                 "incentive-schemes", "product-price-lists", "vat-options", "repair-statuses", "quote-statuses",
-                "duct-system-types", "quote-departments", "day-slots",
+                "duct-system-types", "quote-departments", "day-slots", "refrigerants", "fgas-record-types",
             })
             {
                 await Keep($"/api/lookups/{lookup}");
@@ -167,7 +167,7 @@ public class DemoDataExport
             }
 
             var reference = new JsonObject();
-            foreach (var kind in new[] { "installers", "operators", "client-sources", "product-types", "service-items", "extra-types", "price-lists" })
+            foreach (var kind in new[] { "installers", "operators", "client-sources", "products", "product-types", "service-items", "extra-types", "incentive-schemes", "price-lists" })
             {
                 reference[kind] = await All($"/api/admin/{kind}");
             }

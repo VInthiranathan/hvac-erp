@@ -38,8 +38,8 @@ Read the [feature reference](docs/features.md) for each screen.
 
 ## Quick start
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js](https://nodejs.org/) 22
-and a [Supabase](https://supabase.com/) project (Postgres, Auth, Storage).
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js](https://nodejs.org/) 22.22+
+or 24.15+, and a [Supabase](https://supabase.com/) project (Postgres, Auth, Storage).
 
 ```bash
 git clone https://github.com/tironiluca/hvac-erp.git && cd hvac-erp
@@ -56,7 +56,7 @@ cd frontend && npm install && npm start    # http://localhost:4200
 
 [Development](docs/development.md) has the secrets to set and the tests; the first sign-in with
 `Bootstrap:AdminEmail` becomes the administrator ([configuration](docs/configuration.md#settings)).
-To bring clients and a catalogue from another system, see [importing](docs/import.md).
+To bring clients, a catalogue and open quotes and repairs from another system, see [importing](docs/import.md).
 
 ### Deploy your own
 
@@ -65,11 +65,14 @@ To bring clients and a catalogue from another system, see [importing](docs/impor
    or run `ghcr.io/tironiluca/hvac-erp-api:<version>` on any Docker host.
 3. Build the SPA from `frontend/` with its `HVAC_*` settings and put it on any static host.
 
-The [deployment guide](docs/deployment.md) covers each step, migrations and monitoring;
+**[Deploy your own](docs/deploy-your-own.md)** walks through each step, from the Supabase project to the
+first quote. [Deployment](docs/deployment.md) covers migrations, monitoring and scaling;
 [configuration](docs/configuration.md) lists every setting.
 
 ## Learn and contribute
 
+- [Concepts](docs/concepts.md) — roles, the life of a quote, a worked price, a glossary. Start here if you are new.
+- [Troubleshooting](docs/troubleshooting.md) — from what you see to the fix.
 - [Documentation index](docs/README.md) — features, tenancy, ERP integration, configuration, deployment.
 - [Architecture and conventions](docs/ARCHITECTURE.md) — the rules every change follows.
 - [Roadmap](docs/ROADMAP.md) ([dashboard](https://tironiluca.github.io/hvac-erp/roadmap/)) — what is planned and what is undecided.
@@ -82,7 +85,7 @@ as described in [SECURITY.md](SECURITY.md).
 
 ## Technology
 
-.NET 10 (ASP.NET Core, EF Core on Npgsql, SignalR, QuestPDF), Angular 21 with Angular Material 3 and
+.NET 10 (ASP.NET Core, EF Core on Npgsql, SignalR, QuestPDF), Angular 22 with Angular Material 3 and
 Transloco, Supabase (Postgres with row-level security, Auth, Storage). CI runs 750+ backend tests
 with live Postgres and Redis, a migration safety check, Vitest, translation and accessibility
 checks, CodeQL, dependency advisories and a secret scan.

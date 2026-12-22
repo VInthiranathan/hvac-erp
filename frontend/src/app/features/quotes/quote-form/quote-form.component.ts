@@ -10,6 +10,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ProductPickerComponent } from './product-picker/product-picker.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,7 +22,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Observable, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { FGasRecordsSectionComponent } from '../../../shared/fgas-records-section/fgas-records-section.component';
 import { FloorPlanSketchComponent } from '../../../shared/floor-plan-sketch/floor-plan-sketch.component';
 import { QuotesService } from '../../../core/services/quotes.service';
@@ -49,13 +51,26 @@ import {
   QuoteExtraLine,
   QuoteIncentive,
   QuoteIncentiveInput,
+  QuoteListItem,
   QuoteProductInput,
-  QuoteStatus,
   UpsertQuoteRequest,
   VatOption,
 } from '../../../core/models/quote.model';
 import { FloorPlanSketch } from '../../../core/models/floor-plan-sketch.model';
 import { PriceEstimate, defaultQuoteAmount, estimateQuotePrice } from '../quote-price-estimate';
+import { quoteLabel, quoteStatusKey } from '../quote-display';
+import {
+  DuplicateQuoteDialogComponent,
+  DuplicateQuoteDialogData,
+  DuplicateQuoteDialogResult,
+} from '../duplicate-quote-dialog/duplicate-quote-dialog.component';
+import {
+  FollowUpDialogComponent,
+  FollowUpDialogData,
+  FollowUpDialogResult,
+} from '../follow-up-dialog/follow-up-dialog.component';
+import { QuoteFollowUpsComponent } from '../quote-follow-ups/quote-follow-ups.component';
+import { QuoteSeriesComponent } from '../quote-series/quote-series.component';
 import { openDocument } from '../../../core/utils/open-document';
 import { offered } from '../../../core/utils/offered';
 import { SelectablePipe } from '../../../shared/reference-lists/selectable.pipe';
@@ -123,11 +138,14 @@ type ExtraGroup = FormGroup<{
     MatStepperModule,
     MatChipsModule,
     MatCardModule,
+    MatMenuModule,
     MatTooltipModule,
     TranslocoModule,
     FGasRecordsSectionComponent,
     FloorPlanSketchComponent,
     ProductPickerComponent,
+    QuoteFollowUpsComponent,
+    QuoteSeriesComponent,
   ],
   templateUrl: './quote-form.component.html',
   styleUrl: './quote-form.component.scss',
@@ -144,6 +162,7 @@ export class QuoteFormComponent {
   protected readonly erpOn = computed(() => this.currentUser.moduleOn('Erp'));
   protected readonly fgasOn = computed(() => this.currentUser.moduleOn('FGas'));
   private snackbar = inject(SnackbarService);
+  private dialog = inject(MatDialog);
   private transloco = inject(TranslocoService);
   private breakpoints = inject(BreakpointObserver);
 
@@ -170,7 +189,11 @@ export class QuoteFormComponent {
 
   protected quoteId = signal<number | null>(null);
   protected quote = signal<QuoteDetail | null>(null);
-  private parentQuoteId?: number;
+  /** Every version and revision under the quote's number, oldest first: shown once there are several. */
+  protected readonly series = signal<QuoteListItem[]>([]);
+  protected readonly copying = signal(false);
+  protected readonly quoteLabel = quoteLabel;
+  protected readonly statusKey = quoteStatusKey;
 
   protected operators = signal<Operator[]>([]);
   /** The units the form has seen (the saved quote's, those picked), by id: what the estimate prices. */
@@ -178,8 +201,11 @@ export class QuoteFormComponent {
   protected serviceItemsList = signal<ServiceItemLookup[]>([]);
   protected extraTypes = signal<ExtraType[]>([]);
   protected incentiveSchemes = signal<IncentiveScheme[]>([]);
-  /** Schemes offered on the quote, in the order of the `incentives` form array. */
-  protected quoteSchemes = computed(() => this.incentiveSchemes());
+  /**
+   * Schemes offered on the quote, in the order of the `incentives` form array: the active ones, plus
+   * any retired one the quote already carries. Set with the array, so the two always line up.
+   */
+  protected readonly quoteSchemes = signal<readonly IncentiveScheme[]>([]);
   protected readonly amountModes: readonly AmountMode[] = ['Fixed', 'Percent'];
 
   // Phase 8c lookup tables — option set + order from the server, labels via Transloco.
@@ -312,15 +338,16 @@ export class QuoteFormComponent {
         this.loading.set(false);
         this.loadErpExport(detail);
       });
+      this.quotesService.getSeries(id).subscribe({
+        next: (series) => this.series.set(series),
+        error: () => this.series.set([]),
+      });
     } else {
       this.loading.set(false);
-      const clientIdParam = this.route.snapshot.queryParamMap.get('clientId');
-      const parentQuoteIdParam = this.route.snapshot.queryParamMap.get('parentQuoteId');
-      if (parentQuoteIdParam) {
-        this.parentQuoteId = Number(parentQuoteIdParam);
-      }
-      if (clientIdParam) {
-        this.clientsService.getById(Number(clientIdParam)).subscribe((client) => this.clientControl.setValue(client));
+      // "New quote" on a client's page.
+      const clientId = Number(this.route.snapshot.queryParamMap.get('clientId'));
+      if (clientId) {
+        this.clientsService.getById(clientId).subscribe((client) => this.clientControl.setValue(client));
       }
     }
   }
@@ -331,19 +358,6 @@ export class QuoteFormComponent {
 
   protected onClientSelected(event: MatAutocompleteSelectedEvent): void {
     this.clientControl.setValue(event.option.value as Client);
-  }
-
-  protected statusKey(q: { currentStatus: QuoteStatus }): 'draft' | 'surveyed' | 'recalled' | 'confirmed' {
-    switch (q.currentStatus) {
-      case 'Confirmed':
-        return 'confirmed';
-      case 'Recalled':
-        return 'recalled';
-      case 'SurveyDone':
-        return 'surveyed';
-      default:
-        return 'draft';
-    }
   }
 
   protected addInternalUnit(): void {
@@ -380,10 +394,6 @@ export class QuoteFormComponent {
 
   protected removeServiceItem(index: number): void {
     this.form.controls.serviceItems.removeAt(index);
-  }
-
-  protected quoteLabel(detail: QuoteDetail): string {
-    return detail.revision > 0 ? `${detail.number}/${detail.version}.${detail.revision}` : `${detail.number}/${detail.version}`;
   }
 
   protected async submit(): Promise<void> {
@@ -440,7 +450,6 @@ export class QuoteFormComponent {
     const request: UpsertQuoteRequest = {
       clientId: client.id,
       operatorId: raw.operatorId ?? undefined,
-      parentQuoteId: this.parentQuoteId,
       department: raw.department,
       predisposed: raw.predisposed,
       vat: raw.vat,
@@ -479,6 +488,11 @@ export class QuoteFormComponent {
         this.snackbar.success(this.transloco.translate(id ? 'quotes.updated' : 'quotes.created'));
         if (id) {
           this.quote.set(detail);
+          this.form.markAsPristine();
+          // The list of versions shows the price too.
+          this.series.update((all) =>
+            all.map((q) => (q.id === id ? { ...q, finalPrice: detail.finalPrice } : q)),
+          );
         } else {
           this.router.navigate(['/quotes', detail.id], { replaceUrl: true });
         }
@@ -503,11 +517,22 @@ export class QuoteFormComponent {
   protected recall(): void {
     const id = this.quoteId();
     if (!id) return;
-    const notes = window.prompt(this.transloco.translate('quotes.recallPrompt')) ?? undefined;
-    this.quotesService.recall(id, { notes }).subscribe(() => {
-      this.snackbar.success(this.transloco.translate('quotes.recalled'));
-      this.reloadQuote(id);
-    });
+    this.dialog
+      .open<FollowUpDialogComponent, FollowUpDialogData, FollowUpDialogResult>(FollowUpDialogComponent, {
+        data: { kind: 'recall' },
+        width: '480px',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (!result) return; // cancelled: nobody was called
+        this.quotesService.recall(id, { notes: result.note, followUpDate: result.dueDate }).subscribe({
+          next: () => {
+            this.snackbar.success(this.transloco.translate('quotes.recalled'));
+            this.reloadQuote(id);
+          },
+          error: (err: HttpErrorResponse) => this.showRefusal(err, 'quotes.saveError'),
+        });
+      });
   }
 
   protected confirmQuote(): void {
@@ -540,9 +565,12 @@ export class QuoteFormComponent {
   protected deleteQuote(): void {
     const id = this.quoteId();
     if (!id || !window.confirm(this.transloco.translate('quotes.deletePrompt'))) return;
-    this.quotesService.delete(id).subscribe(() => {
-      this.snackbar.success(this.transloco.translate('quotes.deleted'));
-      this.router.navigate(['/quotes']);
+    this.quotesService.delete(id).subscribe({
+      next: () => {
+        this.snackbar.success(this.transloco.translate('quotes.deleted'));
+        this.router.navigate(['/quotes']);
+      },
+      error: (err: HttpErrorResponse) => this.showRefusal(err, 'quotes.deleteError'),
     });
   }
 
@@ -580,10 +608,57 @@ export class QuoteFormComponent {
     );
   }
 
-  protected newRevisionForClient(): void {
+  /** Same number and version, corrected: how a confirmed or outdated quote is reopened. */
+  protected newRevision(): void {
+    this.copy((id) => this.quotesService.createRevision(id));
+  }
+
+  /** An alternative for the same client, under the same number. */
+  protected newVersion(): void {
+    this.copy((id) => this.quotesService.createVersion(id));
+  }
+
+  /** A quote of its own, for the client picked in the dialog. */
+  protected duplicate(): void {
     const q = this.quote();
-    if (!q) return;
-    this.router.navigate(['/quotes', 'new'], { queryParams: { clientId: q.clientId, parentQuoteId: q.id } });
+    if (!q || this.copying()) return;
+    this.dialog
+      .open<DuplicateQuoteDialogComponent, DuplicateQuoteDialogData, DuplicateQuoteDialogResult>(
+        DuplicateQuoteDialogComponent,
+        { data: { number: quoteLabel(q), clientId: q.clientId, clientName: q.clientName }, width: '480px' },
+      )
+      .afterClosed()
+      .subscribe((clientId) => {
+        if (clientId !== undefined) {
+          this.copy((id) => this.quotesService.duplicate(id, clientId));
+        }
+      });
+  }
+
+  /** Makes a quote from the saved one and opens it; edits not saved yet are not part of it. */
+  private copy(create: (id: number) => Observable<QuoteDetail>): void {
+    const id = this.quoteId();
+    if (!id || this.copying()) return;
+    if (this.form.dirty && !window.confirm(this.transloco.translate('quotes.copy.unsaved'))) return;
+    this.copying.set(true);
+    create(id).subscribe({
+      next: (created) => {
+        this.copying.set(false);
+        this.snackbar.success(this.transloco.translate('quotes.copy.created', { number: quoteLabel(created) }));
+        this.router.navigate(['/quotes', created.id]);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.copying.set(false);
+        this.showRefusal(err, 'quotes.copy.error');
+      },
+    });
+  }
+
+  /** The server's reason for a refusal (400), else the given message. */
+  private showRefusal(err: HttpErrorResponse, fallback: string): void {
+    this.snackbar.error(
+      err.status === 400 && err.error?.detail ? err.error.detail : this.transloco.translate(fallback),
+    );
   }
 
   protected onFileSelected(event: Event): void {
@@ -617,7 +692,8 @@ export class QuoteFormComponent {
     });
   }
 
-  private reloadQuote(id: number): void {
+  /** Reads the quote again after an action on it; edits in the form stay. */
+  protected reloadQuote(id: number): void {
     this.quotesService.getById(id).subscribe((detail) => {
       this.quote.set(detail);
       this.loadErpExport(detail);
@@ -686,6 +762,8 @@ export class QuoteFormComponent {
 
   private populateForm(detail: QuoteDetail): void {
     this.clientsService.getById(detail.clientId).subscribe((client) => this.clientControl.setValue(client));
+    // The server keeps a saved quote with its client; a duplicate is how to give it to another.
+    this.clientControl.disable({ emitEvent: false });
 
     this.form.patchValue({
       operatorId: detail.operatorId ?? null,
@@ -729,7 +807,6 @@ export class QuoteFormComponent {
 
     if (detail.currentStatus === 'Confirmed') {
       this.form.disable({ emitEvent: false });
-      this.clientControl.disable({ emitEvent: false });
     }
   }
 
@@ -765,12 +842,9 @@ export class QuoteFormComponent {
 
   /** (Re)builds the quote-level incentives form array from the lookup, overlaying the loaded quote's selections. */
   private buildIncentivesArray(): void {
-    const schemes = this.quoteSchemes();
-    if (schemes.length === 0) {
-      return;
-    }
-
     const saved = new Map(this.pendingIncentives.map((i) => [i.incentiveSchemeId, i]));
+    const schemes = this.incentiveSchemes().filter((s) => s.active !== false || saved.has(s.id));
+    this.quoteSchemes.set(schemes);
     this.form.controls.incentives.clear({ emitEvent: false });
     for (const scheme of schemes) {
       const line = saved.get(scheme.id);

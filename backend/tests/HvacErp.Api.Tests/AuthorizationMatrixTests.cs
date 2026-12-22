@@ -18,9 +18,17 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
         { "PUT", "/api/clients/1" },
         { "POST", "/api/quotes" },
         { "PUT", "/api/quotes/1" },
+        { "POST", "/api/quotes/1/revisions" },
+        { "POST", "/api/quotes/1/versions" },
+        { "POST", "/api/quotes/1/duplicates" },
         { "POST", "/api/quotes/1/confirm" },
         { "POST", "/api/quotes/1/recall" },
         { "POST", "/api/quotes/1/survey" },
+        { "POST", "/api/quotes/1/follow-ups" },
+        { "PUT", "/api/quotes/1/follow-ups/1" },
+        { "POST", "/api/quotes/1/follow-ups/1/done" },
+        { "DELETE", "/api/quotes/1/follow-ups/1/done" },
+        { "DELETE", "/api/quotes/1/follow-ups/1" },
         { "POST", "/api/quotes/1/incentives/1/confirmation" },
         { "POST", "/api/quotes/1/erp-export" },
         { "POST", "/api/quotes/1/erp-export/status" },
@@ -36,7 +44,7 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
         { "PATCH", "/api/installations/1/schedule" },
         { "DELETE", "/api/installations/1" },
         { "POST", "/api/fgas-records" },
-        { "DELETE", "/api/fgas-records/1" },
+        { "POST", "/api/fgas-records/1/void" },
     };
 
     private static HttpRequestMessage Request(string method, string url) =>
@@ -165,6 +173,7 @@ public class AuthorizationMatrixTests(ApiFactory factory) : IClassFixture<ApiFac
     [InlineData("GET", "/api/platform/lookups")]
     [InlineData("GET", "/api/platform/lookups/repair-statuses")]
     [InlineData("PUT", "/api/platform/lookups/repair-statuses/New")]
+    [InlineData("POST", "/api/platform/lookups/refrigerants")]
     public async Task Tenants_are_managed_by_platform_administrators_only(string method, string url)
     {
         // A tenant's own Admin is not enough…

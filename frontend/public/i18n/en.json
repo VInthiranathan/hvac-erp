@@ -61,6 +61,11 @@
     "signIn": "Sign in",
     "forgotPassword": "Forgot password?",
     "backToSignIn": "Back to sign in",
+    "errors": {
+      "credentials": "Wrong e-mail or password.",
+      "notConfirmed": "Confirm your e-mail address before signing in.",
+      "failed": "The sign-in service could not complete the request. Try again in a few minutes."
+    },
     "setPassword": {
       "inviteTitle": "Welcome! Choose your password",
       "title": "Choose a new password",
@@ -194,6 +199,11 @@
     "awaitingRecall": "To call back",
     "awaitingConfirmation": "Awaiting confirmation",
     "confirmedLast30Days": "Confirmed in the last 30 days",
+    "followUpsDue": "My follow-ups due",
+    "followUps": "My follow-ups",
+    "followUpsHint": "Due today: {{today}} · overdue: {{overdue}}",
+    "call": "Call {{name}}, {{phone}}",
+    "finish": "Mark the follow-up of {{name}} as done",
     "urgentRepairs": "Urgent open repairs",
     "erpExportsFailed": "Orders not sent to the ERP",
     "weekInstallations": "This week's installations",
@@ -201,7 +211,7 @@
     "noInstallations": "No installations scheduled this week.",
     "openRepairs": "Open repairs",
     "openRepairsTotal": "{{count}} in total",
-    "oldestOpen": "Quotes to follow up",
+    "oldestOpen": "Oldest open quotes",
     "oldestOpenHint": "Open quotes waiting the longest",
     "noOpenQuotes": "No open quotes.",
     "recentActivity": "Recent activity",
@@ -347,6 +357,10 @@
         "title": "Client sources",
         "hint": "How clients heard of the company."
       },
+      "products": {
+        "title": "Products",
+        "hint": "The units quotes are made of: prices, technical data, stock and photo."
+      },
       "productTypes": {
         "title": "Product types",
         "hint": "How products and service items are classified."
@@ -358,6 +372,10 @@
       "extraTypes": {
         "title": "Extra types",
         "hint": "The extra works a quote can add, with their default prices."
+      },
+      "incentiveSchemes": {
+        "title": "Incentive schemes",
+        "hint": "Tax incentives, fees and invoice discounts, with how each is calculated."
       },
       "priceLists": {
         "title": "Price lists",
@@ -543,7 +561,14 @@
       "nameHint": "Shown in the company switcher and on screen; no other company can use it.",
       "nameRequired": "Enter the company name.",
       "statusHint": "Suspending or resuming the company is up to the platform administrator.",
-      "updated": "Company details saved."
+      "updated": "Company details saved.",
+      "certificate": "F-Gas certificate",
+      "certificateHint": "Quoted on every F-Gas record while it is valid.",
+      "certificateExpiry": "Valid until",
+      "certificateStates": {
+        "expired": "Expired: new F-Gas records no longer quote it.",
+        "expiring": "About to expire."
+      }
     },
     "stores": {
       "subtitle": "The shops and branches of {{company}}. Clients, quotes, repairs and installations belong to one store.",
@@ -753,6 +778,57 @@
     "removeStep": "Remove step",
     "tiersHint": "Applied in order, each on what the previous ones leave: 10% then 5% takes 14.5% off.",
     "fixedHint": "Fixed once the entry is added.",
+    "shareHint": "Fixed: quotes already show it.",
+    "eanHint": "Sent to the ERP as the article code.",
+    "priceHint": "Used if a price below is empty.",
+    "hydronicHint": "Used for hydronic units only.",
+    "gasHint": "The same for all units of a quote.",
+    "parts": {
+      "prices": "Prices",
+      "technical": "Technical data",
+      "warehouse": "Warehouse and warranty",
+      "photo": "Photo",
+      "priceHistory": "Price history",
+      "fGasCertificate": "F-Gas certificate"
+    },
+    "photo": {
+      "add": "Add photo",
+      "replace": "Replace",
+      "remove": "Remove photo",
+      "hint": "JPEG, PNG or WebP, up to 5 MB. Saved at once.",
+      "later": "Add the product first, then open it to give it a photo.",
+      "alt": "Photo of the product",
+      "tooLarge": "The photo must be at most 5 MB.",
+      "error": "Could not save the photo."
+    },
+    "prices": {
+      "none": "No price recorded yet.",
+      "by": "by {{name}}",
+      "error": "Could not load the price history."
+    },
+    "choices": {
+      "kind": {
+        "QuoteAmount": "Amount on the quote",
+        "InvoiceDiscount": "Invoice discount"
+      },
+      "category": {
+        "Outdoor": "External unit",
+        "Indoor": "Internal unit"
+      }
+    },
+    "example": {
+      "title": "Worked example",
+      "equipmentTotal": "Equipment list total",
+      "quotePrice": "Quote price",
+      "fixed": "Fixed amount:",
+      "shown": "Shown on the quote, not charged.",
+      "beforeVat": "Charged with the equipment, before VAT.",
+      "afterVat": "Charged on top, after VAT.",
+      "inBasis": "Counts towards the invoice-discount basis.",
+      "raised": "Raised to the next {{step}} €:",
+      "customerPays": "The customer pays {{percent}}%:",
+      "incomplete": "Fill in the figures above to see an example."
+    },
     "fields": {
       "name": "Name",
       "crew": "Crew",
@@ -778,7 +854,52 @@
       "coversExternalCode": "Covers products with an external code",
       "discountTiers": "Discount ladder",
       "serviceItemCount": "Service items",
-      "productCount": "Products"
+      "productCount": "Products",
+      "kind": "Calculation",
+      "defaultAmount": "Proposed amount",
+      "percent": "Proposed % of the equipment list",
+      "addToPrice": "Charged to the customer",
+      "chargeBeforeVat": "Charged before VAT",
+      "includeInInvoiceDiscountBasis": "Counts towards the invoice-discount basis",
+      "threshold": "Threshold",
+      "roundingStep": "Raised to the next",
+      "rateBelowThreshold": "Multiplier below the threshold",
+      "rateAboveThreshold": "Multiplier from the threshold up",
+      "customerShare": "Share the customer pays",
+      "requiresVat": "Only on quotes with VAT",
+      "requiresConfirmation": "The customer confirms it separately",
+      "pdfLabel": "Text on the quote PDF",
+      "pdfInvoiceDiscountNote": "Note in the PDF’s invoice-discount box",
+      "quoteCount": "Quotes",
+      "brand": "Brand",
+      "model": "Model",
+      "category": "Type of unit",
+      "ean": "EAN",
+      "priceListId": "Price list",
+      "extraPrice": "Extra price",
+      "pricePrepared": "Price, wiring pre-installed",
+      "priceNotPrepared": "Price, no wiring",
+      "isHydronic": "Hydronic unit",
+      "hydronicPrice": "Hydronic price",
+      "maxBtu": "Capacity",
+      "power": "Power",
+      "refrigerantGas": "Refrigerant gas",
+      "maxLiters": "Capacity in litres",
+      "coolingClass": "Energy class, cooling",
+      "heatingClass": "Energy class, heating",
+      "noiseLevel": "Noise level",
+      "dimensions": "Dimensions",
+      "color": "Colour",
+      "wifi": "Wi-Fi",
+      "filters": "Filters",
+      "accessories": "Accessories",
+      "stock": "Stock",
+      "location": "Location",
+      "stockNotes": "Stock notes",
+      "coverCode": "Cover code",
+      "refWarranty": "Warranty",
+      "fGasCertificateNumber": "F-Gas certificate",
+      "fGasCertificateExpiresOn": "Valid until"
     },
     "installers": {
       "subtitle": "The people who install and repair. Installers with the same crew number work as one crew on the calendar.",
@@ -801,6 +922,13 @@
       "editTitle": "Edit client source",
       "empty": "No client sources yet."
     },
+    "products": {
+      "subtitle": "The external and internal units a quote is made of. A change applies to quotes saved from then on; a product on a quote is retired, not deleted.",
+      "new": "New product",
+      "newTitle": "New product",
+      "editTitle": "Edit product",
+      "empty": "No products yet."
+    },
     "productTypes": {
       "subtitle": "The classification products and service items share. A type in use cannot be deleted.",
       "new": "New product type",
@@ -822,12 +950,25 @@
       "editTitle": "Edit extra type",
       "empty": "No extra types yet."
     },
+    "incentiveSchemes": {
+      "subtitle": "Tax incentives, fees and invoice discounts a quote can carry, in this order. A change applies to quotes priced from then on.",
+      "new": "New scheme",
+      "newTitle": "New incentive scheme",
+      "editTitle": "Edit incentive scheme",
+      "empty": "No incentive schemes yet."
+    },
     "priceLists": {
       "subtitle": "Each product is sold on one price list: its VAT, markup, fees and discount ladder. A list in use cannot be deleted.",
       "new": "New price list",
       "newTitle": "New price list",
       "editTitle": "Edit price list",
       "empty": "No price lists yet."
+    },
+    "certificateHint": "Quoted while it is valid.",
+    "certificate": {
+      "valid": "until {{date}}",
+      "expiring": "until {{date}}, about to expire",
+      "expired": "expired on {{date}}"
     }
   },
   "structuralLookups": {
@@ -874,8 +1015,23 @@
       "ductSystemTypes": {
         "title": "Duct system types",
         "hint": "The kinds of ducted system a quote can price."
+      },
+      "refrigerants": {
+        "title": "Refrigerants",
+        "hint": "The gases an F-Gas record can name, with their global warming potential (GWP). Records already made keep their CO₂ equivalent."
+      },
+      "fgasRecordTypes": {
+        "title": "F-Gas record types",
+        "hint": "What an F-Gas record can say was done to a unit."
       }
-    }
+    },
+    "gwp": "GWP",
+    "gwpHint": "Warming potential, 100 years.",
+    "addRefrigerant": "Add refrigerant",
+    "designation": "Designation",
+    "designationInvalid": "Letters and digits, like R32.",
+    "refrigerantLabelHint": "Left empty, the designation.",
+    "safetyClass": "Safety class"
   },
   "clients": {
     "search": "Search by name, code, or phone",
@@ -907,7 +1063,35 @@
     "deleteError": "Could not delete the client",
     "export": "Export data",
     "exportHint": "Everything held about this client, in every store, as a file (for a data-access request). The export is recorded in the audit log.",
-    "exportError": "Could not export the client's data"
+    "exportError": "Could not export the client's data",
+    "page": {
+      "open": "Open the page of {{ name }}",
+      "back": "All clients",
+      "edit": "Edit client",
+      "details": "Contact details",
+      "appointments": "Appointments",
+      "noAppointments": "No installations or repair visits yet",
+      "upcoming": "Upcoming",
+      "appointmentKinds": {
+        "Installation": "Installation",
+        "RepairVisit": "Repair visit"
+      },
+      "noQuotes": "No quotes yet",
+      "noRepairs": "No repairs yet",
+      "documents": "Documents",
+      "noDocuments": "No PDFs or photos yet",
+      "documentKinds": {
+        "QuotePdf": "Quote PDF",
+        "QuoteAttachment": "Attachment",
+        "InstallationPdf": "Installation work order",
+        "RepairPdf": "Repair work order"
+      },
+      "showAll": "Show all {{ count }}",
+      "showLess": "Show fewer",
+      "newestOnly": "The newest {{ count }} of {{ total }}.",
+      "missing": "This client does not exist, or belongs to another company.",
+      "loadError": "Could not load the client"
+    }
   },
   "quotes": {
     "title": "Quotes",
@@ -922,6 +1106,7 @@
     "client": "Client",
     "clientHint": "Search by name...",
     "clientRequired": "Select a client",
+    "clientFixed": "A saved quote keeps its client. Duplicate it to quote someone else.",
     "operator": "Operator",
     "department": "Department",
     "departments": {
@@ -1026,13 +1211,79 @@
     "workflow": "Workflow",
     "markSurveyDone": "Mark survey done",
     "recall": "Recall client",
-    "recallPrompt": "Recall notes (optional)",
     "recallNotes": "Recall notes",
+    "followUps": {
+      "title": "Follow-ups",
+      "empty": "Nothing to follow up.",
+      "add": "Add follow-up",
+      "edit": "Change follow-up",
+      "due": "Follow-ups due",
+      "mine": "Mine",
+      "all": "Everyone's",
+      "overdue": "Overdue",
+      "dueDate": "Due on",
+      "dueRequired": "Choose the day it is due.",
+      "duePast": "Choose today or a later day.",
+      "note": "What to do",
+      "owner": "Who",
+      "me": "Me",
+      "callAgain": "Call again on (optional)",
+      "callAgainHint": "With a date, a follow-up is added for you.",
+      "done": "Done on {{date}}",
+      "doneBy": "Done on {{date}} by {{name}}",
+      "finish": "Mark as done",
+      "reopen": "Put back to do",
+      "remove": "Remove follow-up",
+      "removePrompt": "Remove this follow-up?",
+      "finished": "Follow-up done",
+      "saved": "Follow-up saved",
+      "saveError": "Could not save the follow-up"
+    },
     "confirm": "Confirm quote",
     "confirmPrompt": "Confirm this quote? It will no longer be editable.",
     "deletePrompt": "Permanently delete this quote?",
     "confirmedNotice": "This quote is confirmed and can no longer be edited.",
-    "newRevision": "New quote for this client",
+    "copy": {
+      "menu": "New from this quote",
+      "revision": "New revision",
+      "revisionHint": "Same number, to correct or reopen it",
+      "version": "New version",
+      "versionHint": "An alternative for this client",
+      "duplicate": "Duplicate…",
+      "duplicateItemHint": "A number of its own, for this client or another",
+      "duplicateTitle": "Duplicate quote {{number}}",
+      "duplicateHint": "The copy gets a number of its own and today's prices.",
+      "siteNotCopied": "The installation address, notes and floor plan are not copied.",
+      "duplicateAction": "Duplicate",
+      "unsaved": "This quote has changes that are not saved. They will be lost and will not be in the copy. Continue?",
+      "created": "Quote {{number}} created at today's prices",
+      "error": "Could not copy the quote"
+    },
+    "series": {
+      "title": "Versions and revisions",
+      "compare": "Compare"
+    },
+    "compare": {
+      "title": "Compare quotes",
+      "caption": "Quotes {{left}} and {{right}} side by side",
+      "left": "First",
+      "right": "Second",
+      "open": "Open {{number}}",
+      "differencesOnly": "Only differences",
+      "identical": "The two quotes have the same content and prices.",
+      "changed": "changed",
+      "none": "none",
+      "failed": "The quotes could not be loaded.",
+      "units": "Units",
+      "extras": "Accessory work",
+      "site": "Quote and site",
+      "outlet": "Outlet {{position}}",
+      "vents": "vents: {{count}}",
+      "drawn": "Drawn",
+      "yes": "Yes",
+      "no": "No",
+      "invoiceDiscount": "{{label}}: amount due"
+    },
     "generatePdf": "Generate PDF",
     "viewPdf": "Open PDF",
     "pdfError": "Could not generate the PDF",
@@ -1042,6 +1293,7 @@
     "created": "Quote created",
     "updated": "Quote updated",
     "saveError": "Could not save the quote",
+    "deleteError": "Could not delete the quote",
     "surveyMarked": "Survey marked as done",
     "recalled": "Client marked as recalled",
     "confirmed": "Quote confirmed",
@@ -1139,7 +1391,8 @@
     "deleted": "Repair deleted",
     "changeStatus": "Change status",
     "bulkStatusChanged": "Moved to {{ status }}: {{ changed }}. Already there: {{ unchanged }}.",
-    "bulkStatusError": "Could not change the status; no repair was changed. Refresh the list and try again."
+    "bulkStatusError": "Could not change the status; no repair was changed. Refresh the list and try again.",
+    "deleteError": "Could not delete the repair"
   },
   "installations": {
     "title": "Installations",
@@ -1208,13 +1461,58 @@
   },
   "fgas": {
     "title": "F-Gas Records",
-    "empty": "No gas movements recorded",
+    "empty": "No F-Gas records",
     "gasType": "Gas type",
     "kilograms": "Kg",
-    "refill": "Refill",
     "extraCharge": "Extra charge",
-    "add": "Record movement",
-    "saveError": "Could not record the gas movement"
+    "add": "Add record",
+    "saveError": "Could not record the gas movement",
+    "void": {
+      "title": "Void record",
+      "action": "Void",
+      "hint": "{{gas}}, {{kilograms}} kg. The record stays in the register, marked as voided, and no longer counts towards the kilograms. This cannot be undone.",
+      "reason": "What is wrong with it",
+      "reasonRequired": "Say what is wrong with it.",
+      "voided": "Voided",
+      "error": "Could not void the record"
+    },
+    "register": {
+      "subtitle": "Every gas movement and check recorded on a quote or a repair. Add new ones there.",
+      "search": "Search by client, gas or number",
+      "date": "Date",
+      "from": "From",
+      "to": "To",
+      "client": "Client",
+      "reference": "Quote or repair",
+      "totals": "Kilograms by gas",
+      "records": "Records: {{count}}",
+      "refills": "top-ups {{kilograms}} kg",
+      "status": "Status",
+      "counted": "Counted",
+      "recovered": "recovered {{kilograms}} kg"
+    },
+    "type": "Operation",
+    "co2": "t CO₂e",
+    "technician": "Technician",
+    "noTechnician": "Not recorded",
+    "types": {
+      "InitialCharge": "Initial charge",
+      "TopUp": "Top-up",
+      "Recovery": "Recovery",
+      "LeakCheck": "Leak check",
+      "LeakRepair": "Leak repair",
+      "Decommissioning": "Decommissioning"
+    },
+    "leak": {
+      "result": "Result of the check",
+      "none": "No leak",
+      "found": "Leak found"
+    },
+    "certificate": {
+      "none": "no certificate",
+      "missing": "No valid F-Gas certificate. The record will not quote one.",
+      "company": "company {{number}}"
+    }
   },
   "floorPlanSketch": {
     "title": "Floor plan",

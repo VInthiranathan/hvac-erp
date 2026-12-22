@@ -13,7 +13,7 @@ follows and the **design decisions** behind the data model. Progress and plans a
 | `HvacErp.Infrastructure` | EF Core (Npgsql, snake_case) + configurations + migrations + seeders, tenant filters and write guard (`AppDbContext`), sign-in resolution (`TenantAccessResolver`), Supabase Storage client, QuestPDF generators, ERP connectors and worker, mock ERP. Implements Application ports. | Application, Domain |
 | `HvacErp.Api` | Controllers, DI composition root, JWT bearer auth, role policies, SignalR hub, `ApiExceptionHandler`, `CurrentUser`, `RequestTenantContext`. | all of the above |
 
-Frontend (`frontend/`, Angular 21): standalone components, SCSS, no SSR, zone-based change detection.
+Frontend (`frontend/`, Angular 22): standalone components, SCSS, no SSR, zone-based change detection.
 `core/` (guards, interceptors, models, services, shell, utils, dashboard), `features/<module>/`
 (lazy-loaded areas with their own `*.routes.ts`), `shared/` (reusable components such as the list
 grid `hvac-data-table`, the F-Gas section and the floor-plan sketch). Transloco i18n, English default, Italian available; labels of
@@ -33,7 +33,7 @@ or a list of them. Nothing else grants access: signing in creates a profile and 
 |---|---|---|
 | A store of a tenant | `IStoreOwned` (`tenant_id` + `store_id`) | quotes, repairs, scheduled installations, F-Gas records, ERP exports |
 | A tenant | `ITenantOwned` (`tenant_id`) | clients, the catalogue (products, price lists, service items, extra types, installers, operators…), incentive schemes, PDF templates, its own look (`tenant_brandings`), its ERP connection (`tenant_erp_connections`, server-only), and every line / history row of a store record |
-| Everyone | — | the six structural lookups (statuses, VAT options, day slots, departments, duct types), the deployment's look (`portal_brandings`), `users`, `tenants` |
+| Everyone | — | the structural lookups (statuses, VAT options, day slots, departments, duct types, refrigerants, F-Gas record types), the deployment's look (`portal_brandings`), `users`, `tenants` |
 
 **The request** carries `X-Tenant-Id` and `X-Store-Id` (query `tenant` / `store` for SignalR). Both
 are optional: without them a user works in their first tenant across every store they may use.
@@ -153,7 +153,11 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
   `GlobalSearchIndexes`). Indexes EF cannot model (an expression with an operator class) are raw SQL
   in the migration, with a Postgres test showing the planner uses them.
 - **Every public type and member has a `<summary>`** — enforced by `XmlDocumentationCoverageTests`,
-  surfaced in Swagger.
+  surfaced in Swagger and in the SPA's types.
+- **The SPA's API types are generated**, from `backend/openapi.json`. A DTO is described once, in C#:
+  its nullability and defaults decide what TypeScript calls `null` or optional. Never retype a DTO in
+  `core/models/`; alias it, or `Narrow` a lookup code to its values. Commit both generated files with
+  the change ([development.md](development.md#api-types)).
 - **A list endpoint returns a page.** Its query derives from `PageRequest` (page, size ≤ 100, sort,
   search) and adds typed filters; the service filters, then calls `ToPageAsync` with a
   `ListSort<T>` whitelist (static, or one per service when a key reads a lookup through the
@@ -190,7 +194,7 @@ SPA's `EVERY_STORE` context token, and `tenantInterceptor` leaves `X-Store-Id` o
 - **Correlation ids**: the SPA sends `X-Correlation-Id`; logs, problem responses and Sentry events
   carry it. Never echo exception text on a 500.
 - **Audit stamping** goes through `ICurrentUser` (e-mail, else the Supabase user id; null outside a
-  request, e.g. seeding). Status-event history tables are append-only.
+  request, e.g. seeding). Status-event history tables are append-only, and so are F-Gas records and their voids.
 - **Who changed what goes to the audit trail** (`audit_entries`, written by `AppDbContext` in the
   same transaction as the change). A record is audited only if its type is in `AuditedEntities`
   (`Infrastructure/Persistence/Auditing/AuditPolicy.cs`): add every new table people configure or

@@ -32,7 +32,7 @@ public class PageRequest
     public string? Search { get; set; }
 
     /// <summary>The search term trimmed, or null when blank.</summary>
-    public string? SearchTerm => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
+    internal string? SearchTerm => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
 
     /// <summary>Refuses a page or size out of range with a <see cref="BusinessRuleException"/> (400).</summary>
     public void EnsureValid()
@@ -83,6 +83,15 @@ public sealed class ListSort<T>
     public ListSort<T> Add<TKey>(string name, Expression<Func<T, TKey>> key)
     {
         _fields[name] = (query, descending) => descending ? query.OrderByDescending(key) : query.OrderBy(key);
+        return this;
+    }
+
+    /// <summary>Allows sorting by <paramref name="name"/>: by <paramref name="key"/>, then by <paramref name="then"/> in the same direction.</summary>
+    public ListSort<T> Add<TKey, TThen>(string name, Expression<Func<T, TKey>> key, Expression<Func<T, TThen>> then)
+    {
+        _fields[name] = (query, descending) => descending
+            ? query.OrderByDescending(key).ThenByDescending(then)
+            : query.OrderBy(key).ThenBy(then);
         return this;
     }
 

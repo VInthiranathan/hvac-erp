@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<IQuoteService, QuoteService>();
         services.AddScoped<IQuotePdfService, QuotePdfService>();
         services.AddScoped<IQuoteAttachmentService, QuoteAttachmentService>();
+        services.AddScoped<IQuoteFollowUpService, QuoteFollowUpService>();
         services.AddScoped<IClientService, ClientService>();
         services.AddScoped<IRepairService, RepairService>();
         services.AddScoped<IRepairPdfService, RepairPdfService>();
@@ -37,7 +38,9 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IReferenceListService, ReferenceListService>();
         services.AddScoped<ICatalogueService, CatalogueService>();
+        services.AddScoped<IProductAdminService, ProductAdminService>();
         services.AddScoped<IClientDataService, ClientDataService>();
+        services.AddScoped<IClientOverviewService, ClientOverviewService>();
         services.TryAddSingleton(TimeProvider.System);
 
         return services;

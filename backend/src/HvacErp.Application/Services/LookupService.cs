@@ -11,7 +11,8 @@ public class LookupService(IAppDbContext context) : ILookupService
 {
     public async Task<List<InstallerDto>> GetInstallersAsync(CancellationToken cancellationToken = default) =>
         await context.Installers.OrderBy(i => i.Name)
-            .Select(i => new InstallerDto(i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active))
+            .Select(i => new InstallerDto(
+                i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active, i.FGasCertificateNumber, i.FGasCertificateExpiresOn))
             .ToListAsync(cancellationToken);
 
     public async Task<List<OperatorDto>> GetOperatorsAsync(CancellationToken cancellationToken = default) =>
@@ -77,12 +78,22 @@ public class LookupService(IAppDbContext context) : ILookupService
             .Select(s => new LookupItemDto(s.Code, s.Label, s.Description, s.Color, s.SortOrder, s.Active))
             .ToListAsync(cancellationToken);
 
+    public async Task<List<RefrigerantDto>> GetRefrigerantsAsync(CancellationToken cancellationToken = default) =>
+        await context.Refrigerants.OrderBy(r => r.SortOrder).ThenBy(r => r.Code)
+            .Select(r => new RefrigerantDto(r.Code, r.Label, r.Gwp, r.SafetyClass, r.SortOrder, r.Active))
+            .ToListAsync(cancellationToken);
+
+    public async Task<List<FGasRecordTypeDto>> GetFGasRecordTypesAsync(CancellationToken cancellationToken = default) =>
+        await context.FGasRecordTypes.OrderBy(t => t.SortOrder)
+            .Select(t => new FGasRecordTypeDto(t.Code, t.Label, t.Movement, t.SortOrder, t.Active))
+            .ToListAsync(cancellationToken);
+
     public async Task<List<IncentiveSchemeDto>> GetIncentiveSchemesAsync(CancellationToken cancellationToken = default) =>
-        await context.IncentiveSchemes.Where(s => s.Active).OrderBy(s => s.SortOrder).ThenBy(s => s.Label)
+        await context.IncentiveSchemes.OrderBy(s => s.SortOrder).ThenBy(s => s.Label)
             .Select(s => new IncentiveSchemeDto(
                 s.Id, s.Code, s.Label, s.Description, s.Kind, s.DefaultAmount, s.Percent, s.AddToPrice, s.ChargeBeforeVat,
                 s.IncludeInInvoiceDiscountBasis, s.RequiresVat, s.RequiresConfirmation,
-                s.Threshold, s.RateBelowThreshold, s.RateAboveThreshold, s.RoundingStep, s.SortOrder))
+                s.Threshold, s.RateBelowThreshold, s.RateAboveThreshold, s.RoundingStep, s.SortOrder, s.Active))
             .ToListAsync(cancellationToken);
 
     public async Task<List<ProductDto>> GetProductsAsync(ProductLookupQuery request, CancellationToken cancellationToken = default)

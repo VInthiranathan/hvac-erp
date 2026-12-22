@@ -1,49 +1,104 @@
-import { formatNumber } from '@angular/common';
+import { formatDate, formatNumber } from '@angular/common';
+import { map, Observable } from 'rxjs';
 import {
   ClientSource,
   ExtraType,
+  IncentiveKind,
   Installer,
   MAX_CREW,
   Operator,
+  ProductCategory,
   ServiceItem,
 } from '../../../core/models/lookup.model';
-import { PriceListAdmin, ProductTypeAdmin } from '../../../core/models/catalogue.model';
+import {
+  IncentiveSchemeAdmin,
+  PriceListAdmin,
+  ProductAdmin,
+  ProductTypeAdmin,
+} from '../../../core/models/catalogue.model';
+import { LookupsService } from '../../../core/services/lookups.service';
 import { ListEntry, ReferenceListKind } from '../../../core/services/reference-lists.service';
 import { joinDetails } from '../../../core/layout/compact-layout';
+import { toLocalDateTimeIso } from '../../../core/utils/date.util';
 import { DataTableColumn, DataTableSummary } from '../../../shared/data-table/data-table.model';
 
 /** An amount as the `number: '1.2-2'` pipe of the tables writes it (the app's default locale), in euro. */
 export const amount = (value: number) => `${formatNumber(value, 'en-US', '1.2-2')} €`;
 
-/** Where a select field's options come from. */
-export type ReferenceOptions = 'productTypes';
+/** Where the options of a select field or filter come from. */
+export type ReferenceOptions = 'productTypes' | 'priceLists';
+
+/** One choice of a select field or filter. */
+export interface ReferenceOption {
+  id: number;
+  name: string;
+}
+
+/** Loads the options of a select field or filter. */
+export function loadOptions(
+  source: ReferenceOptions,
+  lookups: LookupsService,
+): Observable<ReferenceOption[]> {
+  switch (source) {
+    case 'productTypes':
+      return lookups.getProductTypes();
+    case 'priceLists':
+      return lookups
+        .getProductPriceLists()
+        .pipe(map((lists) => lists.map(({ id, description }) => ({ id, name: description }))));
+  }
+}
+
+/** The raw values of an entry's form, by field key. */
+export type ReferenceValues = Record<string, unknown>;
 
 /**
  * One field of an entry's form; its label is `referenceLists.fields.<key>`. `tiers` is a list of
- * percentages (a discount ladder).
+ * percentages (a discount ladder); `date` a calendar day; `choice` picks one of `choices`, a fixed set of codes labelled
+ * `referenceLists.choices.<key>.<code>`.
  */
 export interface ReferenceField {
   key: string;
-  type: 'text' | 'email' | 'int' | 'decimal' | 'bool' | 'select' | 'tiers';
+  type: 'text' | 'email' | 'int' | 'decimal' | 'bool' | 'date' | 'select' | 'choice' | 'tiers';
+  /** The entry's property, when it is not `key`: two fields can read one that means two things. */
+  property?: string;
+  /** Whether the field applies to the values entered so far; one that does not is hidden and sent empty. */
+  visible?: (values: ReferenceValues) => boolean;
   required?: boolean;
   maxLength?: number;
   min?: number;
   max?: number;
+  /** The most decimals a `decimal` takes. */
+  decimals?: number;
   /** Text the value must match (codes). */
   pattern?: RegExp;
-  /** Set when the entry is added, read-only after (codes). */
-  fixedOnEdit?: boolean;
+  /** Set when the entry is added, read-only after (codes): always, or for the entries it says. */
+  fixedOnEdit?: boolean | ((entry: ListEntry) => boolean);
+  /** Why it is read-only, as a key under `referenceLists` (default `fixedHint`). */
+  fixedHint?: string;
   /** Sent in capitals. */
   upper?: boolean;
   /** The value of a new entry. */
   initial?: string | number | boolean | null;
-  /** Shown after the value: `%` or `€`. */
-  suffix?: '%' | '€';
+  /** Shown after the value: `%`, `€` or a unit. */
+  suffix?: '%' | '€' | 'BTU/h' | 'kW' | 'l';
+  /** A line under the field on what it does, as a key under `referenceLists`. */
+  hint?: string;
+  /** Opens a titled part of a long form, as a key under `referenceLists.parts`. */
+  part?: string;
   /** The options of a `select`. */
   options?: ReferenceOptions;
+  /** The codes of a `choice`. */
+  choices?: readonly string[];
   /** Takes the whole row of the form. */
   wide?: boolean;
 }
+
+/** A filter of a list beside the status one: one of a fixed set of codes, or an entry of another list. */
+export type ReferenceFilter = { key: string } & (
+  | { choices: readonly string[]; options?: undefined }
+  | { options: ReferenceOptions; choices?: undefined }
+);
 
 /** What one list shows and edits. Texts are under `referenceLists.<kind>`. */
 export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
@@ -53,8 +108,18 @@ export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
   columns: DataTableColumn<T>[];
   /** Columns shown as amounts (`1.234,50 €`). */
   amounts?: string[];
+  /** Columns holding one of a field's `choices`, shown by its label. */
+  choices?: string[];
   summary: DataTableSummary<T>;
   fields: ReferenceField[];
+  /** The list's filters beside the status one, labelled `referenceLists.fields.<key>`. */
+  filters?: readonly ReferenceFilter[];
+  /** Whether an entry has a photo (products). */
+  photo?: boolean;
+  /** Whether an entry's past prices are kept (products). */
+  priceHistory?: boolean;
+  /** The key of the field a worked example goes before, recomputed as the form changes (incentive schemes). */
+  exampleBefore?: string;
   /** Whether entries are retired (`active`) rather than only deleted: a status filter, column and toggle. */
   retire: boolean;
   /** The entry's name in messages and the delete prompt. */
@@ -64,6 +129,9 @@ export interface ReferenceListConfig<T extends ListEntry = ListEntry> {
    */
   locked?: (entry: T) => string | null;
 }
+
+/** Limits the API enforces (`ReferenceListService`). */
+export const MAX_CERTIFICATE = 50;
 
 const STATUS: DataTableColumn<ListEntry> = {
   key: 'active',
@@ -97,6 +165,16 @@ const INSTALLERS: ReferenceListConfig<Installer> = {
     },
     { key: 'mobile', header: 'referenceLists.fields.mobile', value: (i) => i.mobile },
     { key: 'email', header: 'referenceLists.fields.email', value: (i) => i.email },
+    {
+      key: 'fGasCertificate',
+      header: 'referenceLists.fields.fGasCertificateNumber',
+      exportValue: (i) =>
+        joinDetails(
+          i.fGasCertificateNumber,
+          i.fGasCertificateExpiresOn &&
+            formatDate(i.fGasCertificateExpiresOn.slice(0, 10), 'dd/MM/yyyy', 'en'),
+        ),
+    },
     STATUS,
     STATUS_COMPACT,
   ],
@@ -112,6 +190,18 @@ const INSTALLERS: ReferenceListConfig<Installer> = {
     { key: 'department', type: 'text', maxLength: 100 },
     { key: 'mobile', type: 'text', maxLength: 30 },
     { key: 'email', type: 'email', maxLength: 150 },
+    {
+      key: 'fGasCertificateNumber',
+      type: 'text',
+      maxLength: MAX_CERTIFICATE,
+      part: 'fGasCertificate',
+      hint: 'certificateHint',
+    },
+    {
+      key: 'fGasCertificateExpiresOn',
+      type: 'date',
+      visible: (v) => String(v['fGasCertificateNumber'] ?? '').trim() !== '',
+    },
   ],
   retire: true,
   name: (i) => i.name,
@@ -170,6 +260,124 @@ const CLIENT_SOURCES: ReferenceListConfig<ClientSource> = {
   fields: [{ key: 'description', type: 'text', required: true, maxLength: 150, wide: true }],
   retire: true,
   name: (s) => s.description,
+};
+
+const PRODUCT_CATEGORIES: readonly ProductCategory[] = ['Outdoor', 'Indoor'];
+
+const PRODUCTS: ReferenceListConfig<ProductAdmin> = {
+  kind: 'products',
+  sort: 'brand',
+  columns: [
+    { key: 'brand', header: 'referenceLists.fields.brand', sort: 'brand', value: (p) => p.brand },
+    { key: 'model', header: 'referenceLists.fields.model', sort: 'model', value: (p) => p.model },
+    {
+      key: 'category',
+      header: 'referenceLists.fields.category',
+      exportValue: (p, t) => (p.category ? t(`referenceLists.choices.category.${p.category}`) : ''),
+    },
+    {
+      key: 'priceList',
+      header: 'referenceLists.fields.priceListId',
+      value: (p) => p.priceList,
+    },
+    {
+      key: 'refrigerantGas',
+      header: 'referenceLists.fields.refrigerantGas',
+      value: (p) => p.refrigerantGas,
+    },
+    {
+      key: 'price',
+      header: 'referenceLists.fields.price',
+      sort: 'price',
+      align: 'end',
+      exportValue: (p) => p.price,
+    },
+    {
+      key: 'stock',
+      header: 'referenceLists.fields.stock',
+      sort: 'stock',
+      value: (p) => p.stock,
+      align: 'end',
+    },
+    STATUS,
+    STATUS_COMPACT,
+  ],
+  amounts: ['price'],
+  choices: ['category'],
+  filters: [
+    { key: 'category', choices: PRODUCT_CATEGORIES },
+    { key: 'priceListId', options: 'priceLists' },
+  ],
+  summary: {
+    header: 'referenceLists.fields.brand',
+    sort: 'brand',
+    primary: (p) => `${p.brand} ${p.model}`,
+    secondary: (p) => joinDetails(p.priceList, amount(p.price)),
+  },
+  fields: [
+    { key: 'brand', type: 'text', required: true, maxLength: 100 },
+    { key: 'model', type: 'text', required: true, maxLength: 100 },
+    { key: 'category', type: 'choice', choices: PRODUCT_CATEGORIES, required: true },
+    { key: 'ean', type: 'text', maxLength: 13, hint: 'eanHint' },
+    {
+      key: 'priceListId',
+      type: 'select',
+      options: 'priceLists',
+      required: true,
+      wide: true,
+      part: 'prices',
+    },
+    {
+      key: 'price',
+      type: 'decimal',
+      required: true,
+      min: 0,
+      decimals: 2,
+      suffix: '€',
+      hint: 'priceHint',
+    },
+    {
+      key: 'extraPrice',
+      type: 'decimal',
+      required: true,
+      min: 0,
+      decimals: 2,
+      suffix: '€',
+      initial: 0,
+    },
+    { key: 'pricePrepared', type: 'decimal', min: 0, decimals: 2, suffix: '€' },
+    { key: 'priceNotPrepared', type: 'decimal', min: 0, decimals: 2, suffix: '€' },
+    { key: 'isHydronic', type: 'bool', initial: false },
+    {
+      key: 'hydronicPrice',
+      type: 'decimal',
+      min: 0,
+      decimals: 2,
+      suffix: '€',
+      hint: 'hydronicHint',
+    },
+    { key: 'maxBtu', type: 'decimal', min: 0, decimals: 2, suffix: 'BTU/h', part: 'technical' },
+    { key: 'power', type: 'decimal', min: 0, decimals: 2, suffix: 'kW' },
+    { key: 'refrigerantGas', type: 'text', maxLength: 20, hint: 'gasHint' },
+    { key: 'maxLiters', type: 'decimal', min: 0, decimals: 2, suffix: 'l' },
+    { key: 'coolingClass', type: 'text', maxLength: 100 },
+    { key: 'heatingClass', type: 'text', maxLength: 100 },
+    { key: 'noiseLevel', type: 'text', maxLength: 100 },
+    { key: 'dimensions', type: 'text', maxLength: 100 },
+    { key: 'color', type: 'text', maxLength: 100 },
+    { key: 'wifi', type: 'bool', initial: false },
+    { key: 'filters', type: 'text', maxLength: 500, wide: true },
+    { key: 'accessories', type: 'text', maxLength: 500, wide: true },
+    { key: 'stock', type: 'int', required: true, min: 0, initial: 0, part: 'warehouse' },
+    { key: 'location', type: 'text', maxLength: 100 },
+    { key: 'stockNotes', type: 'text', maxLength: 500, wide: true },
+    { key: 'coverCode', type: 'text', maxLength: 100 },
+    { key: 'refWarranty', type: 'text', maxLength: 500 },
+  ],
+  photo: true,
+  priceHistory: true,
+  retire: true,
+  name: (p) => `${p.brand} ${p.model}`,
 };
 
 const PRODUCT_TYPES: ReferenceListConfig<ProductTypeAdmin> = {
@@ -293,6 +501,175 @@ const EXTRA_TYPES: ReferenceListConfig<ExtraType> = {
 
 const percent = (value: number) => `${value}%`;
 
+const INCENTIVE_KINDS: readonly IncentiveKind[] = ['QuoteAmount', 'InvoiceDiscount'];
+const isKind = (kind: IncentiveKind) => (values: ReferenceValues) => values['kind'] === kind;
+const isQuoteAmount = isKind('QuoteAmount');
+const isInvoiceDiscount = isKind('InvoiceDiscount');
+/** The least a figure that must be above zero can be, at two decimals. */
+const ABOVE_ZERO = 0.01;
+
+const INCENTIVE_SCHEMES: ReferenceListConfig<IncentiveSchemeAdmin> = {
+  kind: 'incentiveSchemes',
+  sort: 'sortOrder',
+  columns: [
+    {
+      key: 'sortOrder',
+      header: 'referenceLists.fields.sortOrder',
+      sort: 'sortOrder',
+      value: (s) => s.sortOrder,
+      align: 'end',
+    },
+    { key: 'label', header: 'referenceLists.fields.label', sort: 'label', value: (s) => s.label },
+    { key: 'code', header: 'referenceLists.fields.code', sort: 'code', value: (s) => s.code },
+    {
+      key: 'kind',
+      header: 'referenceLists.fields.kind',
+      sort: 'kind',
+      exportValue: (s, t) => t(`referenceLists.choices.kind.${s.kind}`),
+    },
+    {
+      key: 'quotes',
+      header: 'referenceLists.fields.quoteCount',
+      value: (s) => s.quotes,
+      align: 'end',
+    },
+    STATUS,
+    STATUS_COMPACT,
+  ],
+  choices: ['kind'],
+  summary: {
+    header: 'referenceLists.fields.label',
+    sort: 'label',
+    primary: (s) => s.label,
+    secondary: (s) =>
+      joinDetails(
+        s.code,
+        s.percent != null
+          ? percent(s.percent)
+          : s.defaultAmount != null
+            ? amount(s.defaultAmount)
+            : null,
+      ),
+  },
+  fields: [
+    {
+      key: 'kind',
+      type: 'choice',
+      choices: INCENTIVE_KINDS,
+      required: true,
+      initial: 'QuoteAmount',
+      fixedOnEdit: true,
+      wide: true,
+    },
+    {
+      key: 'code',
+      type: 'text',
+      required: true,
+      maxLength: 50,
+      pattern: CODE,
+      fixedOnEdit: true,
+      upper: true,
+    },
+    { key: 'label', type: 'text', required: true, maxLength: 150 },
+    // What `QuotePricingService` reads for a quote amount…
+    {
+      key: 'defaultAmount',
+      type: 'decimal',
+      min: 0,
+      decimals: 2,
+      suffix: '€',
+      visible: isQuoteAmount,
+    },
+    {
+      key: 'percent',
+      type: 'decimal',
+      min: 0,
+      max: 100,
+      decimals: 2,
+      suffix: '%',
+      visible: isQuoteAmount,
+    },
+    { key: 'addToPrice', type: 'bool', initial: false, visible: isQuoteAmount },
+    {
+      key: 'chargeBeforeVat',
+      type: 'bool',
+      initial: false,
+      visible: (values) => isQuoteAmount(values) && values['addToPrice'] === true,
+    },
+    {
+      key: 'includeInInvoiceDiscountBasis',
+      type: 'bool',
+      initial: false,
+      visible: isQuoteAmount,
+      wide: true,
+    },
+    // …and for an invoice discount, whose `percent` is what the customer pays.
+    {
+      key: 'threshold',
+      type: 'decimal',
+      required: true,
+      min: 0,
+      decimals: 2,
+      suffix: '€',
+      visible: isInvoiceDiscount,
+    },
+    {
+      key: 'roundingStep',
+      type: 'decimal',
+      required: true,
+      min: ABOVE_ZERO,
+      decimals: 2,
+      suffix: '€',
+      visible: isInvoiceDiscount,
+    },
+    {
+      key: 'rateBelowThreshold',
+      type: 'decimal',
+      required: true,
+      min: ABOVE_ZERO,
+      decimals: 2,
+      visible: isInvoiceDiscount,
+    },
+    {
+      key: 'rateAboveThreshold',
+      type: 'decimal',
+      required: true,
+      min: ABOVE_ZERO,
+      decimals: 2,
+      visible: isInvoiceDiscount,
+    },
+    {
+      key: 'customerShare',
+      property: 'percent',
+      type: 'decimal',
+      required: true,
+      min: ABOVE_ZERO,
+      max: 100,
+      decimals: 2,
+      suffix: '%',
+      visible: isInvoiceDiscount,
+      // Saved quotes read the share from the scheme (`QuoteMappingExtensions.CustomerAmount`).
+      fixedOnEdit: (entry) => (entry as IncentiveSchemeAdmin).quotes > 0,
+      fixedHint: 'shareHint',
+    },
+    { key: 'sortOrder', type: 'int', required: true, min: 0, initial: 0 },
+    { key: 'requiresVat', type: 'bool', initial: false, visible: isInvoiceDiscount },
+    { key: 'requiresConfirmation', type: 'bool', initial: false, visible: isInvoiceDiscount },
+    { key: 'description', type: 'text', maxLength: 500, wide: true },
+    { key: 'pdfLabel', type: 'text', maxLength: 200, wide: true },
+    {
+      key: 'pdfInvoiceDiscountNote',
+      type: 'text',
+      maxLength: 200,
+      wide: true,
+      visible: isQuoteAmount,
+    },
+  ],
+  exampleBefore: 'description',
+  retire: true,
+  name: (s) => s.label,
+};
+
 const PRICE_LISTS: ReferenceListConfig<PriceListAdmin> = {
   kind: 'priceLists',
   sort: 'description',
@@ -358,9 +735,11 @@ export const REFERENCE_LISTS: Record<ReferenceListKind, ReferenceListConfig> = {
   installers: INSTALLERS as unknown as ReferenceListConfig,
   operators: OPERATORS as unknown as ReferenceListConfig,
   clientSources: CLIENT_SOURCES as unknown as ReferenceListConfig,
+  products: PRODUCTS as unknown as ReferenceListConfig,
   productTypes: PRODUCT_TYPES as unknown as ReferenceListConfig,
   serviceItems: SERVICE_ITEMS as unknown as ReferenceListConfig,
   extraTypes: EXTRA_TYPES as unknown as ReferenceListConfig,
+  incentiveSchemes: INCENTIVE_SCHEMES as unknown as ReferenceListConfig,
   priceLists: PRICE_LISTS as unknown as ReferenceListConfig,
 };
 
@@ -368,36 +747,54 @@ type BodyValue = string | number | boolean | number[] | null;
 
 const isBlank = (raw: unknown) => raw === null || raw === undefined || raw === '';
 
+/** The fields that apply to the values entered so far. */
+export function visibleFields(
+  config: Pick<ReferenceListConfig, 'fields'>,
+  values: ReferenceValues,
+): ReferenceField[] {
+  return config.fields.filter((field) => field.visible?.(values) ?? true);
+}
+
 /**
  * The request body of a form's values: text trimmed (empty → null, codes in capitals), numbers as
  * numbers (empty → null), flags as flags, a ladder as its percentages in order, and `active` for a
- * list whose entries are retired.
+ * list whose entries are retired. A field that does not apply is sent empty (null, or false).
  */
 export function referenceBody(
   config: Pick<ReferenceListConfig, 'fields' | 'retire'>,
-  values: Record<string, unknown>,
+  values: ReferenceValues,
 ): Record<string, BodyValue> {
   const body: Record<string, BodyValue> = {};
   if (config.retire) {
     body['active'] = values['active'] !== false;
   }
+  const visible = new Set(visibleFields(config, values));
   for (const field of config.fields) {
+    const property = field.property ?? field.key;
+    if (!visible.has(field)) {
+      // A field that does apply may already have set the same property.
+      body[property] ??= field.type === 'bool' ? false : null;
+      continue;
+    }
     const raw = values[field.key];
     switch (field.type) {
       case 'int':
       case 'decimal':
       case 'select':
-        body[field.key] = isBlank(raw) ? null : Number(raw);
+        body[property] = isBlank(raw) ? null : Number(raw);
         break;
       case 'bool':
-        body[field.key] = raw === true;
+        body[property] = raw === true;
         break;
       case 'tiers':
-        body[field.key] = ((raw as unknown[] | null) ?? []).filter((v) => !isBlank(v)).map(Number);
+        body[property] = ((raw as unknown[] | null) ?? []).filter((v) => !isBlank(v)).map(Number);
+        break;
+      case 'date':
+        body[property] = raw instanceof Date ? toLocalDateTimeIso(raw) : null;
         break;
       default: {
         const text = typeof raw === 'string' ? raw.trim() : '';
-        body[field.key] = text === '' ? null : field.upper ? text.toUpperCase() : text;
+        body[property] = text === '' ? null : field.upper ? text.toUpperCase() : text;
       }
     }
   }

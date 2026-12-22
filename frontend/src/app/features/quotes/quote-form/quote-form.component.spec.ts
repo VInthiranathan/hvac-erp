@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ClientsService } from '../../../core/services/clients.service';
 import { LookupsService } from '../../../core/services/lookups.service';
@@ -12,19 +13,19 @@ import { QuoteDetail } from '../../../core/models/quote.model';
 import { QuoteFormComponent } from './quote-form.component';
 import { AppModule } from '../../../core/models/app-module';
 import { CurrentUserService } from '../../../core/services/current-user.service';
+import { anIncentiveScheme, aProduct, aVatOption } from '../../../testing/api-fixtures';
 
-const external: Product = { id: 1, priceListId: 1, brand: 'Daikin', model: 'EXT', price: 1000, wifi: false, active: true, stock: 0, discountTiers: [], refrigerantGas: 'R32' };
+const external = aProduct({ id: 1, model: 'EXT', price: 1000 });
 const internal: Product = { ...external, id: 2, model: 'INT', price: 300, power: 2500 };
 const vatOptions: VatOptionLookup[] = [
-  { code: 'Standard22', label: '22%', sortOrder: 1, blendShape: 'Split', machinesMultiplier: 1.22, installationMultiplier: 2.2, pdfLabel: '' },
-  { code: 'Exempt', label: 'Esente', sortOrder: 2, blendShape: 'None', machinesMultiplier: 1, installationMultiplier: 1, pdfLabel: '' },
+  aVatOption({ code: 'Standard22', label: '22%', sortOrder: 1, blendShape: 'Split', machinesMultiplier: 1.22, installationMultiplier: 2.2 }),
+  aVatOption({ code: 'Exempt', label: 'Esente', sortOrder: 2, blendShape: 'None', machinesMultiplier: 1, installationMultiplier: 1 }),
 ];
 const client = { id: 9, code: 'CP0009', fullName: 'Mario Rossi' };
-const schemeBase = { description: null, addToPrice: false, chargeBeforeVat: false, includeInInvoiceDiscountBasis: false, requiresVat: false, requiresConfirmation: false };
 const schemes: IncentiveScheme[] = [
-  { ...schemeBase, id: 10, code: 'DEDUCTION', label: 'Deduction', kind: 'QuoteAmount', defaultAmount: 120, sortOrder: 10 },
-  { ...schemeBase, id: 30, code: 'DISCOUNT', label: 'Invoice discount', kind: 'InvoiceDiscount', percent: 50, threshold: 2000, rateBelowThreshold: 1.3, rateAboveThreshold: 1.2, roundingStep: 50, requiresVat: true, requiresConfirmation: true, sortOrder: 30 },
-  { ...schemeBase, id: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', percent: 8, defaultAmount: 100, addToPrice: true, chargeBeforeVat: true, sortOrder: 40 },
+  anIncentiveScheme({ id: 10, code: 'DEDUCTION', label: 'Deduction', kind: 'QuoteAmount', defaultAmount: 120, sortOrder: 10 }),
+  anIncentiveScheme({ id: 30, code: 'DISCOUNT', label: 'Invoice discount', kind: 'InvoiceDiscount', percent: 50, threshold: 2000, rateBelowThreshold: 1.3, rateAboveThreshold: 1.2, roundingStep: 50, requiresVat: true, requiresConfirmation: true, sortOrder: 30 }),
+  anIncentiveScheme({ id: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', percent: 8, defaultAmount: 100, addToPrice: true, chargeBeforeVat: true, sortOrder: 40 }),
 ];
 
 function detail(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
@@ -34,7 +35,7 @@ function detail(overrides: Partial<QuoteDetail> = {}): QuoteDetail {
     predisposed: true, vat: 'Exempt', manualDiscount: 0, machinesPrice: 1000, installationPrice: 0, rounding: 0,
     finalPrice: 1000, incentives: [],
     products: [{ id: 1, productId: 1, brand: 'Daikin', model: 'EXT', role: 'ExternalUnit', quantity: 1, price: 1000, discountedPrice: 1000 }],
-    ductedUnits: [], serviceItems: [], extras: [], statusEvents: [], attachments: [],
+    ductedUnits: [], serviceItems: [], extras: [], statusEvents: [], attachments: [], followUps: [],
     ...overrides,
   } as QuoteDetail;
 }
@@ -56,15 +57,28 @@ describe('QuoteFormComponent', () => {
     getErpExport: ReturnType<typeof vi.fn>;
     sendToErp: ReturnType<typeof vi.fn>;
     refreshErpStatus: ReturnType<typeof vi.fn>;
+    getSeries: ReturnType<typeof vi.fn>;
+    createRevision: ReturnType<typeof vi.fn>;
+    createVersion: ReturnType<typeof vi.fn>;
+    duplicate: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+    recall: ReturnType<typeof vi.fn>;
   };
 
   function setup(
     params: Record<string, string> = {},
     loaded: QuoteDetail = detail(),
     modules?: AppModule[],
+    query: Record<string, string> = {},
   ) {
     quotes = {
       getById: vi.fn(() => of(loaded)),
+      getSeries: vi.fn(() => of([loaded])),
+      createRevision: vi.fn(() => of(detail({ id: 78, revision: 1 }))),
+      createVersion: vi.fn(() => of(detail({ id: 79, version: 2 }))),
+      duplicate: vi.fn(() => of(detail({ id: 80, number: 13 }))),
+      delete: vi.fn(() => of(undefined)),
+      recall: vi.fn(() => of(undefined)),
       create: vi.fn(() => of(detail({ id: 77 }))),
       update: vi.fn(() => of(detail())),
       getErpExport: vi.fn(() => of(null)),
@@ -77,7 +91,7 @@ describe('QuoteFormComponent', () => {
       imports: [QuoteFormComponent, TranslocoTestingModule.forRoot({ langs: { it: {} }, translocoConfig: { availableLangs: ['it'], defaultLang: 'it' } })],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params), queryParamMap: convertToParamMap({}) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params), queryParamMap: convertToParamMap(query) } } },
         { provide: QuotesService, useValue: quotes },
         ...(modules ? [{ provide: CurrentUserService, useValue: { moduleOn: (m: AppModule) => modules.includes(m) } }] : []),
         { provide: ClientsService, useValue: { getById: () => of(client), search: () => of([]) } },
@@ -100,6 +114,9 @@ describe('QuoteFormComponent', () => {
             getDuctSystemTypes: () => of([]),
             getExtraTypes: () => of([]),
             getIncentiveSchemes: () => of(schemes),
+            getRefrigerants: () => of([]),
+            getFGasRecordTypes: () => of([]),
+            getInstallers: () => of([]),
           },
         },
       ],
@@ -108,11 +125,18 @@ describe('QuoteFormComponent', () => {
     return TestBed.createComponent(QuoteFormComponent).componentInstance;
   }
 
+  it("starts with the client whose page asked for the quote", () => {
+    const form = setup({}, detail(), undefined, { clientId: String(client.id) }) as unknown as {
+      clientControl: { value: unknown };
+    };
+    expect(form.clientControl.value).toEqual(client);
+  });
+
   it('renders the warranty with its mode and value for a saved quote', () => {
     setup(
       { id: '5' },
       detail({
-        incentives: [{ incentiveSchemeId: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', mode: 'Fixed', value: 100, amount: 100, requiresConfirmation: false, confirmed: false }],
+        incentives: [{ incentiveSchemeId: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', mode: 'Fixed', value: 100, amount: 100, customerAmount: null, requiresConfirmation: false, confirmed: false }],
       }),
     );
     const fixture = TestBed.createComponent(QuoteFormComponent);
@@ -123,6 +147,71 @@ describe('QuoteFormComponent', () => {
     expect(warranty.querySelector('mat-select')).not.toBeNull();
     expect((warranty.querySelector('input[type=number]') as HTMLInputElement).value).toBe('100');
   });
+
+  describe('copies', () => {
+    function open(loaded = detail()) {
+      const component = setup({ id: '5' }, loaded);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      return { component, navigate };
+    }
+
+    it('opens the new revision, version or duplicate', () => {
+      const { component, navigate } = open(detail({ currentStatus: 'Confirmed', confirmed: true }));
+
+      component['newRevision']();
+      expect(navigate).toHaveBeenLastCalledWith(['/quotes', 78]);
+      component['newVersion']();
+      expect(navigate).toHaveBeenLastCalledWith(['/quotes', 79]);
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(4) } as never);
+      component['duplicate']();
+      expect(quotes.duplicate).toHaveBeenCalledWith(5, 4);
+      expect(navigate).toHaveBeenLastCalledWith(['/quotes', 80]);
+    });
+
+    it('makes no duplicate when the dialog is cancelled', () => {
+      const { component } = open();
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({ afterClosed: () => of(undefined) } as never);
+      component['duplicate']();
+      expect(quotes.duplicate).not.toHaveBeenCalled();
+    });
+
+    it('asks before leaving unsaved changes behind, until they are saved', () => {
+      const { component } = open();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      component['form'].markAsDirty();
+      component['newRevision']();
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(quotes.createRevision).not.toHaveBeenCalled();
+
+      component['submit']();
+      component['newRevision']();
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(quotes.createRevision).toHaveBeenCalledWith(5);
+    });
+
+    it('shows why a copy or a deletion was refused', () => {
+      const { component } = open();
+      const refusal = throwError(() => ({ status: 400, error: { detail: 'Not compatible.' } }));
+      quotes.createVersion.mockReturnValue(refusal);
+      quotes.delete.mockReturnValue(refusal);
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+      component['newVersion']();
+      component['deleteQuote']();
+
+      expect(TestBed.inject(SnackbarService).error).toHaveBeenCalledTimes(2);
+      expect(TestBed.inject(SnackbarService).error).toHaveBeenCalledWith('Not compatible.');
+      expect(component['copying']()).toBe(false);
+    });
+
+    it('keeps the client of a saved quote', () => {
+      const { component } = open();
+      expect(component['clientControl'].disabled).toBe(true);
+      component['submit']();
+      expect(quotes.update).toHaveBeenCalledWith(5, expect.objectContaining({ clientId: 9 }));
+    });
+  });
+
   it('previews the price live from the form and the server-provided lookups', () => {
     const component = setup();
     component['form'].controls.vat.setValue('Standard22');
@@ -183,7 +272,7 @@ describe('QuoteFormComponent', () => {
       expect(saved['vatChoices']().map((v: { code: string }) => v.code)).toEqual(['Standard22', 'Exempt']);
       expect(saved['vatOptions']().length).toBe(2);
     } finally {
-      vatOptions[1] = { ...vatOptions[1], active: undefined };
+      vatOptions[1] = { ...vatOptions[1], active: true };
     }
   });
 
@@ -218,13 +307,35 @@ describe('QuoteFormComponent', () => {
     const component = setup(
       { id: '5' },
       detail({
-        incentives: [{ incentiveSchemeId: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', mode: 'Percent', value: 10, amount: 100, requiresConfirmation: false, confirmed: false }],
+        incentives: [{ incentiveSchemeId: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', mode: 'Percent', value: 10, amount: 100, customerAmount: null, requiresConfirmation: false, confirmed: false }],
       }),
     );
 
     const [deduction, , warranty] = component['form'].controls.incentives.getRawValue();
     expect(deduction.selected).toBe(false);
     expect(warranty).toEqual({ incentiveSchemeId: 40, selected: true, mode: 'Percent', value: 10 });
+  });
+  it('offers a retired scheme only to the quote that carries it, which keeps it on save', async () => {
+    schemes[2] = { ...schemes[2], active: false };
+    try {
+      const fresh = setup();
+      expect(fresh['quoteSchemes']().map((s: IncentiveScheme) => s.code)).toEqual(['DEDUCTION', 'DISCOUNT']);
+      expect(fresh['form'].controls.incentives.length).toBe(2);
+
+      TestBed.resetTestingModule();
+      const saved = setup(
+        { id: '5' },
+        detail({
+          incentives: [{ incentiveSchemeId: 40, code: 'WARRANTY', label: 'Warranty', kind: 'QuoteAmount', mode: 'Percent', value: 10, amount: 100, customerAmount: null, requiresConfirmation: false, confirmed: false }],
+        }),
+      );
+      saved['clientControl'].setValue(client as never);
+      await saved['submit']();
+
+      expect(quotes.update.mock.calls[0][1].incentives).toEqual([{ incentiveSchemeId: 40, mode: 'Percent', value: 10 }]);
+    } finally {
+      schemes[2] = { ...schemes[2], active: true };
+    }
   });
   it('previews the warranty live: % of the equipment list, or a fixed amount once per quote', () => {
     const component = setup();
@@ -283,6 +394,19 @@ describe('QuoteFormComponent', () => {
     expect(fixture.componentInstance['erpExport']()?.invoiceNumber).toBe('FT-2026-000001');
     expect(state().textContent).toContain('quotes.erp.state.Invoiced');
     expect(state().querySelector('button')).toBeNull(); // invoiced: nothing more to ask
+  });
+
+  it('records a recall with its notes and the day to call again, and nothing when cancelled', () => {
+    const component = setup({ id: '5' }, detail({ currentStatus: 'SurveyDone', surveyDone: true }));
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+
+    open.mockReturnValue({ afterClosed: () => of(undefined) } as never);
+    component['recall']();
+    expect(quotes.recall).not.toHaveBeenCalled();
+
+    open.mockReturnValue({ afterClosed: () => of({ note: 'No answer', dueDate: '2099-01-02' }) } as never);
+    component['recall']();
+    expect(quotes.recall).toHaveBeenCalledWith(5, { notes: 'No answer', followUpDate: '2099-01-02' });
   });
 
   it('locks the form when editing a confirmed quote', () => {

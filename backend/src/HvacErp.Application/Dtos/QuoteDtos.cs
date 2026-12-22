@@ -7,7 +7,7 @@ namespace HvacErp.Application.Dtos;
 /// <summary>
 /// A page of quotes. <see cref="PageRequest.Search"/> matches the client's name or code, or the quote
 /// number when the term is a number; sortable by <c>createdAt</c> (default, newest first), <c>number</c>,
-/// <c>client</c>, <c>department</c>, <c>status</c> and <c>finalPrice</c>.
+/// <c>client</c>, <c>department</c>, <c>status</c>, <c>finalPrice</c> and <c>store</c>.
 /// </summary>
 public class QuoteListQuery : PageRequest
 {
@@ -19,9 +19,21 @@ public class QuoteListQuery : PageRequest
 
     /// <summary>Only quotes of this department (a <see cref="QuoteDepartmentCodes"/> code).</summary>
     public string? Department { get; set; }
+
+    /// <summary>
+    /// Only this store's records. It narrows what the caller already sees and never widens it: a store
+    /// outside the caller's stores matches nothing.
+    /// </summary>
+    public int? StoreId { get; set; }
+
+    /// <summary>Only quotes with a follow-up still to do, due on this day or before it (a date-only value).</summary>
+    public DateTime? FollowUpBy { get; set; }
+
+    /// <summary>With <see cref="FollowUpBy"/>: true counts only the caller's own follow-ups.</summary>
+    public bool? FollowUpMine { get; set; }
 }
 
-/// <summary>A quote row in the list view.</summary>
+/// <summary>A quote row in the list view, with the store it belongs to.</summary>
 public record QuoteListItemDto(
     int Id,
     int Number,
@@ -33,9 +45,13 @@ public record QuoteListItemDto(
     string Department,
     DateTime CreatedAt,
     string CurrentStatus,
-    decimal FinalPrice);
+    decimal FinalPrice,
+    int StoreId,
+    string StoreName);
 
 /// <summary>The full quote as shown in the wizard, including derived lifecycle flags.</summary>
+/// <param name="SurveyDone">Derived from <c>StatusEvents</c>, like the other workflow flags and dates: the event log is authoritative.</param>
+/// <param name="HasPdf">Whether a PDF has been generated; its short-lived link comes from its own endpoint.</param>
 public record QuoteDetailDto(
     int Id,
     int Number,
@@ -78,7 +94,38 @@ public record QuoteDetailDto(
     List<QuoteStatusEventDto> StatusEvents,
     List<QuoteAttachmentDto> Attachments,
     // Free-hand floor-plan sketch (vector JSON). Null when never drawn.
-    JsonElement? FloorPlanSketch);
+    JsonElement? FloorPlanSketch,
+    // Still to do first, by due day; then those done, newest first.
+    List<QuoteFollowUpDto> FollowUps);
+
+/// <summary>Something to do about a quote by a day, or that was done.</summary>
+/// <param name="DueDate">The day it is due (date-only).</param>
+/// <param name="Note">What to do or say.</param>
+/// <param name="OwnerId">Who does it; null once that person's profile is gone.</param>
+/// <param name="OwnerName">Their name, or e-mail address.</param>
+/// <param name="DoneAt">When it was done; null while it is still to do.</param>
+/// <param name="DoneBy">Who marked it done.</param>
+/// <param name="CreatedAt">When it was added.</param>
+/// <param name="CreatedBy">Who added it.</param>
+public record QuoteFollowUpDto(
+    int Id,
+    DateTime DueDate,
+    string? Note,
+    Guid? OwnerId,
+    string? OwnerName,
+    DateTime? DoneAt,
+    string? DoneBy,
+    DateTime CreatedAt,
+    string? CreatedBy);
+
+/// <summary>A follow-up to add or change.</summary>
+/// <param name="DueDate">The day it is due (date-only).</param>
+/// <param name="Note">What to do or say, up to 2000 characters.</param>
+/// <param name="OwnerId">Who does it. Omitted: the caller for a new one, whoever it was for a change.</param>
+public record SaveFollowUpRequest(DateTime DueDate, string? Note = null, Guid? OwnerId = null);
+
+/// <summary>Someone a quote's follow-up can be given to.</summary>
+public record FollowUpOwnerDto(Guid Id, string Name);
 
 /// <summary>An external / internal unit line on a quote, with list and net price.</summary>
 public record QuoteProductDto(
@@ -185,7 +232,10 @@ public record QuoteServiceItemInput(int ServiceItemId, decimal Quantity);
 /// <summary>One extra-work line on a quote. Price is resolved server-side from the <see cref="Domain.Entities.ExtraType"/>.</summary>
 public record QuoteExtraInput(int ExtraTypeId, decimal Quantity);
 
-/// <summary>Create / update payload for a quote. Prices are computed server-side, never taken from the client.</summary>
+/// <summary>
+/// Create / update payload for a quote. Prices are computed server-side, never taken from the client.
+/// An update leaves the quote's client and <see cref="ParentQuoteId"/> as they were at creation.
+/// </summary>
 public record UpsertQuoteRequest(
     int ClientId,
     int? OperatorId,
@@ -204,8 +254,13 @@ public record UpsertQuoteRequest(
     JsonElement? FloorPlanSketch = null,
     List<QuoteIncentiveInput>? Incentives = null);
 
-/// <summary>Notes for a quote recall.</summary>
-public record RecallQuoteRequest(string? Notes);
+/// <summary>Who a duplicated quote is for: <see cref="ClientId"/>, or the same client when omitted.</summary>
+public record DuplicateQuoteRequest(int? ClientId = null);
+
+/// <summary>A quote recall.</summary>
+/// <param name="Notes">What was said.</param>
+/// <param name="FollowUpDate">The day to call again (date-only): adds a follow-up for the caller, with the same notes.</param>
+public record RecallQuoteRequest(string? Notes, DateTime? FollowUpDate = null);
 
 /// <summary>Public URL of a generated quote PDF.</summary>
 public record QuotePdfResponse(string Url);

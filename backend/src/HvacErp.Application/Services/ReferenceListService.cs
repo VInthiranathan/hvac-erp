@@ -43,7 +43,8 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
                 || (i.Mobile != null && i.Mobile.Contains(term)));
         }
         return await installers.ToPageAsync(query, InstallerSort,
-            i => new InstallerDto(i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active), cancellationToken);
+            i => new InstallerDto(
+                i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active, i.FGasCertificateNumber, i.FGasCertificateExpiresOn), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -82,10 +83,13 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
     public async Task DeleteInstallerAsync(int id, CancellationToken cancellationToken = default)
     {
         var installer = await FindInstallerAsync(id, cancellationToken);
-        // Every table naming an installer belongs to the company, not a store: the count covers every store.
+        // F-Gas records are store-owned: count them only over a view of every store. The other tables
+        // naming an installer belong to the company.
+        await EnsureEveryStoreAsync(cancellationToken);
         var uses = await context.RepairScheduleEntries.CountAsync(e => e.InstallerId == id, cancellationToken)
             + await context.InstallationInstallers.CountAsync(a => a.InstallerId == id, cancellationToken)
-            + await context.TenantMemberships.CountAsync(m => m.InstallerId == id, cancellationToken);
+            + await context.TenantMemberships.CountAsync(m => m.InstallerId == id, cancellationToken)
+            + await context.FGasRecords.CountAsync(f => f.TechnicianId == id, cancellationToken);
         EnsureUnused(installer.Name, uses);
 
         context.Installers.Remove(installer);
@@ -99,6 +103,7 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
     private async Task ApplyAsync(Installer installer, UpsertInstallerRequest request, CancellationToken cancellationToken)
     {
         var name = Required(request.Name, 100, "An installer needs a name.");
+        var certificate = Optional(request.FGasCertificateNumber, Tenant.FGasCertificateMaxLength, "F-Gas certificate");
         if (await context.Installers.AnyAsync(i => i.Id != installer.Id && i.Name.ToLower() == name.ToLower(), cancellationToken))
         {
             throw new ConflictException($"There is already an installer called '{name}'.");
@@ -109,10 +114,13 @@ public class ReferenceListService(IAppDbContext context) : IReferenceListService
         installer.Email = Email(request.Email);
         installer.Department = Optional(request.Department, 100, "department");
         installer.Crew = ValidCrew(request.Crew);
+        installer.FGasCertificateNumber = certificate;
+        installer.FGasCertificateExpiresOn = CompanyIdentity.CertificateExpiry(certificate, request.FGasCertificateExpiresOn);
         installer.Active = request.Active;
     }
 
-    private static InstallerDto ToDto(Installer i) => new(i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active);
+    private static InstallerDto ToDto(Installer i) => 
+        new(i.Id, i.Name, i.Mobile, i.Email, i.Department, i.Crew, i.Active, i.FGasCertificateNumber, i.FGasCertificateExpiresOn);
 
     // ---- operators -----------------------------------------------------------------------------
 

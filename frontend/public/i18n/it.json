@@ -61,6 +61,11 @@
     "signIn": "Accedi",
     "forgotPassword": "Password dimenticata?",
     "backToSignIn": "Torna all'accesso",
+    "errors": {
+      "credentials": "E-mail o password non corretti.",
+      "notConfirmed": "Conferma il tuo indirizzo e-mail prima di accedere.",
+      "failed": "Il servizio di accesso non ha completato la richiesta. Riprova tra qualche minuto."
+    },
     "setPassword": {
       "inviteTitle": "Benvenuto! Scegli la tua password",
       "title": "Scegli una nuova password",
@@ -194,6 +199,11 @@
     "awaitingRecall": "Da richiamare",
     "awaitingConfirmation": "In attesa di conferma",
     "confirmedLast30Days": "Confermati negli ultimi 30 giorni",
+    "followUpsDue": "I miei promemoria in scadenza",
+    "followUps": "I miei promemoria",
+    "followUpsHint": "Per oggi: {{today}} · scaduti: {{overdue}}",
+    "call": "Chiama {{name}}, {{phone}}",
+    "finish": "Segna come fatto il promemoria di {{name}}",
     "urgentRepairs": "Riparazioni urgenti aperte",
     "erpExportsFailed": "Ordini non arrivati all'ERP",
     "weekInstallations": "Installazioni della settimana",
@@ -201,7 +211,7 @@
     "noInstallations": "Nessuna installazione programmata questa settimana.",
     "openRepairs": "Riparazioni aperte",
     "openRepairsTotal": "{{count}} in totale",
-    "oldestOpen": "Preventivi da seguire",
+    "oldestOpen": "Preventivi aperti più vecchi",
     "oldestOpenHint": "I preventivi aperti da più tempo",
     "noOpenQuotes": "Nessun preventivo aperto.",
     "recentActivity": "Attività recente",
@@ -347,6 +357,10 @@
         "title": "Provenienze clienti",
         "hint": "Come i clienti hanno conosciuto l'azienda."
       },
+      "products": {
+        "title": "Prodotti",
+        "hint": "Le unità di cui si compongono i preventivi: prezzi, dati tecnici, scorte e foto."
+      },
       "productTypes": {
         "title": "Tipi prodotto",
         "hint": "Come sono classificati prodotti e voci di servizio."
@@ -358,6 +372,10 @@
       "extraTypes": {
         "title": "Tipi di extra",
         "hint": "I lavori extra che un preventivo può aggiungere, con il prezzo predefinito."
+      },
+      "incentiveSchemes": {
+        "title": "Incentivi e sconti",
+        "hint": "Incentivi fiscali, spese e sconti in fattura, con il calcolo di ciascuno."
       },
       "priceLists": {
         "title": "Listini",
@@ -543,7 +561,14 @@
       "nameHint": "Appare nel selettore dell'azienda e a video; nessun'altra azienda può usarlo.",
       "nameRequired": "Inserisci il nome dell'azienda.",
       "statusHint": "Sospendere o riattivare l'azienda spetta all'amministratore della piattaforma.",
-      "updated": "Dati aziendali salvati."
+      "updated": "Dati aziendali salvati.",
+      "certificate": "Certificato F-Gas",
+      "certificateHint": "Riportato su ogni registrazione F-Gas finché è valido.",
+      "certificateExpiry": "Valido fino al",
+      "certificateStates": {
+        "expired": "Scaduto: le nuove registrazioni F-Gas non lo riportano più.",
+        "expiring": "In scadenza."
+      }
     },
     "stores": {
       "subtitle": "I negozi e le filiali di {{company}}. Clienti, preventivi, riparazioni e installazioni appartengono a un negozio.",
@@ -753,6 +778,57 @@
     "removeStep": "Rimuovi sconto",
     "tiersHint": "Applicati in ordine, ciascuno su quanto lasciano i precedenti: 10% e poi 5% tolgono il 14,5%.",
     "fixedHint": "Fisso dopo l’inserimento.",
+    "shareHint": "Fissa: è già su dei preventivi.",
+    "eanHint": "Codice articolo inviato all’ERP.",
+    "priceHint": "Usato se un prezzo sotto è vuoto.",
+    "hydronicHint": "Usato solo per le unità idroniche.",
+    "gasHint": "Uguale tra le unità del preventivo.",
+    "parts": {
+      "prices": "Prezzi",
+      "technical": "Dati tecnici",
+      "warehouse": "Magazzino e garanzia",
+      "photo": "Foto",
+      "priceHistory": "Storico prezzi",
+      "fGasCertificate": "Certificato F-Gas"
+    },
+    "photo": {
+      "add": "Aggiungi foto",
+      "replace": "Sostituisci",
+      "remove": "Rimuovi foto",
+      "hint": "JPEG, PNG o WebP, fino a 5 MB. Salvata subito.",
+      "later": "Aggiungi prima il prodotto, poi aprilo per dargli una foto.",
+      "alt": "Foto del prodotto",
+      "tooLarge": "La foto può pesare al massimo 5 MB.",
+      "error": "Impossibile salvare la foto."
+    },
+    "prices": {
+      "none": "Nessun prezzo registrato.",
+      "by": "da {{name}}",
+      "error": "Impossibile caricare lo storico prezzi."
+    },
+    "choices": {
+      "kind": {
+        "QuoteAmount": "Importo sul preventivo",
+        "InvoiceDiscount": "Sconto in fattura"
+      },
+      "category": {
+        "Outdoor": "Unità esterna",
+        "Indoor": "Unità interna"
+      }
+    },
+    "example": {
+      "title": "Esempio di calcolo",
+      "equipmentTotal": "Totale di listino delle macchine",
+      "quotePrice": "Prezzo del preventivo",
+      "fixed": "Importo fisso:",
+      "shown": "Mostrato sul preventivo, non addebitato.",
+      "beforeVat": "Addebitato con le macchine, prima dell’IVA.",
+      "afterVat": "Addebitato in aggiunta, dopo l’IVA.",
+      "inBasis": "Rientra nella base dello sconto in fattura.",
+      "raised": "Arrotondato ai {{step}} € successivi:",
+      "customerPays": "Il cliente paga il {{percent}}%:",
+      "incomplete": "Compila i valori qui sopra per vedere un esempio."
+    },
     "fields": {
       "name": "Nome",
       "crew": "Squadra",
@@ -778,7 +854,52 @@
       "coversExternalCode": "Copre i prodotti con codice esterno",
       "discountTiers": "Scala sconti",
       "serviceItemCount": "Voci di servizio",
-      "productCount": "Prodotti"
+      "productCount": "Prodotti",
+      "kind": "Calcolo",
+      "defaultAmount": "Importo proposto",
+      "percent": "% proposta sul listino macchine",
+      "addToPrice": "Addebitato al cliente",
+      "chargeBeforeVat": "Addebitato prima dell’IVA",
+      "includeInInvoiceDiscountBasis": "Rientra nella base dello sconto in fattura",
+      "threshold": "Soglia",
+      "roundingStep": "Arrotondato ai successivi",
+      "rateBelowThreshold": "Moltiplicatore sotto la soglia",
+      "rateAboveThreshold": "Moltiplicatore dalla soglia in su",
+      "customerShare": "Quota a carico del cliente",
+      "requiresVat": "Solo su preventivi con IVA",
+      "requiresConfirmation": "Il cliente lo conferma a parte",
+      "pdfLabel": "Testo sul PDF del preventivo",
+      "pdfInvoiceDiscountNote": "Nota nel riquadro sconto in fattura del PDF",
+      "quoteCount": "Preventivi",
+      "brand": "Marca",
+      "model": "Modello",
+      "category": "Tipo di unità",
+      "ean": "EAN",
+      "priceListId": "Listino",
+      "extraPrice": "Prezzo extra",
+      "pricePrepared": "Prezzo con predisposizione",
+      "priceNotPrepared": "Prezzo senza predisposizione",
+      "isHydronic": "Unità idronica",
+      "hydronicPrice": "Prezzo idronico",
+      "maxBtu": "Capacità",
+      "power": "Potenza",
+      "refrigerantGas": "Gas refrigerante",
+      "maxLiters": "Capacità in litri",
+      "coolingClass": "Classe energetica, freddo",
+      "heatingClass": "Classe energetica, caldo",
+      "noiseLevel": "Rumorosità",
+      "dimensions": "Dimensioni",
+      "color": "Colore",
+      "wifi": "Wi-Fi",
+      "filters": "Filtri",
+      "accessories": "Accessori",
+      "stock": "Scorta",
+      "location": "Posizione",
+      "stockNotes": "Note sulla scorta",
+      "coverCode": "Codice cover",
+      "refWarranty": "Garanzia",
+      "fGasCertificateNumber": "Certificato F-Gas",
+      "fGasCertificateExpiresOn": "Valido fino al"
     },
     "installers": {
       "subtitle": "Le persone che installano e riparano. Gli installatori con lo stesso numero di squadra lavorano come una squadra nel calendario.",
@@ -801,6 +922,13 @@
       "editTitle": "Modifica provenienza cliente",
       "empty": "Nessuna provenienza."
     },
+    "products": {
+      "subtitle": "Le unità esterne e interne di cui si compone un preventivo. Una modifica vale per i preventivi salvati da allora; un prodotto già su un preventivo si dismette, non si elimina.",
+      "new": "Nuovo prodotto",
+      "newTitle": "Nuovo prodotto",
+      "editTitle": "Modifica prodotto",
+      "empty": "Nessun prodotto."
+    },
     "productTypes": {
       "subtitle": "La classificazione comune a prodotti e voci di servizio. Un tipo in uso non si può eliminare.",
       "new": "Nuovo tipo prodotto",
@@ -822,12 +950,25 @@
       "editTitle": "Modifica tipo di extra",
       "empty": "Nessun tipo di extra."
     },
+    "incentiveSchemes": {
+      "subtitle": "Incentivi fiscali, spese e sconti in fattura che un preventivo può avere, in quest’ordine. Una modifica vale per i preventivi calcolati da quel momento.",
+      "new": "Nuovo schema",
+      "newTitle": "Nuovo schema di incentivo",
+      "editTitle": "Modifica schema di incentivo",
+      "empty": "Nessuno schema di incentivo."
+    },
     "priceLists": {
       "subtitle": "Ogni prodotto si vende su un listino: IVA, ricarico, spese e scala sconti. Un listino in uso non si può eliminare.",
       "new": "Nuovo listino",
       "newTitle": "Nuovo listino",
       "editTitle": "Modifica listino",
       "empty": "Nessun listino."
+    },
+    "certificateHint": "Riportato finché è valido.",
+    "certificate": {
+      "valid": "fino al {{date}}",
+      "expiring": "fino al {{date}}, in scadenza",
+      "expired": "scaduto il {{date}}"
     }
   },
   "structuralLookups": {
@@ -874,8 +1015,23 @@
       "ductSystemTypes": {
         "title": "Tipi di canalizzato",
         "hint": "I tipi di impianto canalizzato che un preventivo può prezzare."
+      },
+      "refrigerants": {
+        "title": "Refrigeranti",
+        "hint": "I gas che una registrazione F-Gas può indicare, con il loro potenziale di riscaldamento globale (GWP). Le registrazioni già fatte mantengono la loro CO₂ equivalente."
+      },
+      "fgasRecordTypes": {
+        "title": "Tipi di registrazione F-Gas",
+        "hint": "Che cosa una registrazione F-Gas può dire di aver fatto su un’unità."
       }
-    }
+    },
+    "gwp": "GWP",
+    "gwpHint": "Potenziale su 100 anni.",
+    "addRefrigerant": "Aggiungi refrigerante",
+    "designation": "Sigla",
+    "designationInvalid": "Lettere e cifre, come R32.",
+    "refrigerantLabelHint": "Se vuota, la sigla.",
+    "safetyClass": "Classe di sicurezza"
   },
   "clients": {
     "search": "Cerca per nome, codice o telefono",
@@ -907,7 +1063,35 @@
     "deleteError": "Impossibile eliminare il cliente",
     "export": "Esporta dati",
     "exportHint": "Tutto ciò che è registrato su questo cliente, in tutti i negozi, in un file (per una richiesta di accesso ai dati). L'esportazione viene registrata nel registro modifiche.",
-    "exportError": "Impossibile esportare i dati del cliente"
+    "exportError": "Impossibile esportare i dati del cliente",
+    "page": {
+      "open": "Apri la scheda di {{ name }}",
+      "back": "Tutti i clienti",
+      "edit": "Modifica cliente",
+      "details": "Contatti",
+      "appointments": "Appuntamenti",
+      "noAppointments": "Nessuna installazione o visita di riparazione",
+      "upcoming": "In programma",
+      "appointmentKinds": {
+        "Installation": "Installazione",
+        "RepairVisit": "Visita di riparazione"
+      },
+      "noQuotes": "Nessun preventivo",
+      "noRepairs": "Nessuna riparazione",
+      "documents": "Documenti",
+      "noDocuments": "Nessun PDF o foto",
+      "documentKinds": {
+        "QuotePdf": "PDF del preventivo",
+        "QuoteAttachment": "Allegato",
+        "InstallationPdf": "Ordine di lavoro installazione",
+        "RepairPdf": "Ordine di lavoro riparazione"
+      },
+      "showAll": "Mostra tutti ({{ count }})",
+      "showLess": "Mostra meno",
+      "newestOnly": "I {{ count }} più recenti di {{ total }}.",
+      "missing": "Questo cliente non esiste o appartiene a un'altra azienda.",
+      "loadError": "Impossibile caricare il cliente"
+    }
   },
   "quotes": {
     "title": "Preventivi",
@@ -922,6 +1106,7 @@
     "client": "Cliente",
     "clientHint": "Cerca per nome...",
     "clientRequired": "Seleziona un cliente",
+    "clientFixed": "Un preventivo salvato resta al suo cliente. Duplicalo per un altro cliente.",
     "operator": "Operatore",
     "department": "Reparto",
     "departments": {
@@ -1026,13 +1211,79 @@
     "workflow": "Avanzamento",
     "markSurveyDone": "Segna sopralluogo fatto",
     "recall": "Richiama cliente",
-    "recallPrompt": "Note sul richiamo (opzionale)",
     "recallNotes": "Note richiamo",
+    "followUps": {
+      "title": "Promemoria",
+      "empty": "Nessun promemoria.",
+      "add": "Aggiungi promemoria",
+      "edit": "Modifica promemoria",
+      "due": "Promemoria in scadenza",
+      "mine": "I miei",
+      "all": "Di tutti",
+      "overdue": "Scaduto",
+      "dueDate": "Da fare il",
+      "dueRequired": "Scegli il giorno.",
+      "duePast": "Scegli oggi o un giorno successivo.",
+      "note": "Cosa fare",
+      "owner": "Chi",
+      "me": "Io",
+      "callAgain": "Richiamare il (opzionale)",
+      "callAgainHint": "Con una data viene aggiunto un promemoria per te.",
+      "done": "Fatto il {{date}}",
+      "doneBy": "Fatto il {{date}} da {{name}}",
+      "finish": "Segna come fatto",
+      "reopen": "Rimetti da fare",
+      "remove": "Rimuovi promemoria",
+      "removePrompt": "Rimuovere questo promemoria?",
+      "finished": "Promemoria completato",
+      "saved": "Promemoria salvato",
+      "saveError": "Impossibile salvare il promemoria"
+    },
     "confirm": "Conferma preventivo",
     "confirmPrompt": "Confermare questo preventivo? Non sarà più modificabile.",
     "deletePrompt": "Eliminare definitivamente questo preventivo?",
     "confirmedNotice": "Preventivo confermato: non è più modificabile.",
-    "newRevision": "Nuovo preventivo per questo cliente",
+    "copy": {
+      "menu": "Nuovo da questo preventivo",
+      "revision": "Nuova revisione",
+      "revisionHint": "Stesso numero, per correggerlo o riaprirlo",
+      "version": "Nuova versione",
+      "versionHint": "Un'alternativa per questo cliente",
+      "duplicate": "Duplica…",
+      "duplicateItemHint": "Con un numero proprio, per questo o un altro cliente",
+      "duplicateTitle": "Duplica il preventivo {{number}}",
+      "duplicateHint": "La copia riceve un numero proprio e i prezzi di oggi.",
+      "siteNotCopied": "Indirizzo, note di posizionamento e piantina non vengono copiati.",
+      "duplicateAction": "Duplica",
+      "unsaved": "Il preventivo ha modifiche non salvate: andranno perse e non saranno nella copia. Continuare?",
+      "created": "Creato il preventivo {{number}} ai prezzi di oggi",
+      "error": "Impossibile copiare il preventivo"
+    },
+    "series": {
+      "title": "Versioni e revisioni",
+      "compare": "Confronta"
+    },
+    "compare": {
+      "title": "Confronta preventivi",
+      "caption": "Preventivi {{left}} e {{right}} a confronto",
+      "left": "Primo",
+      "right": "Secondo",
+      "open": "Apri {{number}}",
+      "differencesOnly": "Solo le differenze",
+      "identical": "I due preventivi hanno lo stesso contenuto e gli stessi prezzi.",
+      "changed": "modificato",
+      "none": "nessuno",
+      "failed": "Impossibile caricare i preventivi.",
+      "units": "Unità",
+      "extras": "Lavori accessori",
+      "site": "Preventivo e luogo",
+      "outlet": "Bocchetta {{position}}",
+      "vents": "diffusori: {{count}}",
+      "drawn": "Disegnata",
+      "yes": "Sì",
+      "no": "No",
+      "invoiceDiscount": "{{label}}: importo da pagare"
+    },
     "generatePdf": "Genera PDF",
     "viewPdf": "Apri PDF",
     "pdfError": "Impossibile generare il PDF",
@@ -1042,6 +1293,7 @@
     "created": "Preventivo creato",
     "updated": "Preventivo aggiornato",
     "saveError": "Impossibile salvare il preventivo",
+    "deleteError": "Impossibile eliminare il preventivo",
     "surveyMarked": "Sopralluogo segnato come fatto",
     "recalled": "Cliente segnato come richiamato",
     "confirmed": "Preventivo confermato",
@@ -1139,7 +1391,8 @@
     "deleted": "Riparazione eliminata",
     "changeStatus": "Cambia stato",
     "bulkStatusChanged": "Spostate in {{ status }}: {{ changed }}. Già in quello stato: {{ unchanged }}.",
-    "bulkStatusError": "Impossibile cambiare lo stato; nessuna riparazione è stata modificata. Aggiorna l'elenco e riprova."
+    "bulkStatusError": "Impossibile cambiare lo stato; nessuna riparazione è stata modificata. Aggiorna l'elenco e riprova.",
+    "deleteError": "Impossibile eliminare la riparazione"
   },
   "installations": {
     "title": "Installazioni",
@@ -1208,13 +1461,58 @@
   },
   "fgas": {
     "title": "Registro F-Gas",
-    "empty": "Nessun movimento di gas registrato",
+    "empty": "Nessuna registrazione F-Gas",
     "gasType": "Tipo di gas",
     "kilograms": "Kg",
-    "refill": "Ricarica",
     "extraCharge": "Carica aggiuntiva",
-    "add": "Registra movimento",
-    "saveError": "Impossibile registrare il movimento di gas"
+    "add": "Aggiungi registrazione",
+    "saveError": "Impossibile registrare il movimento di gas",
+    "void": {
+      "title": "Annulla registrazione",
+      "action": "Annulla registrazione",
+      "hint": "{{gas}}, {{kilograms}} kg. La registrazione resta nel registro, segnata come annullata, e non conta più nei chilogrammi. L'operazione è definitiva.",
+      "reason": "Che cosa c'è di sbagliato",
+      "reasonRequired": "Indica che cosa c'è di sbagliato.",
+      "voided": "Annullata",
+      "error": "Impossibile annullare la registrazione"
+    },
+    "register": {
+      "subtitle": "Ogni movimento di gas e controllo registrato su un preventivo o una riparazione. I nuovi si aggiungono lì.",
+      "search": "Cerca per cliente, gas o numero",
+      "date": "Data",
+      "from": "Dal",
+      "to": "Al",
+      "client": "Cliente",
+      "reference": "Preventivo o riparazione",
+      "totals": "Chilogrammi per gas",
+      "records": "Registrazioni: {{count}}",
+      "refills": "rabbocchi {{kilograms}} kg",
+      "status": "Stato",
+      "counted": "Conteggiate",
+      "recovered": "recuperati {{kilograms}} kg"
+    },
+    "type": "Intervento",
+    "co2": "t CO₂e",
+    "technician": "Tecnico",
+    "noTechnician": "Non indicato",
+    "types": {
+      "InitialCharge": "Prima carica",
+      "TopUp": "Rabbocco",
+      "Recovery": "Recupero",
+      "LeakCheck": "Controllo perdite",
+      "LeakRepair": "Riparazione perdita",
+      "Decommissioning": "Smantellamento"
+    },
+    "leak": {
+      "result": "Esito del controllo",
+      "none": "Nessuna perdita",
+      "found": "Perdita trovata"
+    },
+    "certificate": {
+      "none": "nessun certificato",
+      "missing": "Nessun certificato F-Gas valido. La registrazione non ne riporterà.",
+      "company": "azienda {{number}}"
+    }
   },
   "floorPlanSketch": {
     "title": "Planimetria",

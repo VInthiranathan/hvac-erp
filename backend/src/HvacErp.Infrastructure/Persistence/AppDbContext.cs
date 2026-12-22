@@ -115,6 +115,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<ProductPriceList> ProductPriceLists => Set<ProductPriceList>();
     public DbSet<PriceListDiscountTier> PriceListDiscountTiers => Set<PriceListDiscountTier>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductPrice> ProductPrices => Set<ProductPrice>();
     public DbSet<ServiceItem> ServiceItems => Set<ServiceItem>();
     public DbSet<ExtraType> ExtraTypes => Set<ExtraType>();
     public DbSet<IncentiveScheme> IncentiveSchemes => Set<IncentiveScheme>();
@@ -126,6 +127,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<DuctSystemType> DuctSystemTypes => Set<DuctSystemType>();
     public DbSet<QuoteDepartment> QuoteDepartments => Set<QuoteDepartment>();
     public DbSet<DaySlot> DaySlots => Set<DaySlot>();
+    public DbSet<Refrigerant> Refrigerants => Set<Refrigerant>();
+    public DbSet<FGasRecordType> FGasRecordTypes => Set<FGasRecordType>();
 
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<QuoteProduct> QuoteProducts => Set<QuoteProduct>();
@@ -138,6 +141,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<MockErpOrder> MockErpOrders => Set<MockErpOrder>();
     public DbSet<QuoteStatusEvent> QuoteStatusEvents => Set<QuoteStatusEvent>();
     public DbSet<QuoteAttachment> QuoteAttachments => Set<QuoteAttachment>();
+    public DbSet<QuoteFollowUp> QuoteFollowUps => Set<QuoteFollowUp>();
 
     public DbSet<Repair> Repairs => Set<Repair>();
     public DbSet<RepairServiceItem> RepairServiceItems => Set<RepairServiceItem>();
@@ -145,6 +149,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<RepairStatusEvent> RepairStatusEvents => Set<RepairStatusEvent>();
 
     public DbSet<FGasRecord> FGasRecords => Set<FGasRecord>();
+    public DbSet<FGasRecordVoid> FGasRecordVoids => Set<FGasRecordVoid>();
 
     public DbSet<ScheduledInstallation> ScheduledInstallations => Set<ScheduledInstallation>();
     public DbSet<InstallationInstaller> InstallationInstallers => Set<InstallationInstaller>();
@@ -186,6 +191,7 @@ public class AppDbContext : DbContext, IAppDbContext
     /// <inheritdoc />
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        ProductPriceRecorder.Record(this, _user?.Name);
         ApplyTenantRules();
         var audit = CaptureAudit(acceptAllChangesOnSuccess);
         if (audit is null)
@@ -205,6 +211,7 @@ public class AppDbContext : DbContext, IAppDbContext
     /// <inheritdoc />
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        ProductPriceRecorder.Record(this, _user?.Name);
         ApplyTenantRules();
         var audit = CaptureAudit(acceptAllChangesOnSuccess);
         if (audit is null)

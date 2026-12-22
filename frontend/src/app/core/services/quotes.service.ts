@@ -4,12 +4,15 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ErpExport,
+  FollowUpOwner,
   QuoteAttachment,
   QuoteDetail,
+  QuoteFollowUp,
   QuoteListItem,
   QuoteListQuery,
   QuotePdfResponse,
   RecallQuoteRequest,
+  SaveFollowUpRequest,
   UpsertQuoteRequest,
 } from '../models/quote.model';
 import { PagedResult, pageParams } from '../models/paging.model';
@@ -40,14 +43,62 @@ export class QuotesService {
     return this.http.put<QuoteDetail>(`${this.baseUrl}/${id}`, request);
   }
 
+  /** Copies the quote as its next revision: same number and version, today's prices, a new draft. */
+  createRevision(id: number): Observable<QuoteDetail> {
+    return this.http.post<QuoteDetail>(`${this.baseUrl}/${id}/revisions`, {});
+  }
+
+  /** Copies the quote as the next version under its number: an alternative for the same client. */
+  createVersion(id: number): Observable<QuoteDetail> {
+    return this.http.post<QuoteDetail>(`${this.baseUrl}/${id}/versions`, {});
+  }
+
+  /** Copies the quote under a number of its own, for `clientId` (its own client or another). */
+  duplicate(id: number, clientId: number): Observable<QuoteDetail> {
+    return this.http.post<QuoteDetail>(`${this.baseUrl}/${id}/duplicates`, { clientId });
+  }
+
+  /** Every version and revision under the quote's number, the quote included, oldest first. */
+  getSeries(id: number): Observable<QuoteListItem[]> {
+    return this.http.get<QuoteListItem[]>(`${this.baseUrl}/${id}/series`);
+  }
+
   /** Records that the site survey happened. */
   markSurveyDone(id: number): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${id}/survey`, {});
   }
 
-  /** Records a customer recall with optional notes. */
+  /** Records a customer recall with optional notes and, with a date, a follow-up for that day. */
   recall(id: number, request: RecallQuoteRequest): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/${id}/recall`, request);
+  }
+
+  /** Who a follow-up of the quote can be given to. */
+  followUpOwners(id: number): Observable<FollowUpOwner[]> {
+    return this.http.get<FollowUpOwner[]>(`${this.baseUrl}/${id}/follow-ups/owners`);
+  }
+
+  /** Adds a follow-up to the quote, or changes `followUpId`. */
+  saveFollowUp(
+    id: number,
+    request: SaveFollowUpRequest,
+    followUpId?: number,
+  ): Observable<QuoteFollowUp> {
+    const url = `${this.baseUrl}/${id}/follow-ups`;
+    return followUpId
+      ? this.http.put<QuoteFollowUp>(`${url}/${followUpId}`, request)
+      : this.http.post<QuoteFollowUp>(url, request);
+  }
+
+  /** Marks a follow-up done, or puts it back among those to do. */
+  setFollowUpDone(id: number, followUpId: number, done: boolean): Observable<QuoteFollowUp> {
+    const url = `${this.baseUrl}/${id}/follow-ups/${followUpId}/done`;
+    return done ? this.http.post<QuoteFollowUp>(url, {}) : this.http.delete<QuoteFollowUp>(url);
+  }
+
+  /** Removes a follow-up added by mistake. */
+  deleteFollowUp(id: number, followUpId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}/follow-ups/${followUpId}`);
   }
 
   /** Confirms the quote, locking it (Sales/Admin only). */
