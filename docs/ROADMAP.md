@@ -57,7 +57,7 @@ pull request).
 | Proper README, quick start and docs | 🟡 | §9 — CONTRIBUTING, SECURITY, CHANGELOG, link check, README front page, screenshots, badges and community files done; docker quick start, concepts, FAQ open |
 | Offers / staff leave / customer portal / smaller modules, in-app manual (low priority) | ❌ | §10 |
 | Security and access hardening | 🟡 | §11 — access model, invitations, private storage, upload and delete guards, race-free quote numbering, rate limiting, optional TOTP, CI dependency and secret scanning, audit trail, client data export done; anonymising a client open |
-| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types, incentive schemes, price lists and the structural lookups done; products, price history and crews board open (today: SQL) |
+| Administration: users, catalogue, reference data | 🟡 | §12 — members, stores, companies, installers, operators, client sources, product types, service items, extra types, incentive schemes, price lists, products and the structural lookups done; price history and crews board open |
 | Quote lifecycle: state machine, follow-ups, acceptance, payments | 🟡 | §13 — revisions, versions, duplicates and comparison done; the rest open |
 | One field calendar: installations, repairs, surveys, conflicts | ❌ | §14 |
 | Technician mobile app (PWA) | ❌ | §15 |
@@ -569,10 +569,14 @@ in CI.
 
 **Steps**
 - [ ] Demo seed + `docker-compose.yml` quick start, verified from a clean clone. ([#32](https://github.com/tironiluca/hvac-erp/issues/32))
-- [ ] README rewrite with features, concepts, deploy-your-own. *Front page done: a short README
+- [x] A deploy-your-own walkthrough. ([#72](https://github.com/tironiluca/hvac-erp/issues/72)) *Done:
+  [deploy-your-own.md](deploy-your-own.md), from the Supabase project to a first quote, with a checklist
+  and what to look at when a step fails. `migrate` now gives a new deployment's first company the service
+  items and extra types its quotes need; before, only `seed`, with its sample data, did.*
+- [ ] README rewrite with features and concepts. *Front page done: a short README
   (pitch, badges, hero screenshot, feature table, quick start, three-step deploy your own, links),
   with the reference split into topic pages indexed by [docs/README.md](README.md). Still to do: concepts (roles, quote lifecycle, incentives worked example,
-  glossary), troubleshooting / FAQ, a deploy-your-own walkthrough.* ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30), [#72](https://github.com/tironiluca/hvac-erp/issues/72))
+  glossary), troubleshooting / FAQ.* ([#31](https://github.com/tironiluca/hvac-erp/issues/31), [#30](https://github.com/tironiluca/hvac-erp/issues/30))
 - [x] Screenshot script and images; badges. *`frontend/scripts/screenshots.mjs` takes the docs'
   seven screenshots (`docs/screenshots/`) against `npm start` with the API stubbed by invented data
   (no database or real client needed, nothing identifiable); CI, Security, licence and stack badges.*
